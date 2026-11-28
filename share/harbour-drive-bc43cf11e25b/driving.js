@@ -5,11 +5,12 @@
   const magnitude = Math.hypot;
   const key = (x, z) => x + "/" + z;
   // Full-throttle acceleration in m/s² at successive road speeds (km/h).
-  // Both profiles use the same integrator for pedals, drag and steering.
+  // All profiles use the same integrator for pedals, drag and steering.
   const speedBands = [0, 18, 40, 65, 90, 120];
   const handling = {
     comfort: {pull:[2.60,2.85,2.35,1.87,1.42,1.05], lift:.17, drag:.00036, brake:7.5},
-    hybrid:  {pull:[3.35,3.25,2.48,1.72,1.30,.94], lift:.48, drag:.00042, brake:7.8}
+    hybrid:  {pull:[3.35,3.25,2.48,1.72,1.30,.94], lift:.48, drag:.00042, brake:7.8},
+    mifa7:   {pull:[3.90,3.82,3.40,2.70,1.92,1.18], lift:.90, drag:.00044, brake:7.4}
   };
   function tractiveAcceleration(v, profile) {
     const kmh=v*3.6;

@@ -76,20 +76,32 @@ window.HKTaxiService=(()=>{
       get totalFare(){return this.fare+this.luggageFee;}
     };
     let arrivalFactor=0,lastOdo=0,lastTarget=null,retry=0,receiptAge=0;
-    function dispatch(rank){
+    function* offers(rank,limit,skip){
       const start=Math.min(buildings.length-1,Math.floor(random()*buildings.length));
-      for(let i=0;i<buildings.length;i++){
+      for(let i=0;i<Math.min(limit,buildings.length);i++){
         const b=buildings[(i+start)%buildings.length];
-        if(b===lastTarget||Math.hypot(b.p[0][0]-car.x,b.p[0][1]-car.z)<180)continue;
-        const p=frontage(b);
-        if(!p)continue;
-        const metres=sim.shortestRoadDistance(rank.anchor,p.anchor);
-        if(metres===null||!sim.navigate(p,rank.anchor))continue;
-        // At the 40/70 km/h limits the meter bills distance on every road.
-        // With no waiting, the shortest legal route therefore minimizes the fare.
-        state.minimumFare=fareCents(metres,0);
-        state.referenceFare=Math.round(state.minimumFare*1.5);
-        state.target=p;lastTarget=b;return true;
+        if(b===lastTarget||b===skip||Math.hypot(b.p[0][0]-car.x,b.p[0][1]-car.z)<180)continue;
+        const stop=frontage(b);
+        if(!stop)continue;
+        const metres=sim.shortestRoadDistance(rank.anchor,stop.anchor);
+        if(metres!==null)yield {building:b,stop,minimum:fareCents(metres,0)};
+      }
+    }
+    function dispatch(rank){
+      const chance=car.vehicle?.compareOfferChance??0;
+      let compare=chance>0&&random()<chance;
+      for(const ordinary of offers(rank,buildings.length)){
+        let chosen=ordinary;
+        if(compare){
+          compare=false;
+          // Bound the extra search at sparse or disconnected edges of the map.
+          const other=offers(rank,12,ordinary.building).next().value;
+          if(other&&other.minimum>ordinary.minimum&&sim.navigate(other.stop,rank.anchor))chosen=other;
+        }
+        if(chosen===ordinary&&!sim.navigate(ordinary.stop,rank.anchor))continue;
+        state.minimumFare=chosen.minimum;
+        state.referenceFare=Math.round(chosen.minimum*1.5);
+        state.target=chosen.stop;lastTarget=chosen.building;return true;
       }
       return false;
     }
@@ -193,7 +205,9 @@ window.HKTaxiService=(()=>{
       if(state.wait+1e-9>=due){
         if(!dispatch(rank)){clear();return;}
         const chance=car.vehicle?.luggageChance??0;
-        state.luggage=chance>0&&random()<chance?1:0;
+        const two=car.vehicle?.twoBagChance??0;
+        const roll=chance+two>0?random():1;
+        state.luggage=roll<chance?1:roll<chance+two?2:0;
         state.phase='hired';state.fare=2900;lastOdo=car.odometer;retry=3;
         return 'pickup';
       }

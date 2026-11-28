@@ -5,7 +5,7 @@ window.HKCrownComfort=(()=>{
   const T=THREE, axles=[-1.395,1.390], tire=.305;
   const paint='#c82436',shadowRed='#9c2130',silver='#cbd1d0',rubber='#22272a',polished='#bdc5c6';
   // A small lettered livery atlas avoids a material for each emblem or lamp lens.
-  function markings(hybrid=false){
+  function markings(hybrid=false,electric=false){
     const cv=document.createElement('canvas');cv.width=1024;cv.height=512;
     const c=cv.getContext('2d'),tiles={},pos=[],uv=[];
     function tile(name,x,y,w,h,draw){c.save();c.translate(x,y);c.beginPath();c.rect(0,0,w,h);c.clip();draw(w,h);c.restore();tiles[name]=[x,y,w,h];}
@@ -15,10 +15,10 @@ window.HKCrownComfort=(()=>{
     tile('roof',255,0,250,90,()=>{rect(0,0,250,90,hybrid?'#f0eee1':'#b92036');word(hybrid?'TAXI':'T A X I',125,46,hybrid?82:63,hybrid?'#bd1f33':'#fff9ee');});
     tile('seats',515,0,156,110,()=>{
       c.beginPath();c.moveTo(4,105);c.bezierCurveTo(6,-18,149,-18,152,105);c.closePath();c.fillStyle='#116d51';c.fill();c.lineWidth=5;c.strokeStyle='white';c.stroke();
-      word('TAXI',78,28,21,'white');word('4',78,59,45,'white');word('S E A T S',78,91,16,'white');});
-    tile('frontPlate',0,192,335,78,()=>{rect(0,0,335,78,'#e9ebdf');word(hybrid?'HD 2019':'HD 1995',167,41,66,'#202327');});
-    tile('rearPlate',342,191,145,116,()=>{rect(0,0,145,116,'#ffd05d');word('HD',72,29,52,'#212425');word(hybrid?'2019':'1995',72,85,49,'#212425');});
-    tile('model',505,195,326,47,()=>word(hybrid?'H Y B R I D':'C R O W N   C O M F O R T',163,24,22,'#eeeee8'));
+      word('TAXI',78,28,21,'white');word(electric?'6':'4',78,59,45,'white');word('S E A T S',78,91,16,'white');});
+    tile('frontPlate',0,192,335,78,()=>{rect(0,0,335,78,'#e9ebdf');word(electric?'HD 7007':hybrid?'HD 2019':'HD 1995',167,41,66,'#202327');});
+    tile('rearPlate',342,191,145,116,()=>{rect(0,0,145,116,'#ffd05d');word('HD',72,29,52,'#212425');word(electric?'7007':hybrid?'2019':'1995',72,85,49,'#212425');});
+    tile('model',505,195,326,47,()=>word(electric?'M A X U S':hybrid?'H Y B R I D':'C R O W N   C O M F O R T',163,24,22,'#eeeee8'));
     tile('lamp',0,325,350,150,()=>{
       const glow=c.createLinearGradient(0,0,0,150);glow.addColorStop(0,'#c0cbd0');glow.addColorStop(.31,'#edf0e5');glow.addColorStop(.50,'#a5b0ac');glow.addColorStop(.57,'#f4f5e9');glow.addColorStop(1,'#a9b9bc');
       c.fillStyle=glow;c.fillRect(0,0,350,150);
@@ -219,7 +219,7 @@ window.HKCrownComfort=(()=>{
     return fitRunningGear(Parts,car,brakes,axles);
   }
 
-  function fitRunningGear(Parts,car,brakes,axlePositions,multiSpoke=false){
+  function fitRunningGear(Parts,car,brakes,axlePositions,multiSpoke=false, wheelSpec={}){
     const oval=new T.SphereGeometry(1,18,12);
     const wheel=new Parts(),axis=Math.PI/2;
     wheel.cylinder(0,0,0,tire,tire,.175,'#292d30',36,0,0,axis);
@@ -228,16 +228,20 @@ window.HKCrownComfort=(()=>{
     const sidewall=new T.TorusGeometry(.248,.0025,6,36);wheel.mesh(sidewall,'#3b3e40',.092,0,0,1,1,1,0,Math.PI/2);
     wheel.mesh(new T.TorusGeometry(.209,.005,8,36),polished,.113,0,0,1,1,1,0,Math.PI/2);
     wheel.cylinder(.112,0,0,.080,.093,.019,'#9ca6a7',20,0,0,axis);
-    const slots=multiSpoke?17:7;
+    const slots=wheelSpec.aero?5:multiSpoke?17:7;
     for(let j=0;j<slots;j++){const a=j*Math.PI*2/slots,cs=Math.cos(a),sn=Math.sin(a);
       const pt=(r,t)=>[.110,cs*r-sn*t,sn*r+cs*t];
-      if(multiSpoke)wheel.quad(pt(.083,-.008),pt(.197,-.019),pt(.198,.021),pt(.105,.008),'#42474a');
+      if(wheelSpec.aero){
+        wheel.quad(pt(.075,-.012),pt(.18,-.078),pt(.202,-.049),pt(.093,.006),'#333b3f');
+        wheel.quad(pt(.080,.008),pt(.206,-.035),pt(.199,.050),pt(.107,.045),'#454c50');
+      }else if(multiSpoke)wheel.quad(pt(.083,-.008),pt(.197,-.019),pt(.198,.021),pt(.105,.008),'#42474a');
       else wheel.quad(pt(.12,-.023),pt(.176,-.033),pt(.184,.027),pt(.129,.031),'#485155');
     }
     for(let j=0;j<5;j++){const a=j*Math.PI*2/5;wheel.cylinder(.121,.066*Math.cos(a),.066*Math.sin(a),.012,.012,.010,'#61686b',8,0,0,axis);}
     const wheelMesh=wheel.finish('輪圈');const wheels=[];
     for(const z of axlePositions)for(const s of [-1,1]){
-      const pivot=new T.Group();pivot.position.set(s*.726,tire,z);const disc=wheelMesh.clone();disc.rotation.y=s<0?Math.PI:0;
+      const pivot=new T.Group();const scale=wheelSpec.scale??1;
+      pivot.position.set(s*(wheelSpec.halfTrack??.726),tire*scale,z);pivot.scale.setScalar(scale);const disc=wheelMesh.clone();disc.rotation.y=s<0?Math.PI:0;
       const spin=new T.Group();spin.add(disc);pivot.add(spin);car.add(pivot);wheels.push({pivot,spin,front:z===axlePositions[0]});
     }
     const rider=new Parts();
@@ -252,7 +256,7 @@ window.HKCrownComfort=(()=>{
     function update(state,dt,braking){
       passenger.visible=state.taxi?.phase==='hired';
       brakes.visible=braking;
-      for(const w of wheels){if(w.front)w.pivot.rotation.y=-state.steer;w.spin.rotation.x=(w.spin.rotation.x-state.speed*dt/tire)%(2*Math.PI);}
+      for(const w of wheels){if(w.front)w.pivot.rotation.y=-state.steer;w.spin.rotation.x=(w.spin.rotation.x-state.speed*dt/(tire*(wheelSpec.scale??1)))%(2*Math.PI);}
     }
     return {car,update};
   }

@@ -219,11 +219,13 @@
         find('.garage-braking').textContent=figures.brakingMetres.toFixed(1)+' 米';
         find('.garage-coasting').textContent=figures.coastingSeconds.toFixed(1)+' 秒';
         const file='garage-'+vehicle.id+'.webp';portrait.src=HKScenery.url(file,'image/webp',file);
-        portrait.alt='豐田 '+vehicle.name+' 市區的士';
+        const make=vehicle.make??'Toyota';
+        find('.garage-showroom header span').textContent=make;
+        portrait.alt=make+' '+vehicle.name+' 市區的士';
         find('.garage-rent').textContent='HK$'+vehicle.dailyRent/100;
         const fee=HKTaxiService.luggageRate/100;
         find('.garage-luggage').textContent=vehicle.luggageChance?'HK$'+fee+'／件':'無附加費';
-        find('.garage-terms').textContent=vehicle.luggageChance?'可在的士站接載攜帶大件行李的乘客，每件行李可額外收取 HK$'+fee+'。':'在的士站候客，按跳錶車資結算。';
+        find('.garage-terms').textContent=vehicle.compareOfferChance?'較容易接到長程高車資訂單。每程最多可接載兩件收費行李，每件 HK$'+fee+'。':vehicle.luggageChance?'可在的士站接載攜帶大件行李的乘客，每件行李可額外收取 HK$'+fee+'。':'在的士站候客，按跳錶車資結算。';
         const active=vehicle.id===sim.state.vehicle.id;
         const dayLocked=!wallet.canSwitch(dayClock.totalMinutes);
         confirm.disabled=hired()||active||Boolean(rank&&dayLocked);
@@ -568,9 +570,10 @@
     showWallet();loading.hidden=true;showMenu();
     function tick(now){
       const elapsed=Math.max(0,(now-prev)/1000),dt=Math.min(.10,elapsed);prev=now;
+      const input=held();
       if(!panel){
         dayClock.advance(elapsed);world.setTime(dayClock.minutes);
-        signals.step(dt);const input=held();sim.step(dt,input);
+        signals.step(dt);sim.step(dt,input);
         const event=service.step(elapsed,dayClock.minutes);
         maintainRankRoute(elapsed);
         if(event==='pickup'){setGuideStand(null);arrived=false;HKSound.pickup();toast('乘客已上車 · 前往'+taxi.target.name,4);}
@@ -581,7 +584,9 @@
         else if(redLightFine||Math.floor(dayClock.totalMinutes)!==savedMinute)saveDriving(0,0,redLightFine);
       }
       else if(blockedFrames++<2)world.frame(0,false);
-      uiTimer-=dt;if(uiTimer<=0||taxi.phase!==shownPhase||taxi.fare!==shownFare){uiTimer=.09;hud();HKSound.step(sim.state.speed,held().throttle,!!panel,sim.state.vehicle.id);}
+      uiTimer-=dt;if(uiTimer<=0||taxi.phase!==shownPhase||taxi.fare!==shownFare){
+        uiTimer=.09;hud();HKSound.step(sim.state.speed,input.throttle,!!panel,sim.state.vehicle.id,input.brake);
+      }
       if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)$('toast').classList.remove('show');}
       if(!panel&&!world.redCrossed&&sim.state.collision&&now-lastCollision>4200){
         const message={traffic:'前方有車 · 請煞車',building:'已碰到建築 · 可倒車調整',water:'已到水邊',boundary:'已到地圖邊界',deck:'已到橋面邊緣',barrier:'已到地道護牆',headroom:'橋下空間不足 · 請倒車'};
