@@ -1548,9 +1548,10 @@ window.HKWorld = (() => {
     function fitVehicle(model,kind){
       if(!models.has(kind)){
         const batch=new Batch();
-        if(kind==='hybrid')for(const side of [-1,1])for(const tail of [false,true])
-          batch.quad(...HKComfortHybrid.lampPoints(side,tail,true),color(tail?'#ca3733':'#fff3cf'));
-        const lights=kind==='hybrid'?[]:
+        const custom=kind==='mifa7'?HKMifa7:kind==='hybrid'?HKComfortHybrid:null;
+        if(custom)for(const side of [-1,1])for(const tail of [false,true])
+          batch.quad(...custom.lampPoints(side,tail,true),color(tail?'#ca3733':'#fff3cf'));
+        const lights=custom?[]:
           kind==='player'?[[.588,.687,-2.387,.28,.12],[.652,.621,2.377,.18,.074]]:
           kind==='bus'?[[.91,.77,-5.90,.33,.12],[.95,.82,5.86,.18,.16]]:
           [[.55,.75,-2.25,.36,.13],[.58,.74,2.32,.33,.13]];
@@ -1561,7 +1562,7 @@ window.HKWorld = (() => {
         models.set(kind,batch.mesh(material,new T.Group(),false,false));
       }
       streetLights.bind(model);
-      if(kind==='player'||kind==='hybrid'){
+      if(kind==='player'||kind==='hybrid'||kind==='mifa7'){
         playerLens??=new T.Mesh(models.get(kind).geometry,playerMaterial);
         playerLens.geometry=models.get(kind).geometry;model.add(playerLens);
         return;
@@ -1787,7 +1788,7 @@ window.HKWorld = (() => {
         if(playerTaxi)car.remove(playerTaxi.car);
         vehicleId=id;playerTaxi=fleet.get(id);car.add(playerTaxi.car);
         playerTaxi.car.traverse(o=>{if(o.isMesh)o.castShadow=false;});
-        lights.fitVehicle(car,id==='hybrid'?'hybrid':'player');
+        lights.fitVehicle(car,id==='comfort'?'player':id);
         driver.setVehicle(id);
       }
       setVehicle(sim.state.vehicle?.id??'comfort');

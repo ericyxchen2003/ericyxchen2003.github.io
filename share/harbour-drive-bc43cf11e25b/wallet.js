@@ -4,7 +4,9 @@ window.HKWallet = (() => {
   const openingCents = 50000, morning = 360, day = 1440;
   const vehicles = [
     {id:'comfort', name:'Crown Comfort', body:'經典四門房車 · 鬆油後滑行較遠', dailyRent:5000, luggageChance:0},
-    {id:'hybrid', name:'Comfort Hybrid', body:'高頂混能的士 · 起步輕快，鬆油回收減速', dailyRent:6500, luggageChance:.25}
+    {id:'hybrid', name:'Comfort Hybrid', body:'高頂混能的士 · 起步輕快，鬆油回收減速', dailyRent:6500, luggageChance:.25},
+    {id:'mifa7', make:'MAXUS 上汽大通', name:'MIFA 7', body:'純電六座的士 · 起步有力，鬆油回收較強', dailyRent:8000,
+      luggageChance:.25, twoBagChance:1/16, compareOfferChance:.8}
   ];
   const vehicleFor = id => vehicles.find(v => v.id === id) ?? vehicles[0];
   const empty = () => ({balance: openingCents, minute: null, vehicle:'comfort'});
@@ -22,8 +24,9 @@ window.HKWallet = (() => {
   function dayPeak(record) {
     // A higher rate than the current car's can only come from switching
     // down in the same rental day as the saved clock.
-    return record.minute != null && record.lastSwitchDay === rentalDay(record.minute)
-      ? record.peakRent ?? 0 : 0;
+    if (record.minute == null || record.lastSwitchDay !== rentalDay(record.minute)) return 0;
+    // Earlier saves identify the MIFA 7 by its former HK$85 rate.
+    return record.peakRent === 8500 ? vehicleFor('mifa7').dailyRent : record.peakRent ?? 0;
   }
   function rentBetween(previous, next, vehicleId, peakRent = 0) {
     const days = previous == null ? 0 : rentalDay(next) - rentalDay(previous);

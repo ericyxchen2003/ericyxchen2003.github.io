@@ -999,5 +999,5 @@
     gardens.position.y=groundHeight(-14,292);scene.add(gardens);
     return placed.concat(window.HKDetails?.build(scene,groundHeight,{Parts,facadeFrame,tile,nightWindows,backlitSign,eachEdge,lerp2}) || []);
   }
-  window.HKModels={createVehicle,createPlayerTaxi:id=>(id==='hybrid'?HKComfortHybrid:HKCrownComfort).create(Parts),addLandmarks,isReplacedBuilding,setNightLighting,dimmable,roomMask,nightMaterial};
+  window.HKModels={createVehicle,createPlayerTaxi:id=>(id==='mifa7'?HKMifa7:id==='hybrid'?HKComfortHybrid:HKCrownComfort).create(Parts),addLandmarks,isReplacedBuilding,setNightLighting,dimmable,roomMask,nightMaterial};
 }());

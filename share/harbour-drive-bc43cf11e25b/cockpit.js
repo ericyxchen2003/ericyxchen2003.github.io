@@ -243,9 +243,13 @@ window.HKCockpit = (() => {
 
     groupSince(start,classic);
     const hybridCabinHeight=1.095;
-    let hybridCabin,hybridNose,hybridActive=false;
+    let hybridCabin,hybridNose,mifaCabin,mifaHood,hybridActive=false,electric=false;
     function setVehicle(id){
-      hybridActive=id==='hybrid';
+      hybridActive=id==='hybrid';electric=id==='mifa7';
+      if(electric&&!mifaCabin){
+        mifaCabin=HKMifa7Cabin.create({mesh,box,bar,finish,texturePanel,letter});
+        mifaHood=HKMifa7.createBonnet();mifaHood.scale.y=1/1.13;cabin.add(mifaCabin.root,mifaHood);
+      }
       if(hybridActive&&!hybridCabin){
         hybridCabin=HKHybridCabin.create({mesh,box,bar,finish,texturePanel,letter});
         cabin.add(hybridCabin.root);
@@ -258,13 +262,17 @@ window.HKCockpit = (() => {
           pod.face.material.map=m.target.texture;pod.face.material.needsUpdate=true;
         }
       }
-      classic.visible=!hybridActive;
+      classic.visible=!hybridActive&&!electric;
+      if(mifaCabin)mifaCabin.root.visible=mifaHood.visible=electric;
       if(hybridCabin)hybridCabin.root.visible=hybridNose.visible=hybridActive;
-      cabin.scale.y=hybridActive?hybridCabinHeight:1;
-      hood.visible=!hybridActive;
-      meterMount.position.set(hybridActive?.056:0,hybridActive?-.066:0,hybridActive?.042:0);
+      cabin.scale.y=electric?1.13:hybridActive?hybridCabinHeight:1;
+      hood.visible=classic.visible;
+      meterMount.position.set(electric?-.26:hybridActive?.056:0,electric?.053:hybridActive?-.066:0,electric?-.043:hybridActive?.042:0);
       for(const m of sideMirrors){
-        m.stalk.visible=m.mount.visible=!hybridActive;
+        m.mount.visible=!hybridActive;
+        m.stalk.visible=!hybridActive&&!electric;
+        m.mount.position.set(m.side*(electric?1.033:.903),electric?1.075:1.006,electric?-.90:-.850);
+        m.mount.scale.setScalar(electric?1.25:1);
         m.face=hybridActive?m.hybridFace:m.classicFace;m.age=1000;
       }
     }
@@ -301,17 +309,19 @@ window.HKCockpit = (() => {
       headYaw=snap?0:T.MathUtils.lerp(headYaw,desired,1-Math.exp(-dt*12));
       eye.copy(seat);
       if(hybridActive){eye.z+=.115;eye.y-=.017;}
+      if(electric){eye.x+=.033;eye.z+=.125;}
       // In portrait, bring the driver's eyes forward so the roof lining and
       // dashboard do not consume the extra vertical space.
       eye.z-=.205*clamp((1-cam.aspect)/.6,0,1);
       eye.applyMatrix4(cabin.matrixWorld);cam.position.copy(eye);
-      forward.set(-Math.sin(headYaw),hybridActive?-.155:-.092,-Math.cos(headYaw)).applyQuaternion(cabin.quaternion);
+      forward.set(-Math.sin(headYaw),electric?-.162:hybridActive?-.155:-.092,-Math.cos(headYaw)).applyQuaternion(cabin.quaternion);
       cam.lookAt(forward.add(eye));cam.updateMatrixWorld();
       meterDisplay(state.taxi?.fare||0);
       const folded=state.taxi?.phase==='hired'?-1.48:0;
       hinge.rotation.x=snap?folded:T.MathUtils.lerp(hinge.rotation.x,folded,1-Math.exp(-dt*9));
       steering.rotation.z=-state.steer*5.2;
-      if(hybridActive)hybridCabin.update(state);
+      if(electric)mifaCabin.update(state);
+      else if(hybridActive)hybridCabin.update(state);
       else{tripDisplay(state);speedDial(Math.abs(state.speed)*3.6);revDial(.82+(Math.abs(state.speed)*.17)%2.5);}
       mirrorAge+=dt;
       let next=null,best=-1;

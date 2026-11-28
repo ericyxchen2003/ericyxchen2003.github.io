@@ -1,7 +1,7 @@
 /* Unlock driving audio from a menu gesture; the engine starts with the drive. */
 window.HKSound=(()=>{
   const Audio=window.AudioContext||window.webkitAudioContext;
-  let context,master,engine,tone,pulse,volume,enabled=Boolean(Audio);
+  let context,master,engine,tone,pulse,volume,motor,enabled=Boolean(Audio);
   function setup(){
     try{context=new Audio();}catch{enabled=false;return;}
     master=context.createGain();master.gain.value=1;master.connect(context.destination);
@@ -21,14 +21,35 @@ window.HKSound=(()=>{
     if(context)master.gain.setTargetAtTime(enabled?1:0,context.currentTime,.055);
     return enabled;
   }
-  function step(speed,throttle,paused,vehicle){
+  // Inside the cabin the motor is a soft low hum with a faint second harmonic.
+  function createMotor(){
+    const rotor=context.createOscillator(),level=context.createGain();
+    rotor.setPeriodicWave(context.createPeriodicWave(
+      new Float32Array(3),new Float32Array([0,1,.065])));
+    rotor.frequency.value=58;level.gain.value=0;
+    rotor.connect(level);level.connect(master);rotor.start();
+    return {rotor,level};
+  }
+  function step(speed,throttle,paused,vehicle,brake=false){
     if(!enabled||!context)return;const kmh=Math.abs(speed)*3.6,t=context.currentTime;
+    if(!paused&&vehicle==='mifa7'){
+      motor??=createMotor();
+      volume.gain.setTargetAtTime(0,t,.035);
+      const driving=speed<0?brake&&!throttle:throttle&&!brake;
+      const moving=Math.min(1,kmh/8);
+      const pitch=58+1.25*kmh/(1+kmh/120);
+      motor.rotor.frequency.setTargetAtTime(pitch,t,.12);
+      motor.level.gain.setTargetAtTime(moving*(driving ? .0065 : .0013),t,.09);
+      return;
+    }
+    if(motor)motor.level.gain.setTargetAtTime(0,t,.035);
+    if(paused){volume.gain.setTargetAtTime(0,t,.035);return;}
     const gear=kmh<20?0:kmh<38?1:2;
     const hybrid=vehicle==='hybrid';
     const rev=hybrid?32+Math.min(kmh,80)*.48+(throttle?18:0):33+(kmh-[0,13,26][gear])*1.1+(throttle?13:0);
     const level=hybrid?(throttle?.014+.048*Math.min(1,kmh/28):.004+.019*Math.min(1,kmh/45)):(throttle?.077:.045);
     tone.frequency.setTargetAtTime(rev,t,.12);pulse.frequency.setTargetAtTime(rev*.50,t,.12);engine.frequency.setTargetAtTime(120+rev*(throttle?1.15:.7),t,.13);
-    volume.gain.setTargetAtTime(paused?0:level,t,.1);
+    volume.gain.setTargetAtTime(level,t,.1);
   }
   function horn(){
     if(!enabled||!context)return;const t=context.currentTime;

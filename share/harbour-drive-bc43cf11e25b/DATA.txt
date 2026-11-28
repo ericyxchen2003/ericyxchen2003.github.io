@@ -292,3 +292,6 @@
 彩虹邨的彩色立面及停車場天台球場、坪石邨各色屋邨大樓、彩雲邨的山坡樓群，均疊合測量輪廓。牛池灣市政大廈的街市及文娛中心分層建模，彩虹站保留地面的出入口。聖若瑟安老院採用舊址的拱廊及低層建築意象，牛池灣鄉牌坊設於行人入口，從龍池徑落客。屋邨配色、牌坊位置及造型、歷史建築立面和夜間照明按駕駛視角簡化。[康文署牛池灣文娛中心](https://www.lcsd.gov.hk/tc/ncwcc/aboutus/locationmapandtransportation.html) · [古物諮詢委員會歷史建築評估](https://www.aab.gov.hk/filemanager/aab/common/historicbuilding/en/467_Appraisal_En.pdf) · [房委會彩虹邨資料](https://www.housingauthority.gov.hk/mini-site/haar2324/common/flipbook/en/files/basic-html/page73.html)
 
 七個候客位對應運輸署第 109、126、142、173、174、177 及 182 號資料。坪石邨地面站和坪石公共運輸交匯處一樓站各自有出入路線。彩虹邨藍鐘路經金碧樓底層接回太子道東，建築上層在通道上方連續。[運輸署的士站資料](https://portal.csdi.gov.hk/csdi-webpage/metadata/td_rcd_1697081907714_17556/html)
+
+## MAXUS MIFA 7 市區純電的士
+外觀參考[香港的士經銷商實車圖](https://gracemotor.hk/ev-taxi/mifa7-hk-taxi.webp)，右軚駕駛艙及車身比例參考[MAXUS 香港 MIFA 7](https://www.maxus.com.hk/tc/mifa7/)。原廠列出的車長為 4,907 毫米、車寬 1,885 毫米、車高 1,756 毫米、軸距 2,975 毫米，電動馬達為 180 kW、350 Nm。遊戲模型及儀表畫面為自行繪製。車庫的加速、滑行及制動數值由遊戲物理計算。日租、行李及派單機率為遊戲設定。
