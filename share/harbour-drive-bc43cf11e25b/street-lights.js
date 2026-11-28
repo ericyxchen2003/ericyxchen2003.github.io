@@ -125,52 +125,100 @@ window.HKStreetLights=(()=>{
     return {heads,nearby,...lightField(heads)};
   }
 
-  // Bake irradiance once onto a grid fixed to the city. Four height slices share
-  // an RGBA tile. Linear filtering in X/Z plus interpolation in Y also works on
-  // WebGL 1, including moving vehicles and façades with very large triangles.
-  function lightField(heads){
-    const T=THREE,range=20,spacing=5,vertical=4,scale=2.6;
+  // Store only lit 16 × 16 blocks. The final row and column carry the first
+  // samples of the next blocks, so hardware filtering works across boundaries.
+  const blockSize=16, stride=blockSize+1;
+  function packLightBlocks(blocks,ids,lookupWidth,lookupHeight){
+    const T=THREE,cols=Math.ceil(Math.sqrt(blocks.length));
+    const width=cols*stride,height=Math.ceil(blocks.length/cols)*stride;
+    const data=new Uint8Array(width*height*4),addresses=new Uint8Array(ids.length*4);
+    // Slot zero is black and is shared by every unlit block.
+    for(let id=1;id<blocks.length;id++){
+      const source=blocks[id],x=id%cols*stride,y=Math.floor(id/cols)*stride;
+      for(let row=0;row<stride;row++){
+        const start=row*stride*4;
+        data.set(source.subarray(start,start+stride*4),((y+row)*width+x)*4);
+      }
+    }
+    for(let i=0;i<ids.length;i++){
+      const x=ids[i]%cols,y=Math.floor(ids[i]/cols);
+      addresses[i*4]=x&255;addresses[i*4+1]=y&255;
+      addresses[i*4+2]=x>>8;addresses[i*4+3]=y>>8;
+    }
+    const texture=new T.DataTexture(data,width,height,T.RGBAFormat);
+    texture.minFilter=texture.magFilter=T.LinearFilter;texture.needsUpdate=true;
+    const lookup=new T.DataTexture(addresses,lookupWidth,lookupHeight,T.RGBAFormat);
+    lookup.minFilter=lookup.magFilter=T.NearestFilter;lookup.needsUpdate=true;
+    return {texture,lookup};
+  }
+
+  // Four height samples share RGBA. The lookup and the lighting texture are
+  // fixed for the lifetime of the city, including after station transfers.
+  const spacing=5,vertical=4,scale=2.6;
+  function bakeField(heads){
+    const T=THREE,range=20;
     let west=Infinity,east=-Infinity,north=Infinity,south=-Infinity,bottom=Infinity,top=-Infinity;
     for(const p of heads){
       west=Math.min(west,p.x);east=Math.max(east,p.x);north=Math.min(north,p.z);south=Math.max(south,p.z);
       bottom=Math.min(bottom,p.base);top=Math.max(top,p.y);
     }
-    if(!heads.length)return {bind(){},setAmount(){}};
     const x0=Math.floor((west-range)/spacing)*spacing,z0=Math.floor((north-range)/spacing)*spacing;
     const y0=Math.floor((bottom-5)/vertical)*vertical;
     const nx=Math.ceil((east+range-x0)/spacing)+1,nz=Math.ceil((south+range-z0)/spacing)+1;
     const ny=Math.ceil((top+4-y0)/vertical)+1,groups=Math.ceil(ny/4);
-    const cols=Math.ceil(Math.sqrt(groups*nz/nx)),width=cols*nx,height=Math.ceil(groups/cols)*nz;
-    const data=new Uint8Array(width*height*4);
+    const cols=Math.ceil(Math.sqrt(groups*nz/nx));
+    const blockCols=Math.ceil(nx/blockSize),blockRows=Math.ceil(nz/blockSize);
+    const lookupWidth=cols*blockCols,lookupHeight=Math.ceil(groups/cols)*blockRows;
+    const ids=new Uint32Array(lookupWidth*lookupHeight),blocks=[null];
+    function add(slot,offset,value){
+      let id=ids[slot];
+      if(!id){id=ids[slot]=blocks.length;blocks.push(new Uint8Array(stride*stride*4));}
+      const block=blocks[id];
+      block[offset]=Math.min(255,block[offset]+value);
+    }
     for(const p of heads){
       const reach=p.flood?65:range;
-      const ix0=Math.ceil((p.x-reach-x0)/spacing),ix1=Math.floor((p.x+reach-x0)/spacing);
-      const iz0=Math.ceil((p.z-reach-z0)/spacing),iz1=Math.floor((p.z+reach-z0)/spacing);
+      const ix0=Math.max(0,Math.ceil((p.x-reach-x0)/spacing)),ix1=Math.min(nx-1,Math.floor((p.x+reach-x0)/spacing));
+      const iz0=Math.max(0,Math.ceil((p.z-reach-z0)/spacing)),iz1=Math.min(nz-1,Math.floor((p.z+reach-z0)/spacing));
       for(let iy=Math.ceil((p.base-5-y0)/vertical);iy<ny&&y0+iy*vertical<p.y+3.5;iy++){
         const y=y0+iy*vertical,dy=y-p.y;
         // Keep a flyover's wash on its own deck; a downlight falls off above its housing.
         const fall=Math.max(0,Math.min(1,(y-p.base+4.5)/4.5,(3.5-dy)/4));
         const beam=p.flood?Math.max(0,Math.min(1,-dy/(p.y-p.base))):0;
-        const group=iy>>2,row=Math.floor(group/cols)*nz,col=group%cols*nx;
+        const group=iy>>2,baseSlot=Math.floor(group/cols)*blockRows*lookupWidth+group%cols*blockCols;
         for(let iz=iz0;iz<=iz1;iz++){
           const dz=z0+iz*spacing-p.z-(p.aimZ||0)*beam;
+          const blockRow=baseSlot+Math.floor(iz/blockSize)*lookupWidth,v=iz%blockSize;
           for(let ix=ix0;ix<=ix1;ix++){
             const dx=x0+ix*spacing-p.x-(p.aimX||0)*beam,d2=dx*dx+dz*dz+dy*dy;
             if(d2>=reach*reach)continue;
             const edge=1-d2*d2/reach**4;
             const value=p.flood?1.05*fall*edge*edge/(1+d2/1050):125*fall*edge*edge/(d2+33);
-            const k=((row+iz)*width+col+ix)*4+(iy&3);
-            data[k]=Math.min(255,data[k]+Math.round(255*value/scale));
+            const delta=Math.round(255*value/scale);
+            if(!delta)continue;
+            const slot=blockRow+Math.floor(ix/blockSize),u=ix%blockSize;
+            const k=(v*stride+u)*4+(iy&3);
+            add(slot,k,delta);
+            if(u===0&&ix>0)add(slot-1,k+blockSize*4,delta);
+            if(v===0&&iz>0){
+              const edge=k+blockSize*stride*4;
+              add(slot-lookupWidth,edge,delta);
+              if(u===0&&ix>0)add(slot-lookupWidth-1,edge+blockSize*4,delta);
+            }
           }
         }
       }
     }
-    const texture=new T.DataTexture(data,width,height,T.RGBAFormat);
-    texture.minFilter=texture.magFilter=T.LinearFilter;texture.needsUpdate=true;
-    const uniforms={
+    const {texture,lookup}=packLightBlocks(blocks,ids,lookupWidth,lookupHeight);
+    return {
       hkStreetField:{value:texture},hkLampAmount:{value:0},hkFieldOrigin:{value:new T.Vector3(x0,y0,z0)},
-      hkFieldSize:{value:new T.Vector3(nx,ny,nz)},hkAtlasSize:{value:new T.Vector2(width,height)},hkAtlasCols:{value:cols}
+      hkFieldSize:{value:new T.Vector3(nx,ny,nz)},hkAtlasSize:{value:new T.Vector2(texture.image.width,texture.image.height)},hkAtlasCols:{value:cols},
+      hkStreetLookup:{value:lookup},hkLookupSize:{value:new T.Vector2(lookupWidth,lookupHeight)},hkBlockCounts:{value:new T.Vector2(blockCols,blockRows)}
     };
+  }
+  function lightField(heads){
+    if(!heads.length)return {bind(){},setAmount(){}};
+    const uniforms=bakeField(heads);
     const materialSet=new WeakSet();
     function bind(root){
       root.traverse(o=>{
@@ -191,14 +239,17 @@ window.HKStreetLights=(()=>{
               #endif
               hkStreetPosition=(modelMatrix*hkPos).xyz;`);
             shader.fragmentShader=`varying vec3 hkStreetPosition;
-              uniform sampler2D hkStreetField;
+              uniform sampler2D hkStreetField, hkStreetLookup;
               uniform float hkLampAmount, hkAtlasCols;
               uniform vec3 hkFieldOrigin, hkFieldSize;
-              uniform vec2 hkAtlasSize;
+              uniform vec2 hkAtlasSize, hkLookupSize, hkBlockCounts;
               float streetSlice(vec2 grid,float y){
                 float group=floor(y*0.25);
                 vec2 tile=vec2(mod(group,hkAtlasCols),floor(group/hkAtlasCols));
-                vec4 values=texture2D(hkStreetField,(tile*hkFieldSize.xz+grid+0.5)/hkAtlasSize);
+                vec2 block=floor(grid/${blockSize}.0);
+                vec4 address=floor(texture2D(hkStreetLookup,(tile*hkBlockCounts+block+0.5)/hkLookupSize)*255.0+0.5);
+                vec2 slot=address.rg+256.0*address.ba;
+                vec4 values=texture2D(hkStreetField,(slot*${stride}.0+mod(grid,${blockSize}.0)+0.5)/hkAtlasSize);
                 float channel=mod(y,4.0);
                 if(channel<0.5)return values.r;
                 if(channel<1.5)return values.g;
