@@ -1165,12 +1165,13 @@ window.HKWorld = (() => {
       if(deck)HKRoadTiles.addDeck(deck,mat,parent,fixtures);
       for(const section of tile.sections){
         if(deck&&HKRoadTiles.bakeDeck(map.roads[section[0]]))continue;
-        bins=localBins;
+        const sharedBins=bins;bins=localBins;
         drawSection(section,fixtures);
+        bins=sharedBins;
         yield;
       }
       surface.mesh(mat,parent);reflectors?.flush();
-    },{radius:HKScenery.compact?690:2100,firstRadius:HKScenery.compact?165:320,release(index){
+    },{radius:()=>HKScenery.smoothDriving?390:HKScenery.compact?690:2100,firstRadius:HKScenery.compact?165:320,release(index){
       HKScenery.removeGroup(localRoadGroups.get(index));
       localRoadGroups.delete(index);
     }});
@@ -1272,9 +1273,9 @@ window.HKWorld = (() => {
     };
     return allows;
   }
-  function streetDetails(map,height,nearest,scene,props,hasSpace,frontages,stream){
-    const rnd=rng(593), mats=new Map(), signMeshes=new Map();
-    // Painted bilingual signs use the name of the nearest mapped street.
+  // Each streamed block owns its street-name canvases, including their GPU copies.
+  function drawStreetNames(rows,parent,streamed=false){
+    const mats=new Map(),signMeshes=new Map();
     function roadSignMaterial(text,sub){
       const key=[text,sub].join('|');if(mats.has(key))return mats.get(key);
       const scale=HKScenery.compact ? .5 : 1;
@@ -1292,6 +1293,21 @@ window.HKWorld = (() => {
       const a=[x-ux*w*.5,y-h*.5,z-uz*w*.5],b=[x+ux*w*.5,y-h*.5,z+uz*w*.5];
       buf.quad(a,b,[b[0],y+h*.5,b[2]],[a[0],y+h*.5,a[2]],white);
     }
+    for(const [x,y,z,ux,uz,zh,en] of rows)sign(x,y,z,ux,uz,2.0,.49,roadSignMaterial(zh,en));
+    for(const [mat,buf] of signMeshes)buf.mesh(mat,parent,false);
+    if(streamed){
+      const materials=[...mats.values()];
+      parent.addEventListener('removed',function dispose(){
+        parent.removeEventListener('removed',dispose);
+        for(const mat of materials){
+          const texture=mat.map;texture.dispose();mat.dispose();
+          texture.image.width=texture.image.height=1;
+        }
+      });
+    }
+  }
+  function streetDetails(map,height,nearest,scene,props,hasSpace,frontages,stream){
+    const rnd=rng(593),streetNames=[];
     const coats=['#50788b','#e8c3a8','#486b65','#bb796a','#637b93','#e1dec8','#b2a668','#7792a6'];
     function walker(x,z,a,ux,uz,side){
       // A shift along the kerb often finds a place beyond the junction mouth.
@@ -1369,7 +1385,11 @@ window.HKWorld = (() => {
       const s=nearest(x,z);if(!s||s.r.l!==0||s.r.w<6||s.dist>10)continue;
       const side=(x-s.x)*(-s.dz)+(z-s.z)*s.dx<0?-1:1,w=s.r.w*.5+1.1,ux=s.dx,uz=s.dz,angle=-Math.atan2(uz,ux),px=s.x-uz*w*side,pz=s.z+ux*w*side,y=height(px,pz);
       if(boardPositions.some(p=>Math.hypot(p[0]-px,p[1]-pz)<11))continue;boardPositions.push([px,pz]);
-      if(s.r.n&&rnd()<.4&&[-1,0,1].every(d=>hasSpace(px+ux*d,pz+uz*d))){props.add('pole',px,y+1.28,pz,.058,2.56,.058,'#888e84');sign(px,y+2.17,pz,ux,uz,2.0,.49,roadSignMaterial(s.r.n,s.r.en||''));}
+      if(s.r.n&&rnd()<.4&&[-1,0,1].every(d=>hasSpace(px+ux*d,pz+uz*d))){
+        props.add('pole',px,y+1.28,pz,.058,2.56,.058,'#888e84');
+        const rows=HKScenery.compact?(stream.bucket(px,pz).streetNames??=[]):streetNames;
+        rows.push([px,y+2.17,pz,ux,uz,s.r.n,s.r.en||'']);
+      }
       if(rnd()<.78)walker(px+ux*.9,pz+uz*.9,angle,ux,uz,side);
       for(const direction of [-1,1]){const n=3+Math.floor(rnd()*4);
         for(let j=0;j<n;j++){const d=direction*(3.5+j*1.55),xx=px+ux*d,zz=pz+uz*d,yy=height(xx,zz),near=nearest(xx,zz);if(!near||![0,.52,1.04,1.55].every(q=>hasSpace(xx+ux*q*direction,zz+uz*q*direction)))break;
@@ -1395,7 +1415,7 @@ window.HKWorld = (() => {
       stream.bucket(x,z).shops.push({x,z,y:height(x,z),nx:-dz*side,nz:dx*side,
         w:Math.min(len*.77,5.7),tenant,blade});
     }
-    for(const [mat,buf] of signMeshes)buf.mesh(mat,scene,false);
+    drawStreetNames(streetNames,scene);
   }
   function ferry(scene,x,z,rotation){
     const group=new T.Group(),mat=c=>new T.MeshLambertMaterial({color:c});
@@ -1675,7 +1695,9 @@ window.HKWorld = (() => {
         }
         window.HKKaiTakModels?.park(c,props,signs,height,g);
         window.HKStonecuttersModels?.draw(c,g,height,Batch,false);
-        signs.finish(g);props.flush();streetLights.bind(g);complete=true;return g;
+        signs.finish(g);props.flush();
+        if(c.streetNames)drawStreetNames(c.streetNames,g,true);
+        streetLights.bind(g);complete=true;return g;
       }finally{
         if(!complete)HKScenery.removeGroup(g);
       }

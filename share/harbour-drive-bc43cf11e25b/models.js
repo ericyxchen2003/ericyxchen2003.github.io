@@ -136,8 +136,18 @@
     finish(name) {
       const geometry=new T.BufferGeometry();
       geometry.setAttribute('position',new T.Float32BufferAttribute(this.p,3));
-      geometry.setAttribute('normal',new T.Float32BufferAttribute(this.n,3));
-      geometry.setAttribute('color',new T.Float32BufferAttribute(this.c,3));
+      if(window.HKScenery?.compact){
+        // Keep positions in metres. Unit normals and linear colours need less
+        // storage, even on the landmarks that stay in the scene between districts.
+        geometry.setAttribute('normal',new T.BufferAttribute(Int8Array.from(this.n,v=>Math.round(v*127)),3,true));
+        const color=this.c.every(v=>v>=0&&v<=1)
+          ?new T.BufferAttribute(Uint16Array.from(this.c,v=>Math.round(v*65535)),3,true)
+          :new T.Float32BufferAttribute(this.c,3);
+        geometry.setAttribute('color',color);
+      }else{
+        geometry.setAttribute('normal',new T.Float32BufferAttribute(this.n,3));
+        geometry.setAttribute('color',new T.Float32BufferAttribute(this.c,3));
+      }
       geometry.computeBoundingSphere();
       const mesh=new T.Mesh(geometry,material);mesh.name=name;mesh.castShadow=true;mesh.receiveShadow=true;
       if(this.shopParts){
