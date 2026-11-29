@@ -417,7 +417,7 @@ window.HKMongKokStreets=(()=>{
       const parent=new THREE.Group(),buf=new Batch(),q=buf.quad.bind(buf),supports=kit.instances(parent);
       for(const [way,draw] of tile.ways){draw(way,q,supports);yield;}
       finish(buf,parent);supports.flush();groups.set(index,parent);scene.add(parent);
-    },{radius:HKScenery.compact?700:2100,firstRadius:HKScenery.compact?170:320,release(index){HKScenery.removeGroup(groups.get(index));groups.delete(index);}});
+    },{radius:()=>HKScenery.smoothDriving?390:HKScenery.compact?700:2100,firstRadius:HKScenery.compact?170:320,release(index){HKScenery.removeGroup(groups.get(index));groups.delete(index);}});
   }
   function entrance(signs,x,y,z,ref){
     const entry=label(['港鐵 '+ref,'MTR'],'#9f2637');

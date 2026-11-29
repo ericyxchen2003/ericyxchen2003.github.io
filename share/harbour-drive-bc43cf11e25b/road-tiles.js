@@ -38,7 +38,7 @@ window.HKRoadTiles = (() => {
     const jobs = tiles.map((tile, index) => ({tile, index, distance: 0, steps: null, done: false}));
     let pending = [], lastX = Infinity, lastZ = Infinity, lastAimX=Infinity, lastAimZ=Infinity, lastRange;
     return function update(x, z, immediate, dx=0, dz=0, inspectionRadius, budgetMs=3) {
-      const range=Math.max(radius,inspectionRadius??0), aimX=x+dx, aimZ=z+dz;
+      const range=Math.max(typeof radius==='function'?radius():radius,inspectionRadius??0), aimX=x+dx, aimZ=z+dz;
       if (immediate || range!==lastRange || Math.hypot(x - lastX, z - lastZ) > 45 || Math.hypot(aimX-lastAimX,aimZ-lastAimZ)>65) {
         lastX = x; lastZ = z; lastAimX=aimX; lastAimZ=aimZ; lastRange=range;
         pending = [];
@@ -112,11 +112,12 @@ window.HKRoadTiles = (() => {
     }
     function update(x,z,dx=0,dz=0,inspectionRadius=0){
       const wanted=[];
+      const smooth=HKScenery.smoothDriving&&!inspectionRadius;
       for(const region of regions){
         const [w,n,e,s]=region.bounds;
         const distance=(a,b)=>Math.hypot(Math.max(w-a,a-e,0),Math.max(n-b,b-s,0));
         region.distance=Math.min(distance(x,z),distance(x+dx,z+dz)+60);
-        region.wanted=region.distance<Math.max(1000,inspectionRadius)+(region.decks?400:0);
+        region.wanted=region.distance<Math.max(smooth?450:1000,inspectionRadius)+(region.decks?(smooth?120:400):0);
         if(!region.wanted&&region.decks){
           for(const id of region.decks.keys())resident.delete(id);
           region.decks=null;
@@ -124,7 +125,7 @@ window.HKRoadTiles = (() => {
         if(region.wanted&&!region.decks&&!region.pending&&!(performance.now()<region.retry))wanted.push(region);
       }
       for(const region of wanted.sort((a,b)=>a.distance-b.distance)){
-        if(pending>=2)break;
+        if(pending>=(smooth?1:2))break;
         load(region);
       }
     }

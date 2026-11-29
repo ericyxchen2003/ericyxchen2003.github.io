@@ -27,6 +27,7 @@ window.HKScenery=(()=>{
     const {scale,pixels}=phoneProfiles[phoneQuality];
     return Math.min(native,scale,Math.sqrt(pixels/(width*height)));
   }
+  const smoothDriving=()=>compact&&phoneQuality==='smooth';
   const url=(file,mime='image/webp',fallback='scenery/'+file)=>{
     const node=document.getElementById('asset-'+file);
     return node?'data:'+mime+';base64,'+node.textContent:fallback;
@@ -76,8 +77,14 @@ window.HKScenery=(()=>{
         if(image)prepareTexture(sheet.base);
       }
     }
-    function update(radius){
+    function update(radius,smooth=false){
       const candidates=[];
+      // One district sheet keeps the road legible while its sharp tiles arrive.
+      let nearest=null;
+      if(smooth)for(const sheet of sheets){
+        if(sheet.distance<900&&(!nearest||sheet.distance<nearest.distance||
+          sheet.distance===nearest.distance&&sheet.ground.active))nearest=sheet;
+      }
       for(const sheet of sheets){
         // Ground is visible beyond the detailed buildings. Keep a wider exit
         // band so an intersection on a sheet seam can be crossed repeatedly.
@@ -85,7 +92,7 @@ window.HKScenery=(()=>{
           if(roof&&(compact||!sheet.material))continue;
           const slot=roof?sheet.roof:sheet.ground;
           const range=roof?radius+180:Math.max(radius+320,compact?900:1500);
-          slot.wanted=sheet.distance<range+(slot.active?300:0);
+          slot.wanted=smooth?sheet===nearest:sheet.distance<range+(slot.active?300:0);
           if(!slot.wanted){
             slot.ready=null;
             if(slot.active){use(sheet,roof,null);slot.active=false;}
@@ -98,7 +105,7 @@ window.HKScenery=(()=>{
         if(slot.ready){
           if(uploaded)continue;
           use(sheet,roof,slot.ready);slot.ready=null;slot.active=true;uploaded=true;
-        }else if(!slot.pending&&jobs<2&&!(performance.now()<slot.retry))request(sheet,roof);
+        }else if(!slot.pending&&jobs<(smooth?1:2)&&!(performance.now()<slot.retry))request(sheet,roof);
       }
       return uploaded;
     }
@@ -116,7 +123,7 @@ window.HKScenery=(()=>{
     const cells=new Map(),tiles=[],groundMeshes=[],gpu=new THREE.TextureLoader();
     const preparedBases=new WeakSet();
     let uploaded=false;
-    let textureJobs=0,stamp=-1,revision=0,previousInspectionRadius;
+    let textureJobs=0,stamp=-1,revision=0,previousInspectionRadius,previousSmooth;
     function bucket(x,z){
       const k=key(x,z);
       if(!cells.has(k)){
@@ -153,15 +160,15 @@ window.HKScenery=(()=>{
       if(c.sky){scene.add(c.sky);revision++;}
     }
     async function prepareDeparture(x,z){
-      const radius=compact?205:drivingRadius;
+      const smooth=smoothDriving(),radius=smooth?140:compact?205:drivingRadius;
       if(photos){
         for(const s of photos.sheets)s.distance=Infinity;
         for(const t of tiles)t.sheet.distance=Math.min(t.sheet.distance,distanceToCell(t,x,z));
-        photos.update(radius);
+        photos.update(radius,smooth);
       }
       // Build the visible surroundings while the selected rank is still
       // covered. Yield between batches so the departure UI can paint.
-      const visible=[...cells.values()].filter(c=>!c.group&&c.sky===undefined&&distanceToCell(c,x,z)<(compact?850:1800));
+      const visible=[...cells.values()].filter(c=>!c.group&&c.sky===undefined&&distanceToCell(c,x,z)<(smooth?500:compact?850:1800));
       visible.sort((a,b)=>distanceToCell(a,x,z)-distanceToCell(b,x,z));
       let end=performance.now()+6;
       for(const c of visible){
@@ -179,14 +186,16 @@ window.HKScenery=(()=>{
     }
     function update(x,z,dirX=0,dirZ=0,immediate=false,inspectionRadius){
       // Hysteresis keeps blocks at an intersection resident through U-turns.
-      const radius=inspectionRadius??(compact?205:drivingRadius),extra=radius-drivingRadius;
+      const smooth=smoothDriving()&&inspectionRadius===undefined;
+      const radius=inspectionRadius??(smooth?140:compact?205:drivingRadius),extra=radius-drivingRadius;
       const trim=previousInspectionRadius!==undefined&&(inspectionRadius===undefined||radius<previousInspectionRadius);
       previousInspectionRadius=inspectionRadius;
       const aimX=x+dirX,aimZ=z+dirZ,near=distanceToCell;
       const queue=[],images=[],distant=[],ground=[];
-      const skyRadius=Math.max(compact?900:2100,radius);
+      const skyRadius=Math.max(smooth?550:compact?900:2100,radius);
       const reach=Math.max(skyRadius+320,Math.min(radius,1500)+1000)+Math.hypot(dirX,dirZ);
-      const refresh=reach>lastReach+100||reach<lastReach-100||Math.hypot(x-lastX,z-lastZ)>120||immediate;
+      const refresh=smooth!==previousSmooth||reach>lastReach+100||reach<lastReach-100||Math.hypot(x-lastX,z-lastZ)>120||immediate;
+      previousSmooth=smooth;
       if(refresh){
         lastX=x;lastZ=z;lastReach=reach;
         const close=o=>near(o,x,z)<=reach+240;
@@ -196,7 +205,8 @@ window.HKScenery=(()=>{
       }
       for(const c of refresh?cells.values():nearbyCells){
         const d=near(c,x,z),rank=Math.min(d,near(c,aimX,aimZ)+60);
-        if((c.group||c.steps)&&(trim&&rank>=radius||d>830+extra&&near(c,aimX,aimZ)>670+extra))release(c);
+        const far=smooth?rank>radius+80:d>830+extra&&near(c,aimX,aimZ)>670+extra;
+        if((c.group||c.steps)&&(trim&&rank>=radius||far))release(c);
         if(!c.group&&rank<radius)queue.push([rank,c,d]);
         if(!c.group&&c.sky===undefined&&rank<skyRadius)distant.push([rank,c]);
         if(c.sky!==undefined&&d>skyRadius+200){
@@ -206,10 +216,10 @@ window.HKScenery=(()=>{
       }
       for(const g of refresh?groundMeshes:nearbyGround){
         const d=near(g,x,z);
-        if(g.detail&&d>Math.max(360,radius+120)){
+        if(g.detail&&d>(smooth?240:Math.max(360,radius+120))){
           scene.remove(g.detail);g.detail.geometry.dispose();g.detail=null;g.overview.visible=true;revision++;
         }
-        if(!g.detail&&d<Math.max(245,radius))ground.push([d,g]);
+        if(!g.detail&&d<(smooth?150:Math.max(245,radius)))ground.push([d,g]);
       }
       ground.sort((a,b)=>a[0]-b[0]);
       const groundStart=performance.now();
@@ -243,11 +253,23 @@ window.HKScenery=(()=>{
       const terrainExtra=Number.isFinite(radius)?extra:1500-drivingRadius;
       let nextBase=null,baseDistance=Infinity,nextTile=null,tileDistance=Infinity;
       if(photos)for(const sheet of photos.sheets)sheet.distance=Infinity;
+      // Overlapping district sheets can put dozens of tiles inside one radius.
+      // Keep the closest six, with a small margin for already decoded tiles at a seam.
+      let closest;
+      if(smooth){
+        const candidates=[];
+        for(const t of nearbyTerrain){
+          const d=near(t,x,z),rank=Math.min(d,near(t,aimX,aimZ)+65);
+          if(rank<240)candidates.push([rank-(t.loaded||t.ready||t.pending?18:0),d,t]);
+        }
+        candidates.sort((a,b)=>Number(b[1]===0)-Number(a[1]===0)||a[0]-b[0]||a[1]-b[1]);
+        closest=new Set(candidates.slice(0,6).map(row=>row[2]));
+      }
       for(const t of refresh?tiles:nearbyTerrain){
         const d=near(t,x,z),rank=Math.min(d,near(t,aimX,aimZ)+65);
         if(t.sheet)t.sheet.distance=Math.min(t.sheet.distance,rank);
         if(d<800&&d<baseDistance&&!preparedBases.has(t.base)){nextBase=t.base;baseDistance=d;}
-        t.wanted=rank<560+terrainExtra||(!trim&&t.loaded&&d<950+terrainExtra);
+        t.wanted=smooth?closest.has(t):rank<560+terrainExtra||(!trim&&t.loaded&&d<950+terrainExtra);
         if(!t.wanted&&t.loaded){t.mat.map=t.base;t.loaded.dispose();t.loaded=null;revision++;}
         if(t.ready){
           if(!t.wanted){t.ready.dispose();t.ready=null;textureJobs--;}
@@ -257,7 +279,7 @@ window.HKScenery=(()=>{
       // Warm the surroundings in every direction. Commit only one photo per
       // update, even if four decodes finish together while the player turns.
       const oldRevision=photos?.revision;
-      const photoUploaded=photos?.update(radius);
+      const photoUploaded=photos?.update(radius,smooth);
       if(photos?.revision!==oldRevision)revision++;
       uploaded=!!(photoUploaded||nextBase||nextTile);
       if(!photoUploaded&&nextBase){prepareTexture?.(nextBase);preparedBases.add(nextBase);}
@@ -266,11 +288,11 @@ window.HKScenery=(()=>{
         nextTile.mat.map=nextTile.loaded=nextTile.ready;nextTile.ready=null;textureJobs--;revision++;
       }
       images.sort((a,b)=>a[0]-b[0]);
-      for(const [,t] of images){if(textureJobs>=4)break;loadTile(t);}
+      for(const [,t] of images){if(textureJobs>=(smooth?1:4))break;loadTile(t);}
       const changed=stamp!==revision;stamp=revision;
       return changed;
     }
     return {bucket,putTerrain,putGround,prepareDeparture,update,get uploaded(){return uploaded;},get stats(){return {blocks:cells.size,active:[...cells.values()].filter(c=>c.group).length,terrain:tiles.filter(t=>t.loaded).length,terrainTotal:tiles.length,revision};}};
   }
-  return {create,url,loadOverviews,districtPhotos,drivingRadius,compact,removeGroup,renderRatio,setPhoneQuality,get phoneQuality(){return phoneQuality;}};
+  return {create,url,loadOverviews,districtPhotos,drivingRadius,compact,removeGroup,renderRatio,setPhoneQuality,get smoothDriving(){return smoothDriving();},get phoneQuality(){return phoneQuality;}};
 })();
