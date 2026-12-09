@@ -84,8 +84,9 @@ window.HKWallet = (() => {
       });
     }
     await write(record => ({record}));
-    function settle(requestedMinute, fare = 0, fine = 0, {nextVehicle, transferCents=0, checkpointStandId, expectedCheckpoint}={}) {
+    function settle(requestedMinute, fare = 0, fine = 0, {nextVehicle, transferCents=0, tollCents=0, checkpointStandId, expectedCheckpoint}={}) {
       if(!Number.isSafeInteger(transferCents)||transferCents<0)throw new RangeError('Invalid station transfer fare');
+      if(!Number.isSafeInteger(tollCents)||tollCents<0)throw new RangeError('Invalid tunnel toll');
       const generation = state.generation ?? 0;
       return write(record => {
         // A drive from before a reset cannot restore its clock or collect fares.
@@ -109,10 +110,10 @@ window.HKWallet = (() => {
           peakRent = Math.max(peakRent, current.dailyRent);
         if (switched) peakRent = Math.max(peakRent, vehicleFor(vehicle).dailyRent);
         const lastSwitchDay = switched ? period : record.lastSwitchDay;
-        const updated = {...record, balance:record.balance + fare - fine - fee - transferCents, minute, vehicle, lastSwitchDay, peakRent};
+        const updated = {...record, balance:record.balance + fare - fine - fee - transferCents - tollCents, minute, vehicle, lastSwitchDay, peakRent};
         if(checkpointStandId)updated.checkpointStandId=checkpointStandId;
         if (rent) updated.lastRent = rent;
-        return {record:updated, fee, transferCents, switchBlocked};
+        return {record:updated, fee, transferCents, tollCents, switchBlocked};
       }, nextVehicle !== undefined || transferCents>0);
     }
     async function reset() {
@@ -139,9 +140,10 @@ window.HKWallet = (() => {
       get persistent() { return Boolean(db); },
       // Use the departure the driver saw on the map. Another tab passing
       // that time while the map is open must not roll this choice to tomorrow.
-      start(shift, shownMinute = state.minute, transferCents=0, expectedCheckpoint) {
-        return settle(departure(shownMinute, shift),0,0,{transferCents,expectedCheckpoint});
+      start(shift, shownMinute = state.minute, transferCents=0, expectedCheckpoint, checkpointStandId) {
+        return settle(departure(shownMinute, shift),0,0,{transferCents,expectedCheckpoint,checkpointStandId});
       },
+      setBalance, // @dev-only
       selectVehicle(id, minute) {
         if (!vehicles.some(v => v.id === id)) throw new RangeError('Unknown taxi');
         return settle(minute, 0, 0, {nextVehicle:id});

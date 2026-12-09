@@ -4,6 +4,20 @@ window.HKTaxiService=(()=>{
   const stopped=.12;
   const daytime={mean:10,max:20},overnight={mean:20,max:40};
   const luggageRate=600; // HK cents per piece, separate from the meter.
+  const westernToll=2500,returnSurcharge=2500;
+  const ordinaryCrossHarbourChance=.10;
+  function westernTollPoints(map){
+    const points=[];
+    // Incoming carriageways at the Kowloon (southbound) and Island
+    // (northbound) portals. The signs and the detector share these lines.
+    for(const id of ['k1195057118','kdt1195057157']){
+      const road=map.roads.find(r=>r.id===id);
+      if(!road)continue;
+      const [a,b]=road.p,dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz);
+      points.push({road,x:(a[0]+b[0])/2,z:(a[1]+b[1])/2,dx:dx/length,dz:dz/length});
+    }
+    return points;
+  }
   function drawFineCents(random=Math.random){
     return random()<.5?5000:0;
   }
@@ -17,7 +31,7 @@ window.HKTaxiService=(()=>{
   }
   function create(map,sim,random=Math.random){
     const car=sim.state,stands=[],buildings=[],seen=new Set();
-    for(const [id,title,alias,en,,,roadId,layout] of HKTaxiRankRows){
+    for(const [id,title,alias,en,,,roadId,layout,kind] of HKTaxiRankRows){
       const road=map.roads.find(r=>r.id===roadId);
       if(!road||!layout)continue;
       const [index,along,side,offset]=layout,a=road.p[index-1],b=road.p[index];
@@ -28,7 +42,9 @@ window.HKTaxiService=(()=>{
       if(!anchor)continue;
       const s=anchor.segment,dir=s.one||side,yaw=Math.atan2(s.dx*dir,-s.dz*dir);
       const x=anchor.x+s.dz*side*offset,z=anchor.z-s.dx*side*offset;
-      stands.push({id:'rank-'+id,name:title+'的士站',alias,en:en+' · Taxi Stand',x,z,anchor,yaw,side,offset,
+      const crossHarbour=kind==='crossHarbour';
+      stands.push({id:'rank-'+id,name:title+(crossHarbour?'過海的士站':'的士站'),alias,
+        en:en+(crossHarbour?' · Cross-harbour Taxi Stand':' · Taxi Stand'),crossHarbour,x,z,anchor,yaw,side,offset,
         layer:s.layer,parking:{x,z,yaw,layer:s.layer}});
     }
     for(const b of map.buildings){
@@ -37,8 +53,11 @@ window.HKTaxiService=(()=>{
       seen.add(name);buildings.push(b);
     }
     for(const place of sim.places||[]){
-      if(place.id.startsWith('sci-')||place.id.startsWith('lf-')||place.id.startsWith('wts-')||place.id.startsWith('spk-')||place.id.startsWith('dh-')||place.id.startsWith('tws-')||place.id.startsWith('ncw-'))buildings.push({p:[[place.x,place.z]],publicStop:place});
+      if(place.id.startsWith('sci-')||place.id.startsWith('lf-')||place.id.startsWith('wts-')||place.id.startsWith('spk-')||place.id.startsWith('dh-')||place.id.startsWith('tws-')||place.id.startsWith('ncw-')||place.id.startsWith('kdt-')||place.id.startsWith('stt-')||place.id.startsWith('syp-')||place.id.startsWith('adm-')||place.id.startsWith('ml-'))buildings.push({p:[[place.x,place.z]],publicStop:place});
     }
+    const onIsland=(x,z)=>window.HKKennedyTown?.onIsland(x,z)??false;
+    const pools=[[],[]];
+    for(const b of buildings)pools[Number(onIsland(...b.p[0]))].push(b);
     // Resolve frontage lazily. Footprint edge midpoints pick the side of the
     // building adjoining a street. Parking and routing use the same road anchor.
     const frontages=new Map();
@@ -70,16 +89,41 @@ window.HKTaxiService=(()=>{
       const best=options.sort((a,b)=>a.score-b.score)[0]||null;
       frontages.set(b,best);return best;
     }
-    const vacant={phase:'vacant',origin:null,target:null,returnStand:null,wait:0,expectedWaitSeconds:0,fare:0,minimumFare:0,referenceFare:0,fine:0,metres:0,slow:0,fast:0,luggage:0};
+    const vacant={phase:'vacant',origin:null,target:null,returnStand:null,wait:0,expectedWaitSeconds:0,fare:0,minimumFare:0,referenceFare:0,fine:0,metres:0,slow:0,fast:0,luggage:0,
+      oppositeShore:false,tunnelFee:0};
     const state={...vacant,
       get luggageFee(){return this.luggage*luggageRate;},
-      get totalFare(){return this.fare+this.luggageFee;}
+      get returnFeeWaived(){return !!this.origin?.crossHarbour||!this.oppositeShore;},
+      get returnFee(){return this.tunnelFee&&!this.returnFeeWaived?returnSurcharge:0;},
+      get totalFare(){return this.fare+this.luggageFee+this.tunnelFee+this.returnFee;}
     };
     let arrivalFactor=0,lastOdo=0,lastTarget=null,retry=0,receiptAge=0;
-    function* offers(rank,limit,skip){
-      const start=Math.min(buildings.length-1,Math.floor(random()*buildings.length));
-      for(let i=0;i<Math.min(limit,buildings.length);i++){
-        const b=buildings[(i+start)%buildings.length];
+    const tollPoints=westernTollPoints(map);
+    let previousX=NaN,previousZ=NaN,paidPoint=null,tollThisStep=0;
+    function detectToll(){
+      if(car.layer!==-7){previousX=NaN;paidPoint=null;return 0;}
+      const fromX=previousX,fromZ=previousZ;
+      previousX=car.x;previousZ=car.z;
+      // Driving advances at most 3.4 m per physics frame. A reset or map
+      // transfer can jump between approaches without driving under the reader.
+      if(!Number.isFinite(fromX)||Math.hypot(car.x-fromX,car.z-fromZ)>12)return 0;
+      for(const p of tollPoints){
+        if(p===paidPoint)continue;
+        const before=(fromX-p.x)*p.dx+(fromZ-p.z)*p.dz;
+        const after=(car.x-p.x)*p.dx+(car.z-p.z)*p.dz;
+        if(before>=0||after<0)continue;
+        const t=-before/(after-before);
+        const x=fromX+(car.x-fromX)*t-p.x,z=fromZ+(car.z-fromZ)*t-p.z;
+        if(Math.abs(x*p.dz-z*p.dx)>p.road.w/2+1)continue;
+        paidPoint=p;
+        return westernToll;
+      }
+      return 0;
+    }
+    function* offers(rank,pool,limit,skip){
+      const start=Math.min(pool.length-1,Math.floor(random()*pool.length));
+      for(let i=0;i<Math.min(limit,pool.length);i++){
+        const b=pool[(i+start)%pool.length];
         if(b===lastTarget||b===skip||Math.hypot(b.p[0][0]-car.x,b.p[0][1]-car.z)<180)continue;
         const stop=frontage(b);
         if(!stop)continue;
@@ -88,20 +132,25 @@ window.HKTaxiService=(()=>{
       }
     }
     function dispatch(rank){
+      const home=Number(onIsland(rank.x,rank.z));
+      const cross=rank.crossHarbour||random()<ordinaryCrossHarbourChance;
+      const pool=pools[cross?1-home:home];
       const chance=car.vehicle?.compareOfferChance??0;
       let compare=chance>0&&random()<chance;
-      for(const ordinary of offers(rank,buildings.length)){
+      for(const ordinary of offers(rank,pool,pool.length)){
         let chosen=ordinary;
         if(compare){
           compare=false;
           // Bound the extra search at sparse or disconnected edges of the map.
-          const other=offers(rank,12,ordinary.building).next().value;
+          const other=offers(rank,pool,12,ordinary.building).next().value;
           if(other&&other.minimum>ordinary.minimum&&sim.navigate(other.stop,rank.anchor))chosen=other;
         }
         if(chosen===ordinary&&!sim.navigate(ordinary.stop,rank.anchor))continue;
         state.minimumFare=chosen.minimum;
         state.referenceFare=Math.round(chosen.minimum*1.5);
-        state.target=chosen.stop;lastTarget=chosen.building;return true;
+        state.target=chosen.stop;
+        state.oppositeShore=onIsland(rank.x,rank.z)!==onIsland(chosen.stop.x,chosen.stop.z);
+        lastTarget=chosen.building;return true;
       }
       return false;
     }
@@ -112,7 +161,7 @@ window.HKTaxiService=(()=>{
       const through=s.road.w/2-s.road.w/(2*(s.road.lanes||1));
       const body=.94*Math.abs(Math.cos(angle))+2.4*Math.abs(Math.sin(angle));
       return Math.abs(dx*s.dx+dz*s.dz)<=2.2&&Math.abs(lateral)<=.45&&Math.abs(Math.cos(angle))>.95&&
-        bay.offset+lateral-through>=body+1.29+.2;
+        (s.road.rankQueue ? Math.cos(angle)>.95 : bay.offset+lateral-through>=body+1.29+.2);
     }
     function parkedStand(){
       return Math.abs(car.speed)<=stopped?stands.find(withinBay)||null:null;
@@ -146,6 +195,7 @@ window.HKTaxiService=(()=>{
       const from=here?.anchor||sim.currentRoadAnchor();
       const nearest=here?{stand:here,metres:0}:nearestStand(from);
       const prices=new Map();
+      const crossHarbour=stand=>!!from && !!stand && onIsland(from.x,from.z)!==onIsland(stand.x,stand.z);
       function price(stand){
         if(stand===nearest?.stand)return 0;
         if(!from||!stand)return null;
@@ -155,7 +205,7 @@ window.HKTaxiService=(()=>{
         }
         return prices.get(stand);
       }
-      return {nearest,price};
+      return {nearest,price,crossHarbour};
     }
     function clear(){
       Object.assign(state,vacant);
@@ -176,11 +226,13 @@ window.HKTaxiService=(()=>{
       return Math.abs(dx*s.dx+dz*s.dz)<=11&&Math.abs(dx*s.dz-dz*s.dx)<=2.8;
     }
     function step(seconds,gameMinutes=12*60){
+      tollThisStep=detectToll();
       if(state.phase==='receipt'){
         receiptAge+=seconds;if(receiptAge<8)return;
         clear();
       }
       if(state.phase==='hired'){
+        state.tunnelFee+=tollThisStep;
         const delta=Math.max(0,car.odometer-lastOdo);lastOdo=car.odometer;
         state.metres+=delta;
         if(Math.abs(car.speed)*3.6<12)state.slow+=seconds;
@@ -212,7 +264,8 @@ window.HKTaxiService=(()=>{
         return 'pickup';
       }
     }
-    return {state,stands,step,startWaiting,parkedStand,withinBay,nearDrop,nearestStand,standTransfers,clear};
+    return {state,stands,tollPoints,get tollThisStep(){return tollThisStep;},
+      step,startWaiting,parkedStand,withinBay,nearDrop,nearestStand,standTransfers,clear};
   }
-  return {create,fareCents,drawFineCents,luggageRate,maxWaitSeconds:daytime.max,meanWaitSeconds:daytime.mean};
+  return {create,fareCents,drawFineCents,luggageRate,westernToll,returnSurcharge,maxWaitSeconds:daytime.max,meanWaitSeconds:daytime.mean};
 })();

@@ -21,11 +21,11 @@ window.HKSound=(()=>{
     if(context)master.gain.setTargetAtTime(enabled?1:0,context.currentTime,.055);
     return enabled;
   }
-  // Inside the cabin the motor is a soft low hum with a faint second harmonic.
+  // Low motor note with two quiet harmonics that also carry on small speakers.
   function createMotor(){
     const rotor=context.createOscillator(),level=context.createGain();
     rotor.setPeriodicWave(context.createPeriodicWave(
-      new Float32Array(3),new Float32Array([0,1,.065])));
+      new Float32Array(4),new Float32Array([0,1,.32,.18])));
     rotor.frequency.value=58;level.gain.value=0;
     rotor.connect(level);level.connect(master);rotor.start();
     return {rotor,level};
@@ -36,10 +36,10 @@ window.HKSound=(()=>{
       motor??=createMotor();
       volume.gain.setTargetAtTime(0,t,.035);
       const driving=speed<0?brake&&!throttle:throttle&&!brake;
-      const moving=Math.min(1,kmh/8);
+      const moving=Math.min(1,kmh/4);
       const pitch=58+1.25*kmh/(1+kmh/120);
       motor.rotor.frequency.setTargetAtTime(pitch,t,.12);
-      motor.level.gain.setTargetAtTime(moving*(driving ? .0065 : .0013),t,.09);
+      motor.level.gain.setTargetAtTime(moving*(driving ? .021 : .0038),t,.09);
       return;
     }
     if(motor)motor.level.gain.setTargetAtTime(0,t,.035);

@@ -64,8 +64,15 @@
   // Each wall belongs to its carriageway. Omit a wall where another branch
   // joins at the same elevation, leaving the merge open to the vehicle.
   function tunnels(scene,height){
-    const T=window.THREE,verts=[],colors=[],lanes=north.roads.filter(r=>r.bore&&!window.HKWestTunnels?.ids.has(r.id)),cells=new Map();
-    const fixtureVertices=[],cameraWalls=new Map();
+    const T=window.THREE,lanes=north.roads.filter(r=>r.bore&&!window.HKWestTunnels?.ids.has(r.id)),cells=new Map();
+    const tiles=new Map(),cameraWalls=new Map();
+    // Keep the undivided tunnel surfaces, but let each camera cull distant
+    // stretches independently, including the small rear-view cameras.
+    function tile(x,z){
+      const id=Math.floor(x/240)+','+Math.floor(z/240);
+      if(!tiles.has(id))tiles.set(id,{verts:[],colors:[],lights:[]});
+      return tiles.get(id);
+    }
     const color=new T.Color(),key=(x,z)=>Math.floor(x/24)+','+Math.floor(z/24);
     for(const r of lanes)for(let i=1;i<r.profile.length;i++){
       const path=r.portal||r.profile,a=path[i-1],b=path[i],margin=Math.max(a[7]||0,b[7]||0,r.w/2)+1,entry={r,a,b};
@@ -81,11 +88,13 @@
         return Math.abs(y-a[2]-t*(b[2]-a[2]))<1&&Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz)<r.w/2+.45;
       });
     }
-    function quad(a,b,c,d,shade){
+    function quad(a,b,c,d,shade){if(!scene)return;
+      const {verts,colors}=tile(a[0],a[2]);
       color.set(shade);for(const p of [a,b,c,a,c,d]){verts.push(...p);colors.push(color.r,color.g,color.b);}
     }
-    function fixture(a,b,c,d){
-      for(const p of [a,b,c,a,c,d])fixtureVertices.push(...p);
+    function fixture(a,b,c,d){if(!scene)return;
+      const {lights}=tile(a[0],a[2]);
+      for(const p of [a,b,c,a,c,d])lights.push(...p);
     }
     function indexWall(a,b,topA,topB){
       const wall={a,b,topA,topB};
@@ -106,8 +115,8 @@
           const u=sign*((r.liningWidths?.[i] ?? join?.[2] ?? (r.portal?p[i][7]:r.w/2+.20))+(r.platformWidth?.(x,z,sign)||0)),xx=x+nx*u,zz=z+nz*u;
           const land=height(xx,zz),floor=r.tunnelPavement?height.surface(xx,zz,r.l,r.id):r.portal?y+(1-p[i][5])*(land-height(x,z)):y;
           const rail=r.portal?p[i][6]:1;
-          const top=r.covered?floor+5.55:Math.max(floor+(y-land>1?.86:.12)*rail,land+.42*rail);
-          const inset=r.tunnelPavement ? .025 : 0;
+          const top=r.covered?floor+5.55:Math.min(r.liningCaps?.[i]??Infinity,Math.max(floor+(y-land>1?.86:.12)*rail,land+.42*rail));
+          const inset=r.tunnelPavement||r.l===-7 ? .025 : 0;
           return {rail,raised:floor>land+.65,soffit:[xx,floor-.72,zz],pavement:[xx,floor+(r.tunnelPavement ? .004 : .012),zz],foot:[xx,floor-.06,zz],cap:[xx,top,zz],rim:[xx+sign*nx*.42,top+.16*rail,zz+sign*nz*.42],band:[xx-sign*nx*inset,y+1.04,zz-sign*nz*inset],stripe:[xx-sign*nx*inset,y+1.15,zz-sign*nz*inset]};
         });
         if(last){
@@ -126,7 +135,7 @@
               if(overlap((q.foot[0]+v.foot[0])/2,(q.foot[1]+v.foot[1])/2,(q.foot[2]+v.foot[2])/2,r))continue;
             }
             quad(v.foot,q.foot,q.cap,v.cap,wuhu?(r.covered?'#626e70':'#92958c'):(r.covered?'#b6bcb1':'#bdb9a9'));
-            if(r.tunnelPavement)indexWall(v.foot,q.foot,v.cap[1],q.cap[1]);
+            if(r.tunnelPavement||r.l===-7)indexWall(v.foot,q.foot,v.cap[1],q.cap[1]);
             quad(v.cap,q.cap,q.rim,v.rim,wuhu?'#b2b5aa':'#d6d3c7');
             if(wuhu&&!r.covered){
               // Close the outside of the raised coping down to the actual bank.
@@ -148,7 +157,7 @@
             if(i%3===1)for(const k of [0,1]){
               const sign=k===0?1:-1,u=sign*(r.w/2-1.0),origin=[x+nx*u,y+5.45,z+nz*u];
               const v=(t,s)=>[origin[0]+dx/len*t+nx*s,origin[1],origin[2]+dz/len*t+nz*s];
-              if(wuhu)fixture(v(-.85,-.12),v(.85,-.12),v(.85,.12),v(-.85,.12));
+              if(wuhu||r.l===-7)fixture(v(-.85,-.12),v(.85,-.12),v(.85,.12),v(-.85,.12));
               else quad(v(-.7,-.11),v(.7,-.11),v(.7,.11),v(-.7,.11),'#fff2cf');
             }
           }
@@ -176,6 +185,7 @@
     const fork=window.HKKaiTak?.tunnelFork;
     if(fork){
       const rim=fork.boundary,floor=fork.node[2],at=(p,h)=>[p[0],floor+h,p[1]];
+      const {verts,colors}=tile(rim[0][0],rim[0][1]);
       const faces=T.ShapeUtils.triangulateShape(rim.map(([x,z])=>new T.Vector2(x,z)),[]);
       for(const [h,shade] of [[.004,'#52595b'],[5.55,'#737c79'],[5.71,'#a4aaa0']]){
         color.set(shade);
@@ -191,15 +201,25 @@
         quad(stripe(a,1.04),stripe(b,1.04),stripe(b,1.15),stripe(a,1.15),'#68958d');
       }
     }
-    const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(verts,3));geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals();
-    const mesh=new T.Mesh(geo,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}));mesh.name='Yau Ma Tei tunnel structures';scene.add(mesh);
-    if(fixtureVertices.length){
-      const lights=new T.BufferGeometry();
-      lights.setAttribute('position',new T.Float32BufferAttribute(fixtureVertices,3));
-      const fixtures=new T.Mesh(lights,new T.MeshBasicMaterial({color:0xffe7b5,side:T.DoubleSide}));
-      fixtures.name='Wuhu underpass guide lights';scene.add(fixtures);
+    const liningMaterial=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+    const lightMaterial=new T.MeshBasicMaterial({color:0xffe7b5,side:T.DoubleSide});
+    if(scene)for(const {verts,colors,lights} of tiles.values()){
+      if(verts.length){
+        const geo=new T.BufferGeometry();
+        geo.setAttribute('position',new T.Float32BufferAttribute(verts,3));
+        geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+        geo.computeVertexNormals();geo.computeBoundingSphere();
+        const mesh=new T.Mesh(geo,liningMaterial);
+        mesh.name='Yau Ma Tei tunnel structures';scene.add(mesh);
+      }
+      if(lights.length){
+        const geo=new T.BufferGeometry();
+        geo.setAttribute('position',new T.Float32BufferAttribute(lights,3));geo.computeBoundingSphere();
+        const mesh=new T.Mesh(geo,lightMaterial);
+        mesh.name='Tunnel guide lights';scene.add(mesh);
+      }
     }
-    window.HKWestTunnels?.draw(scene,height);
+    if(scene)window.HKWestTunnels?.draw(scene,height);
     return function chaseRange(origin,angle,range,rise){
       const dx=Math.sin(angle),dz=Math.cos(angle),x=origin.x,z=origin.z;
       const endX=x+dx*range,endZ=z+dz*range;

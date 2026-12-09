@@ -1009,5 +1009,12 @@
     gardens.position.y=groundHeight(-14,292);scene.add(gardens);
     return placed.concat(window.HKDetails?.build(scene,groundHeight,{Parts,facadeFrame,tile,nightWindows,backlitSign,eachEdge,lerp2}) || []);
   }
-  window.HKModels={createVehicle,createPlayerTaxi:id=>(id==='mifa7'?HKMifa7:id==='hybrid'?HKComfortHybrid:HKCrownComfort).create(Parts),addLandmarks,isReplacedBuilding,setNightLighting,dimmable,roomMask,nightMaterial};
+  function createTowerClock(scene,height){
+    const land=landmarks.find(l=>l.id==='clock'),group=new T.Group();
+    const update=landmarkSigns(group,land);
+    for(const part of group.children.slice())if(!part.isInstancedMesh)group.remove(part);
+    group.position.set(land.x,height(land.x,land.z),land.z);group.rotation.y=land.angle;scene.add(group);
+    return update;
+}
+window.HKModels={createTowerClock,createVehicle,createPlayerTaxi:id=>(id==='mifa7'?HKMifa7:id==='hybrid'?HKComfortHybrid:HKCrownComfort).create(Parts),addLandmarks,isReplacedBuilding,setNightLighting,dimmable,roomMask,nightMaterial};
 }());

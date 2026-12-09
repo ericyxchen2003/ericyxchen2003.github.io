@@ -38,6 +38,6 @@ window.HKHoManTinGuide={
   }
 };
 if(window.HKTaxiRankRows)HKTaxiRankRows.push(
-  [90,'治民街（愛民邨）','治民街','Chi Man Street',831.5,-1667.2,822887090,[1,6.85,1,3.18]],
+  [90,'治民街（愛民邨）','治民街','Chi Man Street',831.5,-1667.2,822887090,[1,6.85,1,3.18],'crossHarbour'],
   [91,'忠孝街（愛民邨）','忠孝街','Chung Hau Street',801.8,-1896.7,353796054,[4,14.35,1,4.98]]
 );

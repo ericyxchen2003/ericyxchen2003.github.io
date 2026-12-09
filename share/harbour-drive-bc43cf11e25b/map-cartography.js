@@ -1,7 +1,7 @@
 // All cartography uses the same local metre grid as the vehicle and routing graph.
 window.HKCartography=(()=>{
   const districts=[
-    ...(window.HKNgauChiWanGuide?.districts||[]),...(window.HKTszWanShanGuide?.districts||[]),...(window.HKDiamondHillGuide?.districts||[]),...(window.HKSanPoKongGuide?.districts||[]),...(window.HKWongTaiSinGuide?.districts||[]),...(window.HKLokFuGuide?.districts||[]),...(window.HKStonecuttersGuide?.districts||[]),...(window.HKLaiChiKokGuide?.districts||[]),...(window.HKCheungShaWanGuide?.districts||[]),...(window.HKShekKipMeiGuide?.districts||[]),...(window.HKShamShuiPoGuide?.districts||[]),...(window.HKKaiTakGuide?.districts||[]),...(window.HKKowloonTongGuide?.districts||[]), ...(window.HKKowloonCityGuide?.districts||[]), ...(window.HKHoManTinGuide?.districts||[]), ...(window.HKHungGuide?.districts||[]), ...(window.HKToKwaWanGuide?.districts||[]),
+    ...(window.HKKennedyTownGuide?.districts||[]),...(window.HKNgauChiWanGuide?.districts||[]),...(window.HKTszWanShanGuide?.districts||[]),...(window.HKDiamondHillGuide?.districts||[]),...(window.HKSanPoKongGuide?.districts||[]),...(window.HKWongTaiSinGuide?.districts||[]),...(window.HKLokFuGuide?.districts||[]),...(window.HKStonecuttersGuide?.districts||[]),...(window.HKLaiChiKokGuide?.districts||[]),...(window.HKCheungShaWanGuide?.districts||[]),...(window.HKShekKipMeiGuide?.districts||[]),...(window.HKShamShuiPoGuide?.districts||[]),...(window.HKKaiTakGuide?.districts||[]),...(window.HKKowloonTongGuide?.districts||[]), ...(window.HKKowloonCityGuide?.districts||[]), ...(window.HKHoManTinGuide?.districts||[]), ...(window.HKHungGuide?.districts||[]), ...(window.HKToKwaWanGuide?.districts||[]),
     ['尖沙咀','Tsim Sha Tsui',58,-290,'tst'],['尖沙咀東','Tsim Sha Tsui East',694,-348,'尖東 ts teast'],
     ['佐敦','Jordan',-210,-1220],['油麻地','Yau Ma Tei',-180,-1870,'ymt'],['旺角','Mong Kok',-170,-2470,'mk'],
     ['太子','Prince Edward',-214,-3180],['大角咀','Tai Kok Tsui',-915,-2850,'tkt'],
@@ -9,16 +9,18 @@ window.HKCartography=(()=>{
     ['西九龍','West Kowloon',-900,-1175],['京士柏',"King’s Park",530,-1670]
   ].map(([name,en,x,z,alias])=>({key:'district:'+en,name,en,x,z,alias,kind:'district'}));
   const categories={
+    crossHarbourTaxi:{name:'過海的士站',color:'#006d78',icon:'crossHarbourTaxi',notice:'本站專接過海訂單 · 現時遊戲內經西隧過海'},
+    island:{name:'自然地標',color:'#39865c',icon:'tree',group:'sight'},
     taxi:{name:'的士站',color:'#aa7132',icon:'taxi'},sight:{name:'文化地標',color:'#8162ac',icon:'museum'},shop:{name:'購物',color:'#ba7045',icon:'bag'},
     transit:{name:'交通',color:'#477aa8',icon:'train'},park:{name:'公園',color:'#39865c',icon:'tree'},
     street:{name:'道路',color:'#77838b',icon:'road'},district:{name:'地區',color:'#557478',icon:'map'},
     hotel:{name:'酒店',color:'#9e6790',icon:'bed'},building:{name:'建築',color:'#77828c',icon:'building'},health:{name:'醫療',color:'#be6972',icon:'cross'}
   };
-  const namedKinds={hotel:'salisbury hh-kerry hh-grand hh-met-hotel',shop:'tws-mall dh-plaza spk-mikiki spk-rhythm-mall spk-yue spk-market wts-mall-north wts-mall-south lf-mall ssp-golden ssp-arcade ssp-dragon ssp-apliu ssp-jade ssp-pawn ssp-cafe ssp-food kai-airside kt-festival kt-franki kc-plaza kc-market hmt-plaza hmt-oiman tkw-market tkw-grand hh-ship hh-metropolis harbour langham ladies sneakers electronics computer sino moko goldfish flower nightmarket oc1 oc2 oc3 metroharbour elements',
-    transit:'dh-station wts-station wts-bus wts-chuk-bus lf-station tkw-ferry ferry jordan ymt prince olympic westk-station kowloon-station austin-station mkbridge',park:'tws-park tws-playground tws-trails dh-garden dh-hammer-park dh-fung-park dh-sports spk-playground spk-sports lf-park lf-morse1 lf-morse2 lf-morse4 lf-sports lf-pool lck-park lck-garden csw-garden csw-playground skm-park ssp-park kai-runway kai-garden kai-swt kt-park kt-hill kc-park kc-carpenter hmt-park hmt-sheung-park hmt-hill-park tkw-hoisham tkw-recreation tkw-artpark park artpark hh-waterfront hh-taiwan',street:'kt-broadcast kc-food kc-thai hh-baker hh-sungkit mody nathan gascoigne temple',health:'lf-hospital qeh',
-    building:'ncw-hung ncw-wan ncw-shek ncw-home ncw-civic ncw-gateway tws-ching tws-oi tws-lok tws-man tws-hong tws-on tws-pass-estate dh-galaxia dh-lung-poon dh-fung-tak spk-latitude spk-aia spk-rhythm spk-king spk-pat-tat spk-luk-hop wts-upper wts-lower wts-north wts-south wts-tinma wts-fung lf-estate lf-wang lf-fu lf-hong lf-tak lf-ka sci-terminal sci-dock sci-diving sci-treatment sci-cargo sci-control lck-pmh lck-kch lck-centre lck-offices lck-academy lck-terminus csw-museum csw-plaza csw-so-uk csw-lei-estate csw-hoi-lai csw-pacifica csw-liberte csw-banyan csw-aqua csw-one csw-sparkle skm-jccac skm-inno skm-oasis skm-sports skm-club skm-chak skm-heights skm-dynasty skm-namshan skm-paktin ssp-police ssp-court ssp-meiho ssp-clinic ssp-garden ssp-tinhau ssp-samtai ssp-kwantai ssp-market kai-revenue kai-trade kai-arena kai-stadium kai-cruise kt-cityu kt-hkbu kt-hospital kt-temple kt-church kt-clp kt-shang kt-education kt-harilela kt-ideal kt-media kc-school hmt-hkmu hmt-jubilee hmt-health hmt-twc hmt-twc-mk hmt-gov hmt-housing hmt-sports tkw-gov tkw-jubilant tkw-sky hh-gov hh-polyu hh-college hh-world hh-intl hh-universal longbeach silversea'};
-  const priority='ncw-civic ncw-gateway ncw-hung tws-mall tws-park dh-nunnery dh-plaza dh-garden spk-mikiki spk-playground spk-aia wts-temple wts-mall-north wts-chuk-bus lf-mall lf-hospital lf-sports lck-pmh lck-kch lck-garden lck-academy lck-terminus csw-museum csw-plaza csw-so-uk csw-hoi-lai skm-jccac skm-park skm-inno skm-oasis ssp-dragon ssp-golden ssp-arcade ssp-apliu kai-airside kai-stadium kai-runway kt-festival kt-cityu kt-hkbu kt-hospital kt-park kc-park kc-temple kc-market kc-plaza kc-school hmt-hkmu hmt-twc tkw-market tkw-cattle hh-coliseum hh-kwunyum hh-ship ferry harbour park salisbury science palace mplus westk-station olympic langham moko qeh tinhau theatre elements'.split(' ');
-  const aliases={...window.HKNgauChiWanGuide?.aliases,...window.HKTszWanShanGuide?.aliases,...window.HKDiamondHillGuide?.aliases,...window.HKSanPoKongGuide?.aliases,...window.HKWongTaiSinGuide?.aliases,...window.HKLokFuGuide?.aliases,...window.HKStonecuttersGuide?.aliases,...window.HKLaiChiKokGuide?.aliases,...window.HKCheungShaWanGuide?.aliases,...window.HKShekKipMeiGuide?.aliases,...window.HKShamShuiPoGuide?.aliases,...window.HKKaiTakGuide?.aliases,...window.HKKowloonTongGuide?.aliases,'kc-park':'九龙寨城公园 九龍城寨 衙門', 'kc-temple':'侯王古庙 侯王庙', 'kc-market':'九龙城街市 衙前圍道市政大廈 熟食中心', 'kc-plaza':'九龙城广场 KCP', 'kc-school':'香港兆基创意书院 HKICC', 'kc-thai':'小泰國 小泰国 泰國店', 'kc-food':'小潮州 食城', 'hmt-hkmu':'香港都会大学 都大 香港公開大學 HKMU OUHK', 'hmt-jubilee':'香港都会大学 银禧 JCC', 'hmt-health':'香港都会大学 健康护理 IOH', 'hmt-twc':'东华学院 京士柏 TWC', 'hmt-twc-mk':'东华学院 旺角 TWC',palace:'西九故宮 香港故宮',ferry:'尖沙咀天星碼頭 天星小輪',science:'科學館',park:'九龍公園 kowloon park',
+  const namedKinds={hotel:'sw-hotel salisbury hh-kerry hh-grand hh-met-hotel',shop:'sw-wing-on sw-market sw-millennium sw-infinitus tws-mall dh-plaza spk-mikiki spk-rhythm-mall spk-yue spk-market wts-mall-north wts-mall-south lf-mall ssp-golden ssp-arcade ssp-dragon ssp-apliu ssp-jade ssp-pawn ssp-cafe ssp-food kai-airside kt-festival kt-franki kc-plaza kc-market hmt-plaza hmt-oiman tkw-market tkw-grand hh-ship hh-metropolis harbour langham ladies sneakers electronics computer sino moko goldfish flower nightmarket oc1 oc2 oc3 metroharbour elements',
+    transit:'sw-ferry sw-tram sw-station syp-station stt-hku stt-terminus stt-depot kdt-station kdt-tram dh-station wts-station wts-bus wts-chuk-bus lf-station tkw-ferry ferry jordan ymt prince olympic westk-station kowloon-station austin-station mkbridge',park:'syp-park kdt-play kdt-pool tws-park tws-playground tws-trails dh-garden dh-hammer-park dh-fung-park dh-sports spk-playground spk-sports lf-park lf-morse1 lf-morse2 lf-morse4 lf-sports lf-pool lck-park lck-garden csw-garden csw-playground skm-park ssp-park kai-runway kai-garden kai-swt kt-park kt-hill kc-park kc-carpenter hmt-park hmt-sheung-park hmt-hill-park tkw-hoisham tkw-recreation tkw-artpark park artpark hh-waterfront hh-taiwan',street:'sw-bonham sw-seafood sw-antiques sw-jervois syp-steps syp-escalator syp-herbs kt-broadcast kc-food kc-thai hh-baker hh-sungkit mody nathan gascoigne temple',health:'syp-rehab lf-hospital qeh',
+    building:'sw-shun-tak sw-cosco sw-civic sw-hollywood sw-queens kdt-transfer stt-wharf syp-complex syp-old-hospital syp-chinese-block syp-dispensary syp-kings syp-st-stephens syp-bonham syp-kau-yan syp-caritas syp-rhenish syp-st-pauls syp-centre-market syp-syp-market syp-island-crest syp-upton syp-westpoint stt-market kdt-community kdt-market kdt-temple ncw-hung ncw-wan ncw-shek ncw-home ncw-civic ncw-gateway tws-ching tws-oi tws-lok tws-man tws-hong tws-on tws-pass-estate dh-galaxia dh-lung-poon dh-fung-tak spk-latitude spk-aia spk-rhythm spk-king spk-pat-tat spk-luk-hop wts-upper wts-lower wts-north wts-south wts-tinma wts-fung lf-estate lf-wang lf-fu lf-hong lf-tak lf-ka sci-terminal sci-dock sci-diving sci-treatment sci-cargo sci-control lck-pmh lck-kch lck-centre lck-offices lck-academy lck-terminus csw-museum csw-plaza csw-so-uk csw-lei-estate csw-hoi-lai csw-pacifica csw-liberte csw-banyan csw-aqua csw-one csw-sparkle skm-jccac skm-inno skm-oasis skm-sports skm-club skm-chak skm-heights skm-dynasty skm-namshan skm-paktin ssp-police ssp-court ssp-meiho ssp-clinic ssp-garden ssp-tinhau ssp-samtai ssp-kwantai ssp-market kai-revenue kai-trade kai-arena kai-stadium kai-cruise kt-cityu kt-hkbu kt-hospital kt-temple kt-church kt-clp kt-shang kt-education kt-harilela kt-ideal kt-media kc-school hmt-hkmu hmt-jubilee hmt-health hmt-twc hmt-twc-mk hmt-gov hmt-housing hmt-sports tkw-gov tkw-jubilant tkw-sky hh-gov hh-polyu hh-college hh-world hh-intl hh-universal longbeach silversea'};
+  const priority='sw-market sw-man-mo sw-shun-tak sw-ferry sw-tram syp-complex syp-escalator syp-kings syp-station stt-hku stt-terminus stt-market kdt-temple kdt-pool ncw-civic ncw-gateway ncw-hung tws-mall tws-park dh-nunnery dh-plaza dh-garden spk-mikiki spk-playground spk-aia wts-temple wts-mall-north wts-chuk-bus lf-mall lf-hospital lf-sports lck-pmh lck-kch lck-garden lck-academy lck-terminus csw-museum csw-plaza csw-so-uk csw-hoi-lai skm-jccac skm-park skm-inno skm-oasis ssp-dragon ssp-golden ssp-arcade ssp-apliu kai-airside kai-stadium kai-runway kt-festival kt-cityu kt-hkbu kt-hospital kt-park kc-park kc-temple kc-market kc-plaza kc-school hmt-hkmu hmt-twc tkw-market tkw-cattle hh-coliseum hh-kwunyum hh-ship ferry harbour park salisbury science palace mplus westk-station olympic langham moko qeh tinhau theatre elements'.split(' ');
+  const aliases={...window.HKKennedyTownGuide?.aliases,...window.HKNgauChiWanGuide?.aliases,...window.HKTszWanShanGuide?.aliases,...window.HKDiamondHillGuide?.aliases,...window.HKSanPoKongGuide?.aliases,...window.HKWongTaiSinGuide?.aliases,...window.HKLokFuGuide?.aliases,...window.HKStonecuttersGuide?.aliases,...window.HKLaiChiKokGuide?.aliases,...window.HKCheungShaWanGuide?.aliases,...window.HKShekKipMeiGuide?.aliases,...window.HKShamShuiPoGuide?.aliases,...window.HKKaiTakGuide?.aliases,...window.HKKowloonTongGuide?.aliases,'kc-park':'九龙寨城公园 九龍城寨 衙門', 'kc-temple':'侯王古庙 侯王庙', 'kc-market':'九龙城街市 衙前圍道市政大廈 熟食中心', 'kc-plaza':'九龙城广场 KCP', 'kc-school':'香港兆基创意书院 HKICC', 'kc-thai':'小泰國 小泰国 泰國店', 'kc-food':'小潮州 食城', 'hmt-hkmu':'香港都会大学 都大 香港公開大學 HKMU OUHK', 'hmt-jubilee':'香港都会大学 银禧 JCC', 'hmt-health':'香港都会大学 健康护理 IOH', 'hmt-twc':'东华学院 京士柏 TWC', 'hmt-twc-mk':'东华学院 旺角 TWC',palace:'西九故宮 香港故宮',ferry:'尖沙咀天星碼頭 天星小輪',science:'科學館',park:'九龍公園 kowloon park',
     'westk-station':'高鐵 西九龍高鐵站 高铁站 hsr', 'union-square':'ICC Union Square', 'mplus':'mplus m plus', 'austin-station':'Austin MTR'};
   const highlightedNames=new Map([
     ['香港文化中心','sight'],['香港太空館','sight'],['香港歷史博物館','sight'],['天主教玫瑰堂','sight'],
@@ -50,9 +52,17 @@ window.HKCartography=(()=>{
   function kindFor(id){return Object.keys(namedKinds).find(k=>namedKinds[k].split(' ').includes(id))||'sight';}
   function create(map,sim){
     const entries=sim.places.map(p=>({...p,key:p.id,kind:kindFor(p.id),destination:p,alias:aliases[p.id],priority:priority.includes(p.id)?100-priority.indexOf(p.id):50}));
-    for(const p of sim.taxiStands||[])entries.push({...p,key:p.id,kind:'taxi',destination:p,alias:p.alias+' 出租车站 的士站 taxi rank',priority:34});
-    const sights=window.HKStonecuttersGuide?.sights||[];
+    const western=window.HKKennedyTownGuide?.region;
+    const westernSearch=western?[western.name,western.en,western.alias].join(' '):'';
+    for(const p of sim.taxiStands||[]){
+      const region=western&&HKKennedyTown.onIsland(p.x,p.z)&&['西營盤','石塘咀','堅尼地城'].includes(HKKennedyTownGuide.districtAt(p.x,p.z)?.[0])?westernSearch:'';
+      entries.push({...p,key:p.id,kind:'taxi',destination:p,alias:[p.alias,region,'出租车站 的士站 taxi rank'].join(' '),priority:34});
+    }
+    const sights=[...(window.HKStonecuttersGuide?.sights||[])];
+    const islands=window.HKGreenIsland?.islands||[];
+    for(const island of islands)sights.push(island.sight);
     const pins=[...entries,...sights],searchable=[...entries,...sights,...districts],buildings=new Map(),names=new Map(),roadNames=new Map();
+    if(western)searchable.push(western);
     const pinByName=new Map(entries.flatMap(p=>[p.name,p.en].filter(Boolean).map(n=>[n.normalize('NFKC').toLowerCase(),p])));
     const pinAreas=new Map(),groups=new Map();
     function collect(ring){
@@ -82,7 +92,7 @@ window.HKCartography=(()=>{
     for(const p of map.parks)if(p.n||p.en)collect(p);
     for(const p of names.values()){searchable.push(p);if(p.priority)pins.push(p);}
     const roadRows=map.roads.map(r=>{
-      const name=r.n||r.en,rank=roadRank(r.cls),p=r.p,box=extent(p);
+      const name=r.n||r.en,rank=r.franchisedBusLane?1:roadRank(r.cls),p=r.p,box=extent(p);
       let length=0;const pieces=[];
       for(let i=1;i<p.length;i++){const dx=p[i][0]-p[i-1][0],dz=p[i][1]-p[i-1][1];const len=Math.hypot(dx,dz);length+=len;pieces.push(len);}
       let at=length/2,i=0;while(i<pieces.length-1&&at>pieces[i])at-=pieces[i++];
@@ -98,8 +108,10 @@ window.HKCartography=(()=>{
     searchable.push(...roadNames.values());
     const areas=(rows)=>rows.map(p=>({box:extent(p.p),path:geometry(p.p,p.holes,true),kind:p.kind}));
     const land=areas(map.land),parks=areas(map.parks),piers=areas(map.piers),plazas=areas((map.plazas||[]).filter(p=>p.p?.length));
+    land.push(...areas(islands.map(island=>({p:island.coast,kind:'wood'}))));
     const details=[...names.values()].filter(p=>!p.priority&&p.area>130);
     const paths=[...map.paths,...(window.HKMongKokPlaces?.walks||[])].map(p=>({box:extent(p.p),path:geometry(p.p)}));
+    const unopened=(window.HKKennedyTown?.unopenedRoads||[]).map(r=>({box:extent(r.p),path:geometry(r.p),layer:r.l}));
     const pedestrian=[...(window.HKMongKokPlaces?.bridges||[]),...(window.HKMongKokPlaces?.subways||[])].map(p=>({box:extent(p.p),path:geometry(p.p),under:'ends' in p}));
     const washes={wood:'#b0d3b0',park:'#bedfbb',garden:'#c9e4bf',pitch:'#add4ac',playground:'#c2dbb3'};
     function paint(c,v){
@@ -108,7 +120,7 @@ window.HKCartography=(()=>{
       c.setTransform(k*dpr,0,0,k*dpr,ox*dpr,oy*dpr);
       const bounds=map.bounds;c.fillStyle='#aed9e7';c.fillRect(bounds[0],bounds[1],bounds[2]-bounds[0],bounds[3]-bounds[1]);
       c.lineJoin=c.lineCap='round';
-      for(const p of land){c.strokeStyle='#a2ccd8';c.lineWidth=3/k;c.stroke(p.path);c.fillStyle='#f3f2ed';c.fill(p.path,'evenodd');}
+      for(const p of land){c.strokeStyle='#a2ccd8';c.lineWidth=3/k;c.stroke(p.path);c.fillStyle=p.kind==='wood'?washes.wood:'#f3f2ed';c.fill(p.path,'evenodd');}
       for(const p of piers)if(visible(p.box,box)){c.fillStyle='#e2dfd4';c.fill(p.path,'evenodd');}
       for(const p of plazas)if(visible(p.box,box)){c.fillStyle='#ede6dc';c.fill(p.path,'evenodd');}
       for(const p of parks)if(visible(p.box,box)){c.fillStyle=washes[p.kind]||'#c9dfc0';c.fill(p.path,'evenodd');}
@@ -126,8 +138,11 @@ window.HKCartography=(()=>{
         for(const rank of ranks){
           const group=rows.filter(q=>q.rank===rank);
           for(const outline of [true,false]){
-            c.strokeStyle=outline?edge[rank]:ink[rank];
+            const regular=outline?edge[rank]:ink[rank],bus=outline?'#c8b5af':'#efded8';
+            let colour;
             for(const {path,r} of group){
+              const next=r.franchisedBusLane?bus:regular;
+              if(colour!==next){c.strokeStyle=next;colour=next;}
               const metres=Math.max(1.7,r.w*.82),floor=[1.55,2.5,3.15,3.9][rank];
               c.lineWidth=Math.max(metres,floor/k)+(outline?(r.l>0?2.1:1.25)/k:0);c.stroke(path);
             }
@@ -136,7 +151,25 @@ window.HKCartography=(()=>{
       }
       c.setLineDash([3/k,3/k]);c.strokeStyle='#b4aa9c';
       for(const q of roads)if(q.r.l<0){c.lineWidth=Math.max(1.2/k,q.r.w*.62);c.stroke(q.path);}
-      c.setLineDash([]);drawLevel(roads.filter(q=>q.r.l===0));drawLevel(roads.filter(q=>q.r.l>0));
+      c.setLineDash([]);
+      if(k>.28){
+        // Keep unfinished approaches visible behind active carriageways. They
+        // are reference geometry only, so they never become search or tap targets.
+        c.strokeStyle='#a5a29c';c.lineCap='butt';
+        for(const q of unopened)if(visible(q.box,box)){
+          c.setLineDash(q.layer<0?[2/k,4/k]:[5/k,3/k]);
+          c.lineWidth=Math.max(1.3/k,q.layer<0?1.5:2.4);c.stroke(q.path);
+        }
+        c.setLineDash([]);c.lineCap='round';
+      }
+      // Road rank orders streets on one deck. The higher deck always covers
+      // the lower one, even when a lower trunk road crosses an upper slip road.
+      for(let i=0;i<roads.length;){
+        const layer=roads[i].r.l;
+        let end=i+1;while(end<roads.length&&roads[end].r.l===layer)end++;
+        if(layer>=0)drawLevel(roads.slice(i,end));
+        i=end;
+      }
       if(k>.83){
         c.setLineDash([2.4/k,2.8/k]);c.lineWidth=1.25/k;
         for(const p of pedestrian)if(visible(p.box,box)){c.strokeStyle=p.under?'#9ba6a8':'#afaa98';c.stroke(p.path);}

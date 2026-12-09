@@ -2,6 +2,7 @@
 // The distance from the start of a way keeps dashed lines in phase across tiles.
 window.HKRoadTiles = (() => {
   const size = 150;
+  const drivingRadius = () => HKScenery.smoothDriving ? 390 : HKScenery.compact ? 690 : 2100;
   function partition(roads) {
     const tiles = new Map();
     roads.forEach((road, id) => {
@@ -14,9 +15,10 @@ window.HKRoadTiles = (() => {
         const key = Math.floor(x / size) + '/' + Math.floor(z / size);
         let tile = tiles.get(key);
         if (!tile) {
-          tile = {bounds: [Infinity, Infinity, -Infinity, -Infinity], sections: []};
+          tile = {bounds: [Infinity, Infinity, -Infinity, -Infinity], sections: [], paintOnly: true};
           tiles.set(key, tile);
         }
+        if (road.l !== 0 || road.fork || road.platformOutline || road.edgePavement || road.taxiLane) tile.paintOnly = false;
         if (tile === previous) tile.sections.at(-1)[2] = i;
         else tile.sections.push([id, i, i, offset]);
         previous = tile;
@@ -34,23 +36,25 @@ window.HKRoadTiles = (() => {
     return Array.from(tiles.values());
   }
 
-  function stream(tiles, build, {radius=Infinity, release, firstRadius=320}={}) {
+  function stream(tiles, build, {radius=Infinity, release, firstRadius=320, tileRadius}={}) {
     const jobs = tiles.map((tile, index) => ({tile, index, distance: 0, steps: null, done: false}));
-    let pending = [], lastX = Infinity, lastZ = Infinity, lastAimX=Infinity, lastAimZ=Infinity, lastRange;
+    let pending = [], lastX = Infinity, lastZ = Infinity, lastAimX=Infinity, lastAimZ=Infinity, lastRange, lastInspecting;
     return function update(x, z, immediate, dx=0, dz=0, inspectionRadius, budgetMs=3) {
       const range=Math.max(typeof radius==='function'?radius():radius,inspectionRadius??0), aimX=x+dx, aimZ=z+dz;
-      if (immediate || range!==lastRange || Math.hypot(x - lastX, z - lastZ) > 45 || Math.hypot(aimX-lastAimX,aimZ-lastAimZ)>65) {
-        lastX = x; lastZ = z; lastAimX=aimX; lastAimZ=aimZ; lastRange=range;
+      const inspecting=inspectionRadius!==undefined;
+      if (immediate || inspecting!==lastInspecting || range!==lastRange || Math.hypot(x - lastX, z - lastZ) > 45 || Math.hypot(aimX-lastAimX,aimZ-lastAimZ)>65) {
+        lastX = x; lastZ = z; lastAimX=aimX; lastAimZ=aimZ; lastRange=range; lastInspecting=inspecting;
         pending = [];
         for (const job of jobs) {
           const [west, north, east, south] = job.tile.bounds;
           job.distance = Math.hypot(Math.max(west - x, x - east, 0), Math.max(north - z, z - south, 0));
           job.rank=Math.min(job.distance,60+Math.hypot(Math.max(west-aimX,aimX-east,0),Math.max(north-aimZ,aimZ-south,0)));
-          if (job.rank > range + 180 && (job.done || job.steps)) {
+          const reach=tileRadius?tileRadius(job.tile,range,inspecting):range;
+          if (job.rank > reach + 180 && (job.done || job.steps)) {
             job.steps?.return(); job.steps = null; job.done = false;
             release?.(job.index);
           }
-          if (!job.done && job.rank <= range) pending.push(job);
+          if (!job.done && job.rank <= reach) pending.push(job);
         }
         pending.sort((a, b) => b.rank - a.rank);
       }
@@ -113,11 +117,14 @@ window.HKRoadTiles = (() => {
     function update(x,z,dx=0,dz=0,inspectionRadius=0){
       const wanted=[];
       const smooth=HKScenery.smoothDriving&&!inspectionRadius;
+      // Prefetch beyond the visible road tiles. Otherwise the far tile runs
+      // the procedural builder before its baked road section has been requested.
+      const preload=smooth?450:HKScenery.compact?1000:drivingRadius()+200;
       for(const region of regions){
         const [w,n,e,s]=region.bounds;
         const distance=(a,b)=>Math.hypot(Math.max(w-a,a-e,0),Math.max(n-b,b-s,0));
         region.distance=Math.min(distance(x,z),distance(x+dx,z+dz)+60);
-        region.wanted=region.distance<Math.max(smooth?450:1000,inspectionRadius)+(region.decks?(smooth?120:400):0);
+        region.wanted=region.distance<Math.max(preload,inspectionRadius)+(region.decks?(smooth?120:400):0);
         if(!region.wanted&&region.decks){
           for(const id of region.decks.keys())resident.delete(id);
           region.decks=null;
@@ -149,5 +156,6 @@ window.HKRoadTiles = (() => {
       fixtures.add('box', reflectors[i], reflectors[i + 1], reflectors[i + 2], .24, .095, .025, '#dfc379', reflectors[i + 3]);
     }
   }
-  return {partition, stream, readDecks, deckCache, addDeck, bakeDeck: road => road.l > 0 && (road.surveyMesh || road.fork)};
+  return {partition, stream, readDecks, deckCache, addDeck, drivingRadius,
+    bakeDeck: road => road.bore || (road.l > 0 && (road.surveyMesh || road.fork))};
 })();

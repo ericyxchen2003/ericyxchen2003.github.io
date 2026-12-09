@@ -1,6 +1,9 @@
 /* Navigation and collisions are resident. Visual assets follow the vehicle or inspector. */
 window.HKScenery=(()=>{
   const SPAN=200, drivingRadius=410, key=(x,z)=>Math.floor(x/SPAN)+','+Math.floor(z/SPAN);
+  // Within this radius the desktop driver sees the full shop/fixture meshes.
+  // The same surveyed buildings continue in their skyline representation beyond it.
+  const desktopDetail=245;
   // Phones share a much smaller graphics budget with the browser tab.
   const compact=window.matchMedia?.('(pointer: coarse)').matches && Math.min(innerWidth,innerHeight)<=820;
   const phoneProfiles={
@@ -33,7 +36,7 @@ window.HKScenery=(()=>{
     return node?'data:'+mime+';base64,'+node.textContent:fallback;
   };
   async function loadOverviews(pages){
-    const atlas=new Image();atlas.src=url('region-overviews.webp','image/webp','scenery/region-overviews.webp?v=fdc95beaa186');
+    const atlas=new Image();atlas.src=url('region-overviews.webp');
     try{await atlas.decode();}
     catch{
       // Older multi-file installs may still have only the individual sheets.
@@ -49,20 +52,28 @@ window.HKScenery=(()=>{
     });
   }
   const roofs=['ground','north','mong-kok','tai-kok-tsui','west-kowloon','hung-hom','to-kwa-wan',
-    'kowloon-city','kowloon-tong','kai-tak','sham-shui-po','shek-kip-mei','cheung-sha-wan','lai-chi-kok','stonecutters','lok-fu','wong-tai-sin','diamond-hill','tsz-wan-shan','ngau-chi-wan'];
+    'kowloon-city','kowloon-tong','kai-tak','sham-shui-po','shek-kip-mei','cheung-sha-wan','lai-chi-kok','stonecutters','lok-fu','wong-tai-sin','diamond-hill','tsz-wan-shan','ngau-chi-wan','kennedy-town'];
   const distanceToCell=(o,x,z)=>Math.hypot(Math.max(0,Math.abs(x-o.x)-o.half),Math.max(0,Math.abs(z-o.z)-o.half));
   function districtPhotos(overviews,prepareTexture){
     const sheets=overviews.map((preview,i)=>{
       const base=new THREE.Texture(preview);base.colorSpace=THREE.SRGBColorSpace;base.anisotropy=4;base.needsUpdate=true;
-      return {preview,base,file:HK_GROUND_TILES[i].base,roofFile:roofs[i]+'.jpg',distance:Infinity,
+      const roofFile=roofs[i]+'.jpg';
+      // A driver at pavement level sees only small roof projections. Keep the
+      // original survey image for the map inspector and older embedded builds.
+      const driveRoof=i<5&&!document.getElementById('asset-'+roofFile)?'drive-roof-'+i+'.webp':null;
+      return {preview,base,file:HK_GROUND_TILES[i].base,roofFile,driveRoof,distance:Infinity,
         ground:{},roof:{},material:null};
     });
     let jobs=0,revision=0;
     function request(sheet,roof){
       const slot=roof?sheet.roof:sheet.ground;
       jobs++;slot.pending=true;const image=new Image();
-      image.src=roof?url(sheet.roofFile,'image/jpeg',sheet.roofFile):url(sheet.file);
-      image.decode().then(()=>{if(slot.wanted)slot.ready=image;},()=>{slot.retry=performance.now()+3000;})
+      const variant=slot.variant;
+      image.src=roof?(variant?url(variant):url(sheet.roofFile,'image/jpeg',sheet.roofFile)):url(sheet.file);
+      image.decode().then(()=>{if(slot.wanted&&slot.variant===variant)slot.ready=image;},()=>{
+        if(variant)sheet.driveRoof=null;
+        else slot.retry=performance.now()+3000;
+      })
         .finally(()=>{jobs--;slot.pending=false;});
     }
     function use(sheet,roof,image){
@@ -77,7 +88,7 @@ window.HKScenery=(()=>{
         if(image)prepareTexture(sheet.base);
       }
     }
-    function update(radius,smooth=false){
+    function update(radius,smooth=false,inspecting=false){
       const candidates=[];
       // One district sheet keeps the road legible while its sharp tiles arrive.
       let nearest=null;
@@ -91,11 +102,13 @@ window.HKScenery=(()=>{
         for(const roof of [false,true]){
           if(roof&&(compact||!sheet.material))continue;
           const slot=roof?sheet.roof:sheet.ground;
+          const variant=roof&&!inspecting?sheet.driveRoof:null;
+          if(slot.variant!==variant){slot.variant=variant;slot.active=false;slot.ready=null;}
           const range=roof?radius+180:Math.max(radius+320,compact?900:1500);
           slot.wanted=smooth?sheet===nearest:sheet.distance<range+(slot.active?300:0);
           if(!slot.wanted){
             slot.ready=null;
-            if(slot.active){use(sheet,roof,null);slot.active=false;}
+            if(slot.active||roof&&slot.texture){use(sheet,roof,null);slot.active=false;}
           }else if(!slot.active)candidates.push({sheet,slot,roof,rank:sheet.distance+(roof?280:0)});
         }
       }
@@ -120,7 +133,7 @@ window.HKScenery=(()=>{
     });
   }
   function create(scene,build,skyline,prepareTexture,photos){
-    const cells=new Map(),tiles=[],groundMeshes=[],gpu=new THREE.TextureLoader();
+    const cells=new Map(),tiles=[],groundMeshes=[],detailedGround=new Set(),gpu=new THREE.TextureLoader();
     const preparedBases=new WeakSet();
     let uploaded=false;
     let textureJobs=0,stamp=-1,revision=0,previousInspectionRadius,previousSmooth;
@@ -137,6 +150,14 @@ window.HKScenery=(()=>{
     }
     function putGround(x,z,half,overview,build){
       groundMeshes.push({x,z,half,overview,build,detail:null});
+    }
+    // The mirror is 80 pixels tall. Use the existing edge-matched terrain
+    // overview beyond the adjacent street, keeping portal cut-outs untouched.
+    function mirrorTerrain(eye){
+      for(const g of detailedGround){
+        const overview=eye!==null&&distanceToCell(g,eye.x,eye.z)>90;
+        g.overview.visible=overview;g.detail.visible=!overview;
+      }
     }
     // Rebuild the neighbourhood after moving a block, rather than scanning the
     // whole map at every frame. Sweep the old neighbourhood once on departure.
@@ -157,10 +178,15 @@ window.HKScenery=(()=>{
     }
     function addSky(c){
       c.sky=skyline(c.buildings,c);
-      if(c.sky){scene.add(c.sky);revision++;}
+      if(c.sky){addStaticBlock(c.sky);revision++;}
+    }
+    function addStaticBlock(group){
+      scene.add(group);
+      group.updateMatrixWorld(true);
+      group.matrixWorldAutoUpdate=false;
     }
     async function prepareDeparture(x,z){
-      const smooth=smoothDriving(),radius=smooth?140:compact?205:drivingRadius;
+      const smooth=smoothDriving(),radius=smooth?140:compact?205:desktopDetail;
       if(photos){
         for(const s of photos.sheets)s.distance=Infinity;
         for(const t of tiles)t.sheet.distance=Math.min(t.sheet.distance,distanceToCell(t,x,z));
@@ -187,7 +213,7 @@ window.HKScenery=(()=>{
     function update(x,z,dirX=0,dirZ=0,immediate=false,inspectionRadius){
       // Hysteresis keeps blocks at an intersection resident through U-turns.
       const smooth=smoothDriving()&&inspectionRadius===undefined;
-      const radius=inspectionRadius??(smooth?140:compact?205:drivingRadius),extra=radius-drivingRadius;
+      const radius=inspectionRadius??(smooth?140:compact?205:desktopDetail),extra=radius-drivingRadius;
       const trim=previousInspectionRadius!==undefined&&(inspectionRadius===undefined||radius<previousInspectionRadius);
       previousInspectionRadius=inspectionRadius;
       const aimX=x+dirX,aimZ=z+dirZ,near=distanceToCell;
@@ -216,30 +242,38 @@ window.HKScenery=(()=>{
       }
       for(const g of refresh?groundMeshes:nearbyGround){
         const d=near(g,x,z);
+        if(g.steps&&d>radius+150){g.steps.return();g.steps=null;}
         if(g.detail&&d>(smooth?240:Math.max(360,radius+120))){
-          scene.remove(g.detail);g.detail.geometry.dispose();g.detail=null;g.overview.visible=true;revision++;
+          detailedGround.delete(g);scene.remove(g.detail);g.detail.geometry.dispose();g.detail=null;g.overview.visible=true;revision++;
         }
         if(!g.detail&&d<(smooth?150:Math.max(245,radius)))ground.push([d,g]);
       }
       ground.sort((a,b)=>a[0]-b[0]);
       const groundStart=performance.now();
+      const driveBudget=!compact&&inspectionRadius===undefined&&!immediate;
+      const groundBudget=driveBudget?1.1:3;
       for(const [d,g] of ground){
-        if(performance.now()-groundStart>3 && !(immediate&&d<100))break;
-        g.detail=g.build();g.overview.visible=false;revision++;
+        if(performance.now()-groundStart>groundBudget && !(immediate&&d<100))break;
+        g.steps??=g.build();
+        let part;
+        do{part=g.steps.next();}while(!part.done&&(immediate&&d<100||performance.now()-groundStart<groundBudget));
+        if(!part.done)break;
+        g.steps=null;g.detail=part.value;detailedGround.add(g);g.overview.visible=false;revision++;
       }
       queue.sort((a,b)=>a[0]-b[0]);
       const start=performance.now();
+      const blockDeadline=driveBudget?groundStart+2.8:start+3.5;
       for(const [,c,d] of queue){
-        if(performance.now()-start>3.5&&!(immediate&&d<130))break;
+        if(performance.now()>blockDeadline&&!(immediate&&d<130))break;
         c.steps??=build(c);
         let step;
         do{
           step=c.steps.next();
           if(step.done)break;
-        }while(immediate&&d<130||performance.now()-start<3.5);
+        }while(immediate&&d<130||performance.now()<blockDeadline);
         if(!step.done)break;
         c.steps=null;
-        const group=step.value;group.name='街景 '+key(c.x,c.z);scene.add(group);c.group=group;
+        const group=step.value;group.name='街景 '+key(c.x,c.z);addStaticBlock(group);c.group=group;
         if(c.sky)c.sky.visible=false;revision++;
       }
       distant.sort((a,b)=>a[0]-b[0]);
@@ -279,7 +313,7 @@ window.HKScenery=(()=>{
       // Warm the surroundings in every direction. Commit only one photo per
       // update, even if four decodes finish together while the player turns.
       const oldRevision=photos?.revision;
-      const photoUploaded=photos?.update(radius,smooth);
+      const photoUploaded=photos?.update(radius,smooth,inspectionRadius!==undefined);
       if(photos?.revision!==oldRevision)revision++;
       uploaded=!!(photoUploaded||nextBase||nextTile);
       if(!photoUploaded&&nextBase){prepareTexture?.(nextBase);preparedBases.add(nextBase);}
@@ -292,7 +326,7 @@ window.HKScenery=(()=>{
       const changed=stamp!==revision;stamp=revision;
       return changed;
     }
-    return {bucket,putTerrain,putGround,prepareDeparture,update,get uploaded(){return uploaded;},get stats(){return {blocks:cells.size,active:[...cells.values()].filter(c=>c.group).length,terrain:tiles.filter(t=>t.loaded).length,terrainTotal:tiles.length,revision};}};
+    return {bucket,putTerrain,putGround,prepareDeparture,update,mirrorTerrain,get uploaded(){return uploaded;},get stats(){return {blocks:cells.size,active:[...cells.values()].filter(c=>c.group).length,terrain:tiles.filter(t=>t.loaded).length,terrainTotal:tiles.length,revision};}};
   }
   return {create,url,loadOverviews,districtPhotos,drivingRadius,compact,removeGroup,renderRatio,setPhoneQuality,get smoothDriving(){return smoothDriving();},get phoneQuality(){return phoneQuality;}};
 })();

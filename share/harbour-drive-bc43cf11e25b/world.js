@@ -68,16 +68,44 @@ window.HKWorld = (() => {
           transition[j*strip.nx+i]=coarse(x,strip.z+j)+t*t*(3-2*t)*correction;
         }
       }
-      natural=(x,z)=>z>=patch.z?southern(x,z):z<=strip.z?coarse(x,z):triangle(transition,strip.nx,strip.nz,x-strip.x,z-strip.z);
-      for(const p of [grid.west,grid.coast,grid.shamShuiPo,grid.kaiTak,grid.hungHom,grid.toKwaWan,grid.kowloonTong,grid.kowloonCity,grid.shekKipMei,grid.caldecottBank,grid.cheungShaWan,grid.laiChiKok,grid.stonecutters,grid.lokFu,grid.wongTaiSin,grid.diamondHill,grid.tszWanShan,grid.ngauChiWan,grid.sanPoKongGrade].filter(Boolean)){
-        const halo=p===grid.kowloonTong?18:p===grid.lokFu?10:p===grid.wongTaiSin?5:0;
+      const baseGrid=(x,z)=>z>=patch.z?southern(x,z):z<=strip.z?coarse(x,z):triangle(transition,strip.nx,strip.nz,x-strip.x,z-strip.z);
+      // Survey sheets overlap. Index them once, keeping later surveys first
+      // and applying their exact edge rules before interpolating a height.
+      const surveyRows=new Map(),cellSize=256;
+      for(const p of [grid.west,grid.coast,grid.shamShuiPo,grid.kaiTak,grid.hungHom,grid.toKwaWan,grid.kowloonTong,grid.kowloonCity,grid.shekKipMei,grid.caldecottBank,grid.cheungShaWan,grid.laiChiKok,grid.stonecutters,grid.lokFu,grid.wongTaiSin,grid.diamondHill,grid.tszWanShan,grid.ngauChiWan,grid.kennedyTown,grid.sanPoKongGrade].filter(Boolean)){
+        // At clipped island roads a wheel or bridge abutment can extend beyond the survey.
+        const halo=p===grid.kennedyTown?12:p===grid.kowloonTong?18:p===grid.lokFu?10:p===grid.wongTaiSin?5:0;
+        const southHalo=p===grid.kennedyTown?halo:0;
         const westHalo=p===grid.cheungShaWan?20:p===grid.lokFu||p===grid.wongTaiSin?0:halo;
         const bytes=atob(p.cm), values=p.unsigned?new Uint16Array(p.nx*p.nz):new Int16Array(p.nx*p.nz);
         for(let i=0;i<values.length;i++)values[i]=bytes.charCodeAt(i*2)|(bytes.charCodeAt(i*2+1)<<8);
-        const east=natural;
-        natural=(x,z)=> (!(p===grid.shamShuiPo&&x>=-850&&z>=-4120)) && (!(p===grid.wongTaiSin&&x<2750&&z> -5270)) && ((p===grid.ngauChiWan || p===grid.tszWanShan || p===grid.diamondHill || p===grid.sanPoKongGrade || p===grid.wongTaiSin || p===grid.lokFu || p===grid.stonecutters || p===grid.laiChiKok || p===grid.caldecottBank || p===grid.cheungShaWan || p===grid.shekKipMei || p===grid.shamShuiPo || p===grid.kaiTak || p===grid.hungHom || p===grid.toKwaWan || p===grid.kowloonCity || p===grid.kowloonTong) ? x<=p.x+(p.nx-1)*p.step+halo : x<north.x) && x>=p.x-westHalo && z>=p.z-halo && z<=p.z+(p.nz-1)*p.step
-          ?triangle(values,p.nx,p.nz,(x-p.x)/p.step,(z-p.z)/p.step)*.01:east(x,z);
+        const westOfNorth=p===grid.west||p===grid.coast;
+        const left=p.x-westHalo,right=westOfNorth?north.x:p.x+(p.nx-1)*p.step+halo;
+        const top=p.z-halo,bottom=p.z+(p.nz-1)*p.step+southHalo;
+        const survey={p,values,left,right,top,bottom,westOfNorth};
+        for(let j=Math.floor(top/cellSize);j<=Math.floor(bottom/cellSize);j++){
+          if(!surveyRows.has(j))surveyRows.set(j,new Map());
+          const row=surveyRows.get(j);
+          for(let i=Math.floor(left/cellSize);i<=Math.floor(right/cellSize);i++){
+            if(!row.has(i))row.set(i,[]);
+            row.get(i).unshift(survey);
+          }
+        }
       }
+      let lastI,lastJ,localSurveys;
+      natural=(x,z)=>{
+        const i=Math.floor(x/cellSize),j=Math.floor(z/cellSize);
+        if(i!==lastI||j!==lastJ){
+          lastI=i;lastJ=j;localSurveys=surveyRows.get(j)?.get(i);
+        }
+        if(localSurveys)for(const s of localSurveys){
+          if(x<s.left||x>s.right||z<s.top||z>s.bottom||s.westOfNorth&&x===s.right)continue;
+          const p=s.p;
+          if(p===grid.shamShuiPo&&x>=-850&&z>=-4120||p===grid.wongTaiSin&&x<2750&&z> -5270)continue;
+          return triangle(s.values,p.nx,p.nz,(x-p.x)/p.step,(z-p.z)/p.step)*.01;
+        }
+        return baseGrid(x,z);
+      };
       const station=window.HKHungHom?.stationTerrain;
       if(station){
         const prior=natural,bytes=atob(station.cm),values=new Int16Array(station.nx*station.nz);
@@ -89,6 +117,13 @@ window.HKWorld = (() => {
           return Math.min(y,triangle(values,nx,nz,(x-x0)/step,(z-z0)/step)*.01);
         };
       }
+    }
+    if(window.HKGreenIsland){
+      const mainland=natural;
+      natural=(x,z)=>{
+        const island=HKGreenIsland.heightAt(x,z);
+        return island===undefined?mainland(x,z):Math.max(-.65,island);
+      };
     }
     const parkGround=window.HKDetails?.parkTerrain(natural) || natural;
     const base=window.HKFrontages?.arcadeTerrain(parkGround) || parkGround;
@@ -159,6 +194,10 @@ window.HKWorld = (() => {
                 result+=(ground(x-px+bank[0],z-pz+bank[1])-bank[2])*(1-u*u*(3-2*u));
               }
             }
+            if(d.tangents){
+              const g=d.tangents[i-1],h=d.tangents[i];
+              result+=lerp(g[0],h[0],t)*(x-a[0]-t*dx)+lerp(g[1],h[1],t)*(z-a[1]-t*dz);
+            }
             if(d.landings){
               for(const [ox,oz,y,gx,gz,inner,outer,worldSpace] of d.landings){
                 const dist=worldSpace?Math.hypot(x-ox,z-oz):Math.hypot(a[0]+t*dx-ox,a[1]+t*dz-oz);
@@ -174,8 +213,8 @@ window.HKWorld = (() => {
                 const gap=Math.hypot(px-tie[0],pz-tie[1]);
                 if(gap<dist){dist=gap;closest=tie;}
               }
-              const [ox,oz,y,gx,gz,bank,inner]=closest;
-              const blend=limit(1-Math.max(0,dist-inner)/20,0,1);
+              const [ox,oz,y,gx,gz,bank,inner,transition=20]=closest;
+              const blend=limit(1-Math.max(0,dist-inner)/transition,0,1);
               if(blend>0)result=lerp(result,bank?ground(x,z):y+gx*(x-ox)+gz*(z-oz),blend*blend*(3-2*blend));
             }
             if(d.forkPlane){
@@ -299,6 +338,45 @@ window.HKWorld = (() => {
       build(mats,scene,cast=false){for(const {k,buf} of bins.values())buf.mesh(mats[k],scene,cast);bins.clear();}};
   }
   function center(poly){let x=0,z=0;for(const p of poly){x+=p[0];z+=p[1];}return [x/poly.length,z/poly.length];}
+  // Test a whole block of fixed meshes before Three walks its members for
+  // the windscreen or a mirror. Each box encloses the actual batch extents.
+  function groupStaticScenery(scene,drivingCamera,smallFixtures){
+    const small=new Set(smallFixtures),cells=new Map(),sphere=new T.Sphere(),box=new T.Box3();
+    for(const mesh of scene.children.slice()){
+      if(!mesh.isMesh||mesh.children.length||!mesh.frustumCulled)continue;
+      const source=mesh.isInstancedMesh?mesh:mesh.geometry;
+      if(!source.boundingSphere)source.computeBoundingSphere();
+      mesh.updateMatrixWorld();
+      sphere.copy(source.boundingSphere).applyMatrix4(mesh.matrixWorld);
+      if(sphere.isEmpty()||sphere.radius>500)continue;
+      const {x,z}=sphere.center,isSmall=small.has(mesh);
+      const key=Math.floor(x/320)+'/'+Math.floor(z/320)+'/'+isSmall;
+      let cell=cells.get(key);
+      if(!cell){
+        const group=new T.Group();
+        group.matrixAutoUpdate=false;group.matrixWorldAutoUpdate=false;scene.add(group);
+        cell={group,bounds:new T.Box3(),isSmall};cells.set(key,cell);
+      }
+      cell.bounds.union(sphere.getBoundingBox(box));cell.group.add(mesh);
+    }
+    const blocks=[...cells.values()],hidden=[],frustum=new T.Frustum(),clip=new T.Matrix4();
+    scene.onBeforeRender=(renderer,_scene,camera)=>{
+      frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+      const range=camera===drivingCamera?700:camera.userData.trafficMirror?210:Infinity;
+      const shadows=renderer.shadowMap.enabled&&renderer.shadowMap.needsUpdate;
+      for(const {group,bounds,isSmall} of blocks){
+        // The shadow pass uses the same scene with a separate camera. Let its
+        // own frustum decide on refresh frames so off-screen casters survive.
+        if(isSmall&&bounds.distanceToPoint(camera.position)>range||!shadows&&!frustum.intersectsBox(bounds)){
+          group.visible=false;hidden.push(group);
+        }
+      }
+    };
+    scene.onAfterRender=()=>{
+      for(const group of hidden)group.visible=true;
+      hidden.length=0;
+    };
+  }
   function inside(pt,poly){let yes=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a[1]>pt[1])!==(b[1]>pt[1])&&pt[0]<(b[0]-a[0])*(pt[1]-a[1])/(b[1]-a[1])+a[0])yes=!yes;}return yes;}
   function ringPath(c,ring){if(!ring||ring.length<3)return;c.moveTo(ring[0][0],ring[0][1]);for(let i=1;i<ring.length;i++)c.lineTo(ring[i][0],ring[i][1]);c.closePath();}
   function polygons(c,rows,style){c.fillStyle=style;for(const p of rows||[]){c.beginPath();ringPath(c,p.p);for(const h of p.holes||[])ringPath(c,h);c.fill('evenodd');}}
@@ -448,6 +526,7 @@ window.HKWorld = (() => {
       if(region===15){window.HKLokFuSites?.paintCourts(c);polygons(c,window.HKLokFuSites?.pools,"#73aeb4");}
       if(region===13)window.HKLaiChiKokParks?.paintCourts(c);
       paintRoadNetwork(c,ribbons,bounds);
+      if(region===20)HKKennedyTownSites.paint(c);
       height.underpass?.cutTerrain(c);window.HKNorthWorks?.cutTerrain(c);
       c.save();c.globalCompositeOperation='destination-out';polygons(c,window.HKMongKokPlaces?.mouths,'#fff');c.restore();
     });
@@ -472,10 +551,12 @@ window.HKWorld = (() => {
       }
       if(overview&&!HKScenery.compact)
         return terrain(distantTerrain(ax,az,bx,bz,step,height,(x,z)=>[(x-x0)/w,1-(z-z0)/h]));
-      let geo=new T.PlaneGeometry(dx,dz,Math.ceil(dx/step),Math.ceil(dz/step));geo.rotateX(-Math.PI/2);geo.translate((ax+bx)/2,0,(az+bz)/2);
+      let geo=new T.PlaneGeometry(dx,dz,Math.ceil(dx/step),Math.ceil(dz/step));
+      const midX=(ax+bx)/2,midZ=(az+bz)/2;
       const pos=geo.attributes.position,uv=geo.attributes.uv;
       for(let i=0;i<pos.count;i++){
-        const x=pos.getX(i),z=pos.getZ(i);pos.setY(i,height(x,z));uv.setXY(i,(x-x0)/w,1-(z-z0)/h);
+        const x=Math.fround(midX+pos.getX(i)),z=Math.fround(midZ-pos.getY(i));
+        pos.setXYZ(i,x,height(x,z),z);uv.setXY(i,(x-x0)/w,1-(z-z0)/h);
       }
       const cuts=overview?[]:portalCells.filter(([x,z])=>x>=ax&&x<bx&&z>=az&&z<bz);
       if(cuts.length){
@@ -577,6 +658,7 @@ window.HKWorld = (() => {
       if(map.terrain.diamondHill)groundTile(HKDiamondHill.bounds,window.HK_DH_AERIAL);
       if(map.terrain.tszWanShan)groundTile(HKTszWanShan.bounds,window.HK_TWS_AERIAL);
       if(map.terrain.ngauChiWan)groundTile(HKNgauChiWan.bounds,window.HK_NCW_AERIAL);
+      if(map.terrain.kennedyTown)groundTile(HKKennedyTown.bounds,window.HK_KDT_AERIAL);
     }
     const bank=map.terrain.caldecottBank;
     if(bank&&!bake){
@@ -661,13 +743,14 @@ window.HKWorld = (() => {
     return {litQuad,litPanel,wallWash,finish};
   }
   let instanceKit;
-  function instances(scene){
+  function instances(scene,smallFixtures){
     const dict=new Map(),dummy=new T.Object3D(), planeMat=instanceKit?.material||flatBatch();planeMat.vertexColors=false;
     const geometries=instanceKit?.geometries||{box:new T.BoxGeometry(1,1,1),leaf:new T.IcosahedronGeometry(1,0),crown:new T.IcosahedronGeometry(1,1),pole:new T.CylinderGeometry(1,1,1,7),tank:new T.CylinderGeometry(.9,1,1,10),dome:new T.SphereGeometry(1,36,14,0,Math.PI*2,0,Math.PI/2),ring:new T.CylinderGeometry(1,1,1,36,1,true)};
     if(!instanceKit){instanceKit={material:planeMat,geometries};for(const g of Object.values(geometries))g.userData.shared=true;}
     const add=(key,x,y,z,w,h,d,shade,angle=0)=>{
-      const groupKey=Math.floor(x/180)+'/'+Math.floor(z/180)+'/'+key;
-      if(!dict.has(groupKey))dict.set(groupKey,{key,rows:[]});dict.get(groupKey).rows.push([x,y,z,w,h,d,shade,angle]);};
+      const small=smallFixtures && (Math.max(w,h,d)<=3 || key==='pole'&&w<.18&&d<.18&&h<12);
+      const groupKey=Math.floor(x/180)+'/'+Math.floor(z/180)+'/'+key+(small?'/small':'');
+      if(!dict.has(groupKey))dict.set(groupKey,{key,small,rows:[]});dict.get(groupKey).rows.push([x,y,z,w,h,d,shade,angle]);};
     const fixtures=nightFixtures(),windows=new Batch(),shutters=new Batch();
     const shopPanel=(at,u,y,d,w,h,tint,hours)=>{
       windows.quad(at(u-w/2,y-h/2,d),at(u+w/2,y-h/2,d),at(u+w/2,y+h/2,d),at(u-w/2,y+h/2,d),color(tint));
@@ -682,7 +765,15 @@ window.HKWorld = (() => {
       shutters.mesh(HKShopLights.shutter,scene,false);
       if(display)display.name='地舖櫥窗';
       fixtures.finish(scene);
-      for(const {key,rows} of dict.values()){const m=new T.InstancedMesh(geometries[key],planeMat,rows.length);rows.forEach(([x,y,z,w,h,d,col,a],i)=>{dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.rotation.set(0,a,0);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);m.setColorAt(i,color(col));});m.castShadow=true;m.receiveShadow=true;m.computeBoundingSphere();scene.add(m);}dict.clear();};return {add,litPanel:fixtures.litPanel,litQuad:fixtures.litQuad,wallWash:fixtures.wallWash,shopPanel,shopShutter,flush};
+      for(const {key,small,rows} of dict.values()){
+        const m=new T.InstancedMesh(geometries[key],planeMat,rows.length);
+        rows.forEach(([x,y,z,w,h,d,col,a],i)=>{dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.rotation.set(0,a,0);dummy.updateMatrix();m.setMatrixAt(i,dummy.matrix);m.setColorAt(i,color(col));});
+        m.castShadow=true;m.receiveShadow=true;m.computeBoundingSphere();scene.add(m);
+        if(small)smallFixtures.push(m);
+      }
+      dict.clear();
+    };
+    return {add,litPanel:fixtures.litPanel,litQuad:fixtures.litQuad,wallWash:fixtures.wallWash,shopPanel,shopShutter,flush};
   }
   function wallMaterials(occlude,basePhotos){
     function facade(style,seed){
@@ -708,7 +799,7 @@ window.HKWorld = (() => {
       return mat;
     }
     const mallGlass=facade(['#768f99','#bdc8cd','#61909e','#3e6978','glass'],554);
-    return [...facades,roofMat(0),occlude(flatBatch()),roofMat(1),roofMat(2),mallGlass,...(window.HKTaiKokTsui?[roofMat(3)]:[]),...(window.HKWestKowloon?[roofMat(4)]:[]),...(window.HKHungHom?[roofMat(5)]:[]),...(window.HKToKwaWan?[roofMat(6)]:[]),...(window.HKKowloonCity?[roofMat(7)]:[]),...(window.HKKowloonTong?[roofMat(8)]:[]),...(window.HKKaiTak?[roofMat(9)]:[]),...(window.HKShamShuiPo?[roofMat(10)]:[]),...(window.HKShekKipMei?[roofMat(11)]:[]),...(window.HKCheungShaWan?[roofMat(12)]:[]),...(window.HKLaiChiKok?[roofMat(13)]:[]),...(window.HKLokFu?[roofMat(15)]:[]),...(window.HKWongTaiSin?[roofMat(16)]:[]),...(window.HKDiamondHill?[roofMat(17)]:[]),...(window.HKTszWanShan?[roofMat(18)]:[]),...(window.HKNgauChiWan?[roofMat(19)]:[])];
+    return [...facades,roofMat(0),occlude(flatBatch()),roofMat(1),roofMat(2),mallGlass,...(window.HKTaiKokTsui?[roofMat(3)]:[]),...(window.HKWestKowloon?[roofMat(4)]:[]),...(window.HKHungHom?[roofMat(5)]:[]),...(window.HKToKwaWan?[roofMat(6)]:[]),...(window.HKKowloonCity?[roofMat(7)]:[]),...(window.HKKowloonTong?[roofMat(8)]:[]),...(window.HKKaiTak?[roofMat(9)]:[]),...(window.HKShamShuiPo?[roofMat(10)]:[]),...(window.HKShekKipMei?[roofMat(11)]:[]),...(window.HKCheungShaWan?[roofMat(12)]:[]),...(window.HKLaiChiKok?[roofMat(13)]:[]),...(window.HKLokFu?[roofMat(15)]:[]),...(window.HKWongTaiSin?[roofMat(16)]:[]),...(window.HKDiamondHill?[roofMat(17)]:[]),...(window.HKTszWanShan?[roofMat(18)]:[]),...(window.HKNgauChiWan?[roofMat(19)]:[]),...(window.HKKennedyTown?[roofMat(20)]:[])];
   }
   function wallBreaks(len,count,cuts){
     const breaks=Array.from({length:count+1},(_,k)=>k/count);
@@ -730,7 +821,7 @@ window.HKWorld = (() => {
     let count=0;
     for(const b of buildings){
       if(++count%6===0)yield;
-      if(!b.p||b.p.length<3||window.HKNgauChiWanModels?.replaces(b)||window.HKTszWanShanModels?.replaces(b)||window.HKDiamondHillModels?.replaces(b)||window.HKSanPoKongModels?.replaces(b)||window.HKWongTaiSinModels?.replaces(b)||window.HKLokFuModels?.replaces(b)||window.HKLaiChiKokModels?.replaces(b)||window.HKCheungShaWanModels?.replaces(b)||window.HKShekKipMeiModels?.replaces(b)||window.HKShamShuiPoModels?.replaces(b)||window.HKKaiTakModels?.replaces(b)||window.HKKowloonTongModels?.replaces(b)||window.HKKowloonCityModels?.replaces(b)||window.HKHoManTinModels?.replaces(b)||window.HKToKwaWanModels?.replaces(b)||window.HKHungModels?.replaces(b)||HKModels.isReplacedBuilding(b)||window.HKCoastModels?.replaces(b)||window.HKTaiModels?.replaces(b))continue;
+      if(!b.p||b.p.length<3||window.HKKennedyTownModels?.replaces(b)||window.HKNgauChiWanModels?.replaces(b)||window.HKTszWanShanModels?.replaces(b)||window.HKDiamondHillModels?.replaces(b)||window.HKSanPoKongModels?.replaces(b)||window.HKWongTaiSinModels?.replaces(b)||window.HKLokFuModels?.replaces(b)||window.HKLaiChiKokModels?.replaces(b)||window.HKCheungShaWanModels?.replaces(b)||window.HKShekKipMeiModels?.replaces(b)||window.HKShamShuiPoModels?.replaces(b)||window.HKKaiTakModels?.replaces(b)||window.HKKowloonTongModels?.replaces(b)||window.HKKowloonCityModels?.replaces(b)||window.HKHoManTinModels?.replaces(b)||window.HKToKwaWanModels?.replaces(b)||window.HKHungModels?.replaces(b)||HKModels.isReplacedBuilding(b)||window.HKCoastModels?.replaces(b)||window.HKTaiModels?.replaces(b))continue;
       const ring=unclose(b.p), holes=(b.holes||[]).map(unclose), rings=[ring,...holes];
       const rand=rng(7417+Math.imul(Number(b.id)||0,2654435761));
       const [cx,cz]=center(ring),r=rand(),h=Math.max(1.2,b.h||8),buildingHeight=b.sourceH||h;
@@ -743,9 +834,9 @@ window.HKWorld = (() => {
       const kt=window.HKKowloonTong?.bounds;
       const onTong=kt && cx>=kt[0] && cx<=kt[2] && cz>=kt[1] && cz<=kt[3];
       const kai=window.HKKaiTak?.bounds;
-      const district=b.id>=13000000&&window.HKNgauChiWan?19:b.id>=12000000&&window.HKTszWanShan?18:b.id>=11000000&&window.HKDiamondHill?17:b.id>=10000000&&window.HKSanPoKong?9:b.id>=9000000&&window.HKWongTaiSin?16:b.id>=8000000&&window.HKLokFu?15:b.id>=7000000&&window.HKLaiChiKok?13:b.id>=6000000&&window.HKCheungShaWan?12:b.id>=5000000&&window.HKShekKipMei?11:b.id>=4000000&&window.HKShamShuiPo?10:b.id>=3000000&&kai?9:kc && cx>=kc[0] && cx<=kc[2] && cz>=kc[1] && cz<kc[3]?7:onTong?8:map.terrain.toKwaWan && cx>=HKToKwaWan.bounds[0] && cz<=HKToKwaWan.bounds[3]?6:map.terrain.hungHom && cx>=HKHungHom.bounds[0]?5:map.terrain.west && cx<mid[0]?(map.terrain.coast&&cz>=HKWestKowloon.bounds[1]?4:3):cz<mid[1]?2:cz<south[1]?1:0;
-      const [x0,z0,x1,z1]=district===19?HKNgauChiWan.bounds:district===18?HKTszWanShan.bounds:district===17?HKDiamondHill.bounds:district===16?HKWongTaiSin.bounds:district===15?HKLokFu.bounds:district===13?HKLaiChiKok.bounds:district===12?HKCheungShaWan.bounds:district===11?HKShekKipMei.bounds:district===10?HKShamShuiPo.bounds:district===9?kai:district===8?kt:district===7?kc:district===6?HKToKwaWan.bounds:district===5?HKHungHom.bounds:district===4?HKWestKowloon.bounds:district===3?HKTaiKokTsui.bounds:district===2?[mid[0],map.terrain.north.z,mid[2],mid[1]]:district===1?mid:south;
-      const roofIndex=[8,10,11,13,14,15,16,17,18,19,20,21,22,23,null,24,25,26,27,28][district];
+      const district=b.id>=14000000&&window.HKKennedyTown?20:b.id>=13000000&&window.HKNgauChiWan?19:b.id>=12000000&&window.HKTszWanShan?18:b.id>=11000000&&window.HKDiamondHill?17:b.id>=10000000&&window.HKSanPoKong?9:b.id>=9000000&&window.HKWongTaiSin?16:b.id>=8000000&&window.HKLokFu?15:b.id>=7000000&&window.HKLaiChiKok?13:b.id>=6000000&&window.HKCheungShaWan?12:b.id>=5000000&&window.HKShekKipMei?11:b.id>=4000000&&window.HKShamShuiPo?10:b.id>=3000000&&kai?9:kc && cx>=kc[0] && cx<=kc[2] && cz>=kc[1] && cz<kc[3]?7:onTong?8:map.terrain.toKwaWan && cx>=HKToKwaWan.bounds[0] && cz<=HKToKwaWan.bounds[3]?6:map.terrain.hungHom && cx>=HKHungHom.bounds[0]?5:map.terrain.west && cx<mid[0]?(map.terrain.coast&&cz>=HKWestKowloon.bounds[1]?4:3):cz<mid[1]?2:cz<south[1]?1:0;
+      const [x0,z0,x1,z1]=district===20?HKKennedyTown.bounds:district===19?HKNgauChiWan.bounds:district===18?HKTszWanShan.bounds:district===17?HKDiamondHill.bounds:district===16?HKWongTaiSin.bounds:district===15?HKLokFu.bounds:district===13?HKLaiChiKok.bounds:district===12?HKCheungShaWan.bounds:district===11?HKShekKipMei.bounds:district===10?HKShamShuiPo.bounds:district===9?kai:district===8?kt:district===7?kc:district===6?HKToKwaWan.bounds:district===5?HKHungHom.bounds:district===4?HKWestKowloon.bounds:district===3?HKTaiKokTsui.bounds:district===2?[mid[0],map.terrain.north.z,mid[2],mid[1]]:district===1?mid:south;
+      const roofIndex=[8,10,11,13,14,15,16,17,18,19,20,21,22,23,null,24,25,26,27,28,29][district];
       const walls=bins.get(cx,cz,b.stationDeck?9:style),roof=bins.get(cx,cz,b.stationDeck?9:roofIndex);
       const tint=color('#ffffff').multiplyScalar(.83+rand()*.24),base=tint.clone().multiplyScalar(.75);
       rand(); // Preserve the original seeded roof palette draw before the window offset.
@@ -900,9 +991,12 @@ window.HKWorld = (() => {
           const k=u+'/'+v;if(!mouths.has(k))mouths.set(k,[]);mouths.get(k).push({r,a,b});
         }
     }
-    function sharedPortalPaint(x,z,y){
-      if(currentRoad?.sharedEdgePaint&&sharedRoad(x,z,currentRoad,y))return true;
+    function sharedPortalPaint(a,b,layer,lift){
+      const x=(a[0]+b[0])/2,z=(a[2]+b[2])/2;
       const nearby=mouths.get(cell(x)+'/'+cell(z));
+      if(!nearby&&!currentRoad?.sharedEdgePaint)return false;
+      const y=layer?(a[1]+b[1])/2:((roadY(a[0],a[2],0)+lift)+(roadY(b[0],b[2],0)+lift))/2;
+      if(currentRoad?.sharedEdgePaint&&sharedRoad(x,z,currentRoad,y))return true;
       if(!nearby)return false;
       if(currentRoad?.portal)return sharedRoad(x,z,currentRoad,y);
       return nearby.some(({a,b,r})=>{
@@ -920,12 +1014,16 @@ window.HKWorld = (() => {
           if(b>=0)result.push(q);p=q;a=b;
         }return result;
       };
-      const xs=points.map(p=>p[0]),zs=points.map(p=>p[1]),cx=xs.reduce((a,b)=>a+b)/xs.length,cz=zs.reduce((a,b)=>a+b)/zs.length;
+      let sumX=0,sumZ=0,minX=Infinity,maxX=-Infinity,minZ=Infinity,maxZ=-Infinity;
+      for(const [x,z] of points){
+        sumX+=x;sumZ+=z;minX=Math.min(minX,x);maxX=Math.max(maxX,x);minZ=Math.min(minZ,z);maxZ=Math.max(maxZ,z);
+      }
+      const cx=sumX/points.length,cz=sumZ/points.length;
       const relief=map.terrain.relief,inner=relief?.inset;
       const west=map.terrain.laiChiKok;
       const onWest=west&&cx>=west.x&&cz>=west.z&&cx<=west.x+(west.nx-1)*west.step&&cz<=west.z+(west.nz-1)*west.step;
       const grid=onWest?west:map.terrain.north&&cz<relief.z?(cz>=map.terrain.join.z?map.terrain.join:map.terrain.north):inner&&cx>=inner.x&&cx<=inner.x+(inner.nx-1)*inner.step&&cz>=inner.z&&cz<=inner.z+(inner.nz-1)*inner.step?inner:relief||map.terrain;
-      const step=grid.step,minX=Math.min(...xs),maxX=Math.max(...xs),minZ=Math.min(...zs),maxZ=Math.max(...zs);
+      const step=grid.step;
       const x0=grid.x+Math.floor((minX-grid.x)/step)*step,z0=grid.z+Math.floor((minZ-grid.z)/step)*step;
       const batch=bins.get(cx,cz,uvAt?1:0);
       function paint(tri){
@@ -969,8 +1067,9 @@ window.HKWorld = (() => {
         const fit=off=>layer>0?off*(height.deckEdge?.(x,z,currentRoad.id,off,outer)??outer)/outer:off;
         const l=fit(left),r=fit(right),ax=x+nx*l,az=z+nz*l,bx=x+nx*r,bz=z+nz*r;
         const offset=layer?(lift<.02?-.010:lift<.13?.004:.019):lift;
-        const pa=[ax,roadY(ax,az,layer)+offset,az],pb=[bx,roadY(bx,bz,layer)+offset,bz];
-        const shared=i&&shade===yellow&&layer<=0&&sharedPortalPaint((lastA[0]+pa[0])/2,(lastA[2]+pa[2])/2,(lastA[1]+pa[1])/2);
+        // Ground paint samples elevation after clipping to terrain triangles.
+        const pa=[ax,layer?roadY(ax,az,layer)+offset:0,az],pb=[bx,layer?roadY(bx,bz,layer)+offset:0,bz];
+        const shared=i&&shade===yellow&&layer<=0&&sharedPortalPaint(lastA,pa,layer,lift);
         let row;
         if(strips>1){
           row=Array.from({length:strips+1},(_,k)=>{
@@ -1171,7 +1270,11 @@ window.HKWorld = (() => {
         yield;
       }
       surface.mesh(mat,parent);reflectors?.flush();
-    },{radius:()=>HKScenery.smoothDriving?390:HKScenery.compact?690:2100,firstRadius:HKScenery.compact?165:320,release(index){
+    },{radius:HKRoadTiles.drivingRadius,
+      // Asphalt is already present on the ground sheet. Subpixel paint on
+      // distant surface streets can wait; bridges and portals keep their full silhouette.
+      tileRadius:(tile,range,inspecting)=>tile.paintOnly&&!HKScenery.compact&&!inspecting?Math.min(range,850):range,
+      firstRadius:HKScenery.compact?165:320,release(index){
       HKScenery.removeGroup(localRoadGroups.get(index));
       localRoadGroups.delete(index);
     }});
@@ -1188,6 +1291,7 @@ window.HKWorld = (() => {
       const garden=window.HKKowloonGarden;
       if(garden&&z< -3900&&x>1760&&x<2230&&(inside([x,z],garden.templeTerrace)||garden.features.some(f=>inside([x,z],f.p))))return;
       if(x> -3260&&x< -3000&&z> -4350&&z< -4170&&window.HKLaiChiKokSites?.garden.some(f=>inside([x,z],f.p)))return;
+      if(window.HKKennedyTown?.onIsland(x,z)&&[...HKKennedyTownSites.pitches,...HKKennedyTownSites.pools].some(q=>inside([x,z],q.p)))return;
       if(window.HKTszWanShanSites?.clearPlanting?.(x,z)||window.HKDiamondHillSites?.clearPlanting?.(x,z)||!hasSpace(x,z)||window.HKDetails?.clearPlanting(x,z)||window.HKShekKipMeiParks?.onCourt?.(x,z)||window.HKSanPoKongSites?.onCourt?.(x,z)||window.HKLokFuSites?.onCourt?.(x,z)||window.HKLaiChiKokParks?.onCourt?.(x,z))return;
       if([[-1,0],[1,0],[0,1],[0,-1],[0,0]].some(([a,b])=>(height.overhead(x+a*h*.33,z+b*h*.33)??Infinity)<y+h*1.12))return;
       props.add('pole',x,y+h*.33,z,.13*scale,h*.65,.13*scale,'#807761');props.add('crown',x,y+h*.70,z,h*.32,h*.36,h*.31,shade,rand()*TAU);
@@ -1399,7 +1503,7 @@ window.HKWorld = (() => {
     }
     for(const b of map.buildings){
       if(window.HKMongKokStreets?.owners.has(b.id))continue;
-      if(b.foundation||b.slice||(b.base||0)>2||(b.h||0)<7||window.HKNgauChiWanModels?.replaces(b)||window.HKTszWanShanModels?.replaces(b)||window.HKDiamondHillModels?.replaces(b)||window.HKSanPoKongModels?.replaces(b)||window.HKWongTaiSinModels?.replaces(b)||window.HKLokFuModels?.replaces(b)||window.HKLaiChiKokModels?.replaces(b)||window.HKCheungShaWanModels?.replaces(b)||window.HKShekKipMeiModels?.replaces(b)||window.HKShamShuiPoModels?.replaces(b)||window.HKKaiTakModels?.replaces(b)||window.HKKowloonTongModels?.replaces(b)||window.HKKowloonCityModels?.replaces(b)||window.HKHoManTinModels?.replaces(b)||window.HKToKwaWanModels?.replaces(b)||window.HKHungModels?.replaces(b)||HKModels.isReplacedBuilding(b)||rnd()>.48)continue;
+      if(b.foundation||b.slice||(b.base||0)>2||(b.h||0)<7||window.HKKennedyTownModels?.replaces(b)||window.HKNgauChiWanModels?.replaces(b)||window.HKTszWanShanModels?.replaces(b)||window.HKDiamondHillModels?.replaces(b)||window.HKSanPoKongModels?.replaces(b)||window.HKWongTaiSinModels?.replaces(b)||window.HKLokFuModels?.replaces(b)||window.HKLaiChiKokModels?.replaces(b)||window.HKCheungShaWanModels?.replaces(b)||window.HKShekKipMeiModels?.replaces(b)||window.HKShamShuiPoModels?.replaces(b)||window.HKKaiTakModels?.replaces(b)||window.HKKowloonTongModels?.replaces(b)||window.HKKowloonCityModels?.replaces(b)||window.HKHoManTinModels?.replaces(b)||window.HKToKwaWanModels?.replaces(b)||window.HKHungModels?.replaces(b)||HKModels.isReplacedBuilding(b)||rnd()>.48)continue;
       const ring=b.p;let chosen=null;
       for(let i=0;i<ring.length;i++){
         const p=ring[i],q=ring[(i+1)%ring.length],dx=q[0]-p[0],dz=q[1]-p[1],len=Math.hypot(dx,dz);
@@ -1430,7 +1534,9 @@ window.HKWorld = (() => {
   }
   function trafficLamps(system,scene,height,props,hasSpace){
     const black='#303a37',pole='#687772',faces=system.heads,positions=new T.Object3D();
-    const bulbGeometry=HKScenery.compact?new T.CircleGeometry(.116,8):new T.SphereGeometry(.116,10,6);
+    // The lens faces approaching traffic. Only its front cap is visible outside the housing.
+    const bulbGeometry=new T.CircleGeometry(.116,HKScenery.compact?8:12);
+    if(!HKScenery.compact)bulbGeometry.attributes.position.setZ(0,.032);
     const bulbMaterial=new T.MeshBasicMaterial(),tiles=new Map();
     const on=[color('#ff554a'),color('#ffd14f'),color('#50ee95')],off=[color('#603b38'),color('#58513d'),color('#304e42')];
     for(const h of faces){
@@ -1616,7 +1722,7 @@ window.HKWorld = (() => {
     const renderer=new T.WebGLRenderer({canvas,antialias:!compact,powerPreference:'high-performance',alpha:false});
     renderer.outputColorSpace=T.SRGBColorSpace;renderer.shadowMap.enabled=!compact;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
     renderer.setClearColor(0xc3d6cf);
-    const scene=new T.Scene();scene.fog=new T.FogExp2(0xd3dbd1,compact ? .0022 : .00121);
+    const scene=new T.Scene();scene.matrixAutoUpdate=false;scene.fog=new T.FogExp2(0xd3dbd1,compact ? .0022 : .00121);
     // At 2.1 km the desktop driving fog already obscures over 99.8% of contrast.
     const cam=new T.PerspectiveCamera(65,1,.08,compact?900:2100),sky=addSky(scene);
     const hemi=new T.HemisphereLight(0xf4f6ee,0xa8aea3,1.60);scene.add(hemi);
@@ -1660,11 +1766,12 @@ window.HKWorld = (() => {
         if(street){
           let count=0;
           for(const b of c.buildings){
-            if(++count%6===0||window.HKNgauChiWanModels?.replaces(b))yield;
+            if(++count%6===0||window.HKKennedyTownModels?.replaces(b)||window.HKNgauChiWanModels?.replaces(b))yield;
             street.building(b,props,signs,height);
             window.HKTaiModels?.building(b,props,signs,height,g);
             window.HKCoastModels?.building(b,props,signs,height,g);
             window.HKHungModels?.building(b,props,signs,height,g,mats);
+            window.HKKennedyTownModels?.building(b,props,signs,height,g);
             window.HKNgauChiWanModels?.building(b,props,signs,height,g);
             window.HKTszWanShanModels?.building(b,props,signs,height,g);
             window.HKDiamondHillModels?.building(b,props,signs,height,g);
@@ -1683,10 +1790,21 @@ window.HKWorld = (() => {
           }
           for(const r of c.facades)street.storefront(r,props,signs,height,interiors);
           for(const r of c.stalls)street.stall(r,props,height,signs,hasSpace);
-          for(const [x,z,ref] of c.entrances){
+          for(const [sourceX,sourceZ,ref,mount] of c.entrances){
+            if(mount==='facade')continue;
+            let x=sourceX,z=sourceZ;
+            const island=window.HKKennedyTown?.onIsland(x,z);
+            // Surveyed exits can sit just inside a podium. Put their street signs
+            // on the nearest clear pavement while keeping the mapped exit in place.
+            if(island&&!hasSpace(x,z)){
+              search:for(let r=.75;r<=12;r+=.75)for(let i=0;i<16;i++){
+                const angle=i*Math.PI/8,px=sourceX+r*Math.cos(angle),pz=sourceZ+r*Math.sin(angle);
+                if(hasSpace(px,pz)&&hasSpace(px-.95,pz)&&hasSpace(px+.95,pz)){x=px;z=pz;break search;}
+              }
+            }
             if(!hasSpace(x,z))continue;
             const y=height(x,z);
-            const station=window.HKWestExits?.[Math.round(x*10)+','+Math.round(z*10)];
+            const station=window.HKWestExits?.[Math.round(sourceX*10)+','+Math.round(sourceZ*10)] || (island && (sourceX>-700?['金鐘','Admiralty']:sourceX>-1550?(sourceZ<1440?['香港','Hong Kong']:['中環','Central']):sourceX>-2200?['上環','Sheung Wan']:sourceX>-3120?['西營盤','Sai Ying Pun']:sourceX>-3900?['香港大學','HKU']:['堅尼地城','Kennedy Town']));
             if(station&&window.HKCoastModels){HKCoastModels.entrance(props,signs,x,y,z,ref,station);continue;}
             props.add('box',x,y+1.70,z,.19,3.4,.19,'#7f8d90');
             props.add('box',x,y+3.05,z,.94,.85,.21,'#a52a39');
@@ -1694,6 +1812,7 @@ window.HKWorld = (() => {
           }
         }
         window.HKKaiTakModels?.park(c,props,signs,height,g);
+        window.HKKennedyTownModels?.courts(c,props,signs,height,g);
         window.HKStonecuttersModels?.draw(c,g,height,Batch,false);
         signs.finish(g);props.flush();
         if(c.streetNames)drawStreetNames(c.streetNames,g,true);
@@ -1704,8 +1823,9 @@ window.HKWorld = (() => {
     },(buildings,cell)=>{
       const batch=new Batch(),group=new T.Group(),fixtures=nightFixtures();
       for(const b of buildings){
-        if(HKModels.isReplacedBuilding(b)||((b.h<6||b.foundation)&&!b.podiumPart&&!window.HKKowloonCityModels?.replaces(b)&&!window.HKKowloonTongModels?.replaces(b)&&!window.HKKaiTakModels?.replaces(b)&&!window.HKShamShuiPoModels?.replaces(b)&&!window.HKShekKipMeiModels?.replaces(b)&&!window.HKCheungShaWanModels?.replaces(b)&&!window.HKNgauChiWanModels?.replaces(b)&&!window.HKTszWanShanModels?.replaces(b)&&!window.HKDiamondHillModels?.replaces(b)&&!window.HKSanPoKongModels?.replaces(b)&&!window.HKWongTaiSinModels?.replaces(b)&&!window.HKLokFuModels?.replaces(b)&&!window.HKLaiChiKokModels?.replaces(b)))continue;
+        if(HKModels.isReplacedBuilding(b)||((b.h<6||b.foundation)&&!b.podiumPart&&!window.HKKowloonCityModels?.replaces(b)&&!window.HKKowloonTongModels?.replaces(b)&&!window.HKKaiTakModels?.replaces(b)&&!window.HKShamShuiPoModels?.replaces(b)&&!window.HKShekKipMeiModels?.replaces(b)&&!window.HKCheungShaWanModels?.replaces(b)&&!window.HKKennedyTownModels?.replaces(b)&&!window.HKNgauChiWanModels?.replaces(b)&&!window.HKTszWanShanModels?.replaces(b)&&!window.HKDiamondHillModels?.replaces(b)&&!window.HKSanPoKongModels?.replaces(b)&&!window.HKWongTaiSinModels?.replaces(b)&&!window.HKLokFuModels?.replaces(b)&&!window.HKLaiChiKokModels?.replaces(b)))continue;
         window.HKHungModels?.lights(b,fixtures);
+        window.HKKennedyTownModels?.lights(b,fixtures,height);
         window.HKNgauChiWanModels?.lights(b,fixtures,height);
         window.HKTszWanShanModels?.lights(b,fixtures,height);
         window.HKDiamondHillModels?.lights(b,fixtures,height);
@@ -1722,7 +1842,7 @@ window.HKWorld = (() => {
         window.HKToKwaWanModels?.lights(b,fixtures);
         window.HKHoManTinModels?.lights(b,fixtures);
         const p=b.p,[cx,cz]=center(p),top=b.top??(height(cx,cz)+b.h),base=(b.base||0)>2?b.basePD:Math.min(height(cx,cz)-1,b.basePD??Infinity);
-        if(window.HKNgauChiWanModels?.distant(b,batch,group,height)||window.HKTszWanShanModels?.distant(b,batch,group,height)||window.HKDiamondHillModels?.distant(b,batch,group,height)||window.HKSanPoKongModels?.distant(b,batch,group,height)||window.HKWongTaiSinModels?.distant(b,batch,group,height)||window.HKLokFuModels?.distant(b,batch,group,height)||window.HKLaiChiKokModels?.distant(b,batch,group,height)||window.HKCheungShaWanModels?.distant(b,batch,group,height)||window.HKShekKipMeiModels?.distant(b,batch,group,height)||window.HKShamShuiPoModels?.distant(b,batch,group,height)||window.HKKaiTakModels?.distant(b,batch,group,height)||window.HKKowloonTongModels?.distant(b,batch,group,height)||window.HKKowloonCityModels?.distant(b,batch,group,height)||window.HKHoManTinModels?.distant(b,batch,group)||window.HKToKwaWanModels?.distant(b,batch,group)||window.HKHungModels?.distant(b,batch,group)||window.HKCoastModels?.distant(b,batch,group))continue;
+        if(window.HKKennedyTownModels?.distant(b,batch,group,height)||window.HKNgauChiWanModels?.distant(b,batch,group,height)||window.HKTszWanShanModels?.distant(b,batch,group,height)||window.HKDiamondHillModels?.distant(b,batch,group,height)||window.HKSanPoKongModels?.distant(b,batch,group,height)||window.HKWongTaiSinModels?.distant(b,batch,group,height)||window.HKLokFuModels?.distant(b,batch,group,height)||window.HKLaiChiKokModels?.distant(b,batch,group,height)||window.HKCheungShaWanModels?.distant(b,batch,group,height)||window.HKShekKipMeiModels?.distant(b,batch,group,height)||window.HKShamShuiPoModels?.distant(b,batch,group,height)||window.HKKaiTakModels?.distant(b,batch,group,height)||window.HKKowloonTongModels?.distant(b,batch,group,height)||window.HKKowloonCityModels?.distant(b,batch,group,height)||window.HKHoManTinModels?.distant(b,batch,group)||window.HKToKwaWanModels?.distant(b,batch,group)||window.HKHungModels?.distant(b,batch,group)||window.HKCoastModels?.distant(b,batch,group))continue;
         const lit=window.HKHoManTinModels?.style(b)!==undefined||window.HKToKwaWanModels?.style(b)!==undefined||window.HKHungModels?.style(b)!==undefined||street?.ids[b.id]||window.HKTaiModels?.replaces(b)||window.HKTaiModels?.style(b)!==undefined||
           window.HKCoastModels?.styled(b)||street?.owners.has(b.id)||frontages.owners.has(b.id);
         const shade=color(b.h>60?'#80969a':'#aea999'),shopEdges=frontages.cuts.get(b);
@@ -1754,6 +1874,7 @@ window.HKWorld = (() => {
       batch.mesh(skyMat,group);fixtures.finish(group);return group.children.length?group:null;
     },prepareTexture,photos);
     window.HKKaiTakModels?.allot(stream);
+    window.HKKennedyTownModels?.allot(stream);
     for(const b of map.buildings){if(b.p?.length>=3)stream.bucket(...center(b.p)).buildings.push(b);}
     for(const type of ['facades','stalls','entrances'])for(const row of street?.data[type]||[])stream.bucket(row[0],row[1])[type].push(row);
     yield;
@@ -1761,7 +1882,8 @@ window.HKWorld = (() => {
     const tunnelChaseRange=window.HKNorthWorks?.tunnels(scene,height);
     yield* landMesh(map,height,scene,ribbons,stream,basePhotos);seaWall(map,height,scene);
     yield;
-    const props=instances(scene),{nearest,updateRoads,streetLights}=roadsAndFurniture(map,height,scene,props,hasSpace,ribbons,signals,sim.taxiStands,decks);
+    const smallFixtures=[],props=instances(scene,compact?null:smallFixtures);
+    const {nearest,updateRoads,streetLights}=roadsAndFurniture(map,height,scene,props,hasSpace,ribbons,signals,sim.taxiStands,decks);
     const updateScenery=stream.update;
     stream.update=(x,z,dx,dz,immediate,radius)=>{
       decks?.update(x,z,dx,dz,radius);
@@ -1781,12 +1903,18 @@ window.HKWorld = (() => {
     yield;
     const updateBridges=street?.bridges(scene,height,{Batch,flatBatch,color,instances},props);
     const updateDropBay=HKTaxiStands.draw(scene,sim.taxiStands,height,props);
+    if(sim.tollPoints?.length)HKTollGantries.draw(scene,sim.tollPoints,height,props,HKTaxiService.westernToll);
     const drawLamps=trafficLamps(signals,scene,height,props,hasSpace);props.flush();
     HKFrontages.draw(frontages,scene,height,{tileBins,flatBatch,color},interiors);
     yield;
     const landmarks=HKModels.addLandmarks(scene,height,map.buildings);
     const timedLandmarks=landmarks.filter(item=>item.setTime);
     const handled=new Set();for(const item of landmarks||[])item.mesh?.traverse(o=>{if(!o.isMesh)return;for(const mat of [].concat(o.material))if(!handled.has(mat)){handled.add(mat);occlude(mat);}});
+    for(const island of window.HKGreenIsland?.islands||[]){
+      const mesh=island.mesh(compact);
+      scene.add(mesh);
+      landmarks.push({name:island.sight.name,en:island.sight.en,mesh});
+    }
     return function initializeDriver(){
       const car=new T.Group(),fleet=new Map();
       let playerTaxi,vehicleId;
@@ -1803,7 +1931,8 @@ window.HKWorld = (() => {
         blob.rotation.x=-Math.PI/2;blob.position.set(.09,.012,.065);group.add(blob);
       }
       addContact(car,false);
-      const driver=HKCockpit.create(renderer,scene);
+      if(!compact)groupStaticScenery(scene,cam,smallFixtures);
+      const driver=HKCockpit.create(renderer,scene,compact?null:stream.mirrorTerrain);
       function setVehicle(id){
         if(id===vehicleId&&playerTaxi)return;
         if(!fleet.has(id))fleet.set(id,HKModels.createPlayerTaxi(id));
@@ -1855,7 +1984,7 @@ window.HKWorld = (() => {
         const x=c.x,z=c.z,yaw=c.yaw,dx=Math.sin(yaw),dz=-Math.cos(yaw);
         let level=c.layer??c.l??0;
         if(player&&c.layer==null){const r=sim.nearestRoad(x,z);level=r?.road?.l||0;}
-        const along=c.kind==='bus'?2.9:1.36,across=c.kind==='bus'?.92:.76;
+        const along=c.kind==='tram'?2.0:c.kind==='bus'?2.9:1.36,across=c.kind==='bus'?.92:.76;
         const wheels=(f,s)=>roadway(x+dx*f-dz*s,z+dz*f+dx*s,level);
         const fr=wheels(along,across),fl=wheels(along,-across),rr=wheels(-along,across),rl=wheels(-along,-across);
         const y=(fr+fl+rr+rl)*.25;
@@ -1914,10 +2043,11 @@ window.HKWorld = (() => {
         }
       }
       function frame(dt,active,braking=false,glance=0){
+        const frameStart=performance.now();
         // The first driving frame has the chosen rank's position and road level.
         if(!traffic&&window.HKTraffic){
           traffic=HKTraffic.create(map,sim,signals);
-          trafficMeshes=traffic.vehicles.map(v=>{const mesh=HKModels.createVehicle(v.kind,v.color,v.operator);addContact(mesh,v.kind==='bus');lights.fitVehicle(mesh,v.kind==='bus'?'bus':'saloon');scene.add(mesh);return mesh;});
+          trafficMeshes=traffic.vehicles.map(v=>{if(v.kind==='tram')return null;const mesh=HKModels.createVehicle(v.kind,v.color,v.operator);addContact(mesh,v.kind==='bus');lights.fitVehicle(mesh,v.kind==='bus'?'bus':'saloon');scene.add(mesh);return mesh;});
         }
         updateDropBay(sim.state.taxi);
         const state=sim.state,p=presets[mode];clock+=dt;
@@ -1929,7 +2059,16 @@ window.HKWorld = (() => {
           ahead?ahead[1]-state.z:-direction*Math.cos(state.yaw)*lead,forceSnap);
         if(forceSnap)warmDeparture(state.x,state.z);
         if(traffic&&active)traffic.step(dt,state);
-        for(let i=0;i<trafficMeshes.length;i++){const npc=traffic.vehicles[i],m=trafficMeshes[i];m.visible=npc.active!==false&&Math.hypot(npc.x-state.x,npc.z-state.z)<380;if(m.visible)groundCar(m,npc);}
+        for(let i=0;i<trafficMeshes.length;i++){
+          const npc=traffic.vehicles[i],visible=npc.active!==false&&Math.hypot(npc.x-state.x,npc.z-state.z)<380;
+          let mesh=trafficMeshes[i];
+          if(!mesh){
+            if(!visible)continue;
+            mesh=trafficMeshes[i]=HKTrams.model(npc);scene.add(mesh);
+          }
+          mesh.visible=visible;
+          if(visible){groundCar(mesh,npc);if(npc.kind==='tram')mesh.userData.destination(npc.outbound);}
+        }
         groundCar(car,state,true);lights.follow(car,state.layer<0);
         const fx=state.x+2.27*Math.sin(state.yaw),fz=state.z-2.27*Math.cos(state.yaw);
         redCrossed=false;
@@ -1949,28 +2088,36 @@ window.HKWorld = (() => {
         drawLamps(dt,mode===0?currentSignal:null);
         const k=forceSnap?1:1-Math.exp(-dt*8);focus.x=lerp(focus.x,state.x+Math.sin(state.yaw)*state.speed*.26,k);focus.z=lerp(focus.z,state.z-Math.cos(state.yaw)*state.speed*.26,k);
         focus.y=lerp(focus.y,car.position.y,k);const aspectPad=cam.aspect<.84?1.18:1;
+        const refreshShadow=forceSnap||sunFocus.distanceTo(v.set(focus.x,focus.z,0))>28||shadowTime>4;
         if(mode===0){
           depth.value=-1; // Street-level geometry must remain solid.
-          driver.update(car,state,cam,dt,glance,forceSnap,stream.uploaded);
+          const busy=stream.uploaded||(!compact&&(refreshShadow||performance.now()-frameStart>4.5));
+          driver.update(car,state,cam,dt,glance,forceSnap,busy);
         }else{
           const a=p.angle+orbitOffset-state.yaw,ideal=6.8*zoom*aspectPad;
           look.set(car.position.x,car.position.y+.86,car.position.z);
           const rise=1.15*zoom;
           let range=ideal;
           if(state.layer===-1&&window.HKWestTunnels)range=HKWestTunnels.chaseRange(state.x,state.z,a,ideal,height);
-          if(state.layer===-9&&tunnelChaseRange)range=tunnelChaseRange(look,a,ideal,rise);
-          cam.position.set(look.x+Math.sin(a)*range,look.y+rise*(state.layer===-9?range/ideal:1),look.z+Math.cos(a)*range);
+          const linedTunnel=state.layer===-9||state.layer===-7;
+          if(linedTunnel&&tunnelChaseRange)range=tunnelChaseRange(look,a,ideal,rise);
+          cam.position.set(look.x+Math.sin(a)*range,look.y+rise*(linedTunnel?range/ideal:1),look.z+Math.cos(a)*range);
           cam.lookAt(look);cam.updateMatrixWorld();
           v.set(car.position.x,car.position.y+.9,car.position.z).project(cam);
           pivot.value.set((v.x+1)*.5*size.x,(v.y+1)*.5*size.y,0);
           depth.value=-v.copy(car.position).applyMatrix4(cam.matrixWorldInverse).z;
           vanish.value=size.y*.36;
         }
-        if(forceSnap||sunFocus.distanceTo(v.set(focus.x,focus.z,0))>28||shadowTime>4){sunFocus.set(focus.x,focus.z);sun.target.position.copy(focus);sun.position.copy(focus).add(sunOffset);renderer.shadowMap.needsUpdate=true;shadowTime=0;}
+        if(refreshShadow){sunFocus.set(focus.x,focus.z);sun.target.position.copy(focus);sun.position.copy(focus).add(sunOffset);renderer.shadowMap.needsUpdate=true;shadowTime=0;}
         shadowTime+=dt;forceSnap=false;water.offset.x=clock*.0008;water.offset.y=clock*.00022;
         vessels[0].position.x=-305+Math.sin(clock*.012)*56;vessels[0].position.z=405+Math.sin(clock*.012)*45;
+        if(compact&&window.HKGreenIsland){
+          const far=HKGreenIsland.mobileFar(cam);
+          if(cam.far!==far){cam.far=far;cam.updateProjectionMatrix();}
+        }
         routeDraw(sim.route);renderer.render(scene,cam);
       }
+      window.HKExplorer?.attachScene({canvas,renderer,scene,car,cabin:driver.cabin,cutaway:depth,sun,sunOffset,landmarks,refreshHeadlights:()=>lights.follow(car,sim.state.layer<0),hideStopLine:()=>drawLamps(0,null),restoreLens:setLens}); // @dev-only
       return {frame,setTime,setVehicle,resize,stream,
         prepareDeparture(x,z){decks?.update(x,z);return stream.prepareDeparture(x,z);},get headlightMode(){return lights.mode;},get headlightsOn(){return lights.on;},
         setHeadlights(mode){lights.setHeadlights(mode);lights.follow(car,sim.state.layer<0);},
@@ -2008,7 +2155,179 @@ window.HKWorld = (() => {
     }
     return initializeDriver();
   }
-  return {create,prepare,terrainSampler,groundSampler,bakeDecks(map,height,emit){
+  function createUnityWorld(canvas,map,sim,signals,height){
+        const scene=new T.Scene(),cam=new T.PerspectiveCamera(65,1,.08,3200);
+        scene.fog=new T.FogExp2(0xcad2d0,.00121);
+        const bridge=window.HKFull.bind(scene,cam,canvas,sim,signals,height);
+        const renderer=bridge.renderer,compact=HKScenery.compact;
+        const lights=nightLighting(scene,{heads:[],bind(){},setAmount(){}});
+        const drawLamps=trafficLamps({heads:[]},scene,height,{add(){}},()=>true);
+        const updateDropBay=HKTaxiStands.draw(scene,[],height,{add(){}});
+        const depth={value:-1},pivot={value:new T.Vector3()},vanish={value:0},stream={uploaded:false};
+        const tunnelChaseRange=window.HKNorthWorks?.tunnels(null,height);
+        const car=new T.Group(),fleet=new Map();
+      let playerTaxi,vehicleId;
+      scene.add(car);
+      // Keep moving shadows attached to the wheels; the large static city shadow
+      // map is refreshed only when its footprint moves.
+      const contactTex=canvasTexture(96,192,c=>{
+        c.shadowColor='#151e1b';c.shadowBlur=7;c.fillStyle='#1b231e';c.beginPath();c.roundRect(12,16,72,160,13);c.fill();
+      });
+      const contactMat=new T.MeshBasicMaterial({map:contactTex,transparent:true,opacity:.38,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});
+      function addContact(group,bus){
+        group.traverse(o=>{if(o.isMesh)o.castShadow=false;});
+        const blob=new T.Mesh(new T.PlaneGeometry(bus?3.23:2.38,bus?13.75:5.64),contactMat);
+        blob.rotation.x=-Math.PI/2;blob.position.set(.09,.012,.065);group.add(blob);
+      }
+      addContact(car,false);
+      
+      const driver=HKCockpit.create(renderer,scene,null);
+      function setVehicle(id){
+        if(id===vehicleId&&playerTaxi)return;
+        if(!fleet.has(id))fleet.set(id,HKModels.createPlayerTaxi(id));
+        if(playerTaxi)car.remove(playerTaxi.car);
+        vehicleId=id;playerTaxi=fleet.get(id);car.add(playerTaxi.car);
+        playerTaxi.car.traverse(o=>{if(o.isMesh)o.castShadow=false;});
+        lights.fitVehicle(car,id==='comfort'?'player':id);
+        driver.setVehicle(id);
+      }
+      setVehicle(sim.state.vehicle?.id??'comfort');
+      
+        bridge.player=car;bridge.cabin=driver.cabin;
+        const updateClock=HKModels.createTowerClock(scene,height);
+        const focus=new T.Vector3(sim.state.x,0,sim.state.z),look=new T.Vector3(),v=new T.Vector3(),size=new T.Vector2(),sunFocus=new T.Vector2(1e8,1e8);
+      const presets=[
+        {name:'第一身駕駛席'},
+        {name:'正後方跟車',angle:0},
+        {name:'右後方跟車',angle:.58},
+        {name:'左後方跟車',angle:-.58},
+        {name:'車頭正面跟車',angle:Math.PI}
+      ];
+      let mode=0,orbitOffset=0,zoom=1,driverZoom=1,clock=0,routeObj=null,lastPath=null,shadowTime=0,traffic=null,trafficMeshes=[];
+      
+        function setTime(minutes){
+            bridge.time(minutes,lights);updateClock(minutes);const s=HKDayCycle.lighting(minutes);
+            lights.setAmount(s.lamps);HKModels.setNightLighting(s.lamps);HKShopLights.setTime(minutes,s.day);
+        }
+        setTime(HKDayCycle.defaultStart);
+        function roadway(x,z,level){
+        return height.surface?.(x,z,level)??(height(x,z)+4.4*level);
+      }
+      function groundCar(mesh,c,player=false){
+        const x=c.x,z=c.z,yaw=c.yaw,dx=Math.sin(yaw),dz=-Math.cos(yaw);
+        let level=c.layer??c.l??0;
+        if(player&&c.layer==null){const r=sim.nearestRoad(x,z);level=r?.road?.l||0;}
+        const along=c.kind==='tram'?2.0:c.kind==='bus'?2.9:1.36,across=c.kind==='bus'?.92:.76;
+        const wheels=(f,s)=>roadway(x+dx*f-dz*s,z+dz*f+dx*s,level);
+        const fr=wheels(along,across),fl=wheels(along,-across),rr=wheels(-along,across),rl=wheels(-along,-across);
+        const y=(fr+fl+rr+rl)*.25;
+        mesh.rotation.order='YXZ';mesh.position.set(x,y+.04,z);mesh.rotation.y=-yaw;
+        mesh.rotation.x=Math.atan2((fr+fl-rr-rl)*.5,along*2);
+        mesh.rotation.z=Math.atan2((fr+rr-fl-rl)*.5,across*2);
+      }
+      function routeDraw(route){
+        if(lastPath===route?.points)return;
+        lastPath=route?.points;if(routeObj){scene.remove(routeObj);routeObj.geometry.dispose();routeObj.material.dispose();routeObj=null;}
+        if(!route||route.arrived)return;
+        const buf=new Batch(),c=color('#6edece');
+        for(let i=1;i<route.points.length;i++){
+          const a=route.points[i-1],b=route.points[i],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);if(len<.1)continue;const nx=-dz/len*.32,nz=dx/len*.32;
+          const level=route.layers?.[i-1]||0;
+          for(let d=0;d<len;d+=6){const e=Math.min(len,d+4),p=[a[0]+dx*d/len,a[1]+dz*d/len],q=[a[0]+dx*e/len,a[1]+dz*e/len];
+            const corner=(p,side)=>{const x=p[0]+side*nx,z=p[1]+side*nz;return [x,roadway(x,z,level)+.075,z];};
+            buf.quad(corner(p,-1),corner(p,1),corner(q,1),corner(q,-1),c);}
+        }
+        routeObj=buf.mesh(new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide}),scene,false,false);
+      }
+      function setLens(){
+        const inside=mode===0;
+        // Leave enough horizontal road visible in portrait orientation.
+        const portraitFov=2*Math.atan(Math.tan(Math.PI/7)/cam.aspect)*180/Math.PI;
+        cam.fov=inside?limit(Math.max(65,portraitFov)*driverZoom,48,98):44;
+        cam.near=inside ? .08 : .15;cam.updateProjectionMatrix();
+        driver.cabin.visible=inside;car.visible=!inside;
+        canvas.dataset.view=inside?'driver':'chase';
+      }
+      
+        function resize(){cam.aspect=Math.max(1,canvas.clientWidth)/Math.max(1,canvas.clientHeight);size.set(canvas.clientWidth,canvas.clientHeight);setLens();}
+        resize();window.addEventListener('resize',resize);
+        let currentSignal=null,redCrossed=false,lastFront=null,forceSnap=true;
+        function frame(dt,active,braking=false,glance=0){
+        const frameStart=performance.now();
+        // The first driving frame has the chosen rank's position and road level.
+        if(!traffic&&window.HKTraffic){
+          traffic=HKTraffic.create(map,sim,signals);
+          trafficMeshes=traffic.vehicles.map(v=>{if(v.kind==='tram')return null;const mesh=HKModels.createVehicle(v.kind,v.color,v.operator);addContact(mesh,v.kind==='bus');lights.fitVehicle(mesh,v.kind==='bus'?'bus':'saloon');scene.add(mesh);return mesh;});
+        }
+        updateDropBay(sim.state.taxi);
+        const state=sim.state,p=presets[mode];clock+=dt;
+        if(mode!==0)playerTaxi.update(state,active?dt:0,braking);
+        if(traffic&&active)traffic.step(dt,state);
+        for(let i=0;i<trafficMeshes.length;i++){
+          const npc=traffic.vehicles[i],visible=npc.active!==false&&Math.hypot(npc.x-state.x,npc.z-state.z)<380;
+          let mesh=trafficMeshes[i];
+          if(!mesh){
+            if(!visible)continue;
+            mesh=trafficMeshes[i]=HKTrams.model(npc);scene.add(mesh);
+          }
+          mesh.visible=visible;
+          if(visible){groundCar(mesh,npc);if(npc.kind==='tram')mesh.userData.destination(npc.outbound);}
+        }
+        groundCar(car,state,true);lights.follow(car,state.layer<0);
+        const fx=state.x+2.27*Math.sin(state.yaw),fz=state.z-2.27*Math.cos(state.yaw);
+        redCrossed=false;
+        if(active&&state.layer===0&&state.speed>0&&currentSignal&&currentSignal.distance<5&&lastFront){
+          const h=currentSignal.head,delta=Math.hypot(fx-lastFront[0],fz-lastFront[1]);
+          const before=(lastFront[0]-h.x)*h.dx+(lastFront[1]-h.z)*h.dz,after=(fx-h.x)*h.dx+(fz-h.z)*h.dz;
+          if(delta<5&&before<0&&after>=0){
+            const t=-before/(after-before);
+            const x=lastFront[0]+t*(fx-lastFront[0]),z=lastFront[1]+t*(fz-lastFront[1]);
+            const lateral=Math.abs((x-h.x)*h.dz-(z-h.z)*h.dx);
+            const phase=t*dt<currentSignal.secondsLeft?currentSignal.phase:signals.phaseFor(h);
+            redCrossed=lateral<=h.width/2&&(phase==='red'||phase==='redAmber');
+          }
+        }
+        lastFront=[fx,fz];
+        currentSignal=state.layer!==0?null:signals.approach(fx,fz,state.yaw,76);
+        drawLamps(dt,mode===0?currentSignal:null);
+        const k=forceSnap?1:1-Math.exp(-dt*8);focus.x=lerp(focus.x,state.x+Math.sin(state.yaw)*state.speed*.26,k);focus.z=lerp(focus.z,state.z-Math.cos(state.yaw)*state.speed*.26,k);
+        focus.y=lerp(focus.y,car.position.y,k);const aspectPad=cam.aspect<.84?1.18:1;
+        const refreshShadow=forceSnap||sunFocus.distanceTo(v.set(focus.x,focus.z,0))>28||shadowTime>4;
+        if(mode===0){
+          depth.value=-1; // Street-level geometry must remain solid.
+          const busy=stream.uploaded||(!compact&&(refreshShadow||performance.now()-frameStart>4.5));
+          driver.update(car,state,cam,dt,glance,forceSnap,busy);
+        }else{
+          const a=p.angle+orbitOffset-state.yaw,ideal=6.8*zoom*aspectPad;
+          look.set(car.position.x,car.position.y+.86,car.position.z);
+          const rise=1.15*zoom;
+          let range=ideal;
+          if(state.layer===-1&&window.HKWestTunnels)range=HKWestTunnels.chaseRange(state.x,state.z,a,ideal,height);
+          const linedTunnel=state.layer===-9||state.layer===-7;
+          if(linedTunnel&&tunnelChaseRange)range=tunnelChaseRange(look,a,ideal,rise);
+          cam.position.set(look.x+Math.sin(a)*range,look.y+rise*(linedTunnel?range/ideal:1),look.z+Math.cos(a)*range);
+          cam.lookAt(look);cam.updateMatrixWorld();
+          v.set(car.position.x,car.position.y+.9,car.position.z).project(cam);
+          pivot.value.set((v.x+1)*.5*size.x,(v.y+1)*.5*size.y,0);
+          depth.value=-v.copy(car.position).applyMatrix4(cam.matrixWorldInverse).z;
+          vanish.value=size.y*.36;
+        }
+        if(refreshShadow){sunFocus.set(focus.x,focus.z);shadowTime=0;}shadowTime+=dt;forceSnap=false;routeDraw(sim.route);renderer.render(scene,cam);
+      }
+      
+        return {frame,setTime,setVehicle,resize,stream,
+        prepareDeparture(x,z){return bridge.depart(x,z);},get headlightMode(){return lights.mode;},get headlightsOn(){return lights.on;},
+        setHeadlights(mode){lights.setHeadlights(mode);lights.follow(car,sim.state.layer<0);},
+        get redCrossed(){return redCrossed;},get currentSignal(){return mode===0?currentSignal:null;},resetCamera(){forceSnap=true;currentSignal=null;lastFront=null;},
+        orbitCar(delta){if(mode!==0)orbitOffset-=delta;},
+        cameraMode(){
+          mode=(mode+1)%presets.length;orbitOffset=0;setLens();forceSnap=true;
+          return presets[mode].name;
+        },zoomBy(n){
+        if(mode===0){driverZoom=limit(driverZoom*n,.78,1.18);setLens();}else zoom=limit(zoom*n,.48,1.8);
+      },get stats(){return renderer.info.render;},height};
+    }
+    return {createUnityWorld,create,prepare,terrainSampler,groundSampler,bakeDecks(map,height,emit){
     roadsAndFurniture(map,height,null,null,null,groundRoadRibbons(map.roads),null,null,null,emit);
   },bakeGround(map,emit){
     for(const _ of landMesh(map,groundSampler(map.terrain),null,groundRoadRibbons(map.roads),null,null,emit)){}

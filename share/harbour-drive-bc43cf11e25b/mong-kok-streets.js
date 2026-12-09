@@ -16,6 +16,11 @@ window.HKMongKokStreets=(()=>{
     ladies:[['時裝小店','FASHION'],['手袋飾物','ACCESSORIES'],['布藝精品','MARKET GOODS']],
     fish:[['熱帶魚','TROPICAL FISH'],['水族世界','AQUARIUM'],['水草專門','AQUASCAPE']],
     flower:[['鮮花花藝','FLORIST'],['四季花舍','FLOWER SHOP'],['園藝盆栽','PLANT SHOP']],
+    seafood:[['海味批發','DRIED SEAFOOD'],['鮑參魚肚','DRIED ABALONE'],['蝦米乾貨','DRIED SHRIMP']],
+    antiques:[['瓷器古玩','PORCELAIN'],['古玩字畫','ANTIQUES & ART'],['舊物小舖','CURIOS']],
+    exchange:[['外幣找換','MONEY EXCHANGE'],['外匯找換','EXCHANGE']],
+    herbs:[['參茸藥材','GINSENG & HERBS'],['南北藥行','CHINESE HERBS'],['海味乾貨','DRIED SEAFOOD']],
+    nightlife:[['酒廊','COCKTAIL BAR'],['音樂吧','LIVE MUSIC'],['小餐館','BISTRO']],
     local:[['涼茶','HERBAL TEA'],['士多','PROVISIONS'],['麵包西餅','BAKERY']],
     nathan:[['金銀珠寶','JEWELLERY'],['鐘錶行','WATCHES'],['冰室','BING SUTT'],['書報雜誌','BOOKS']]
   };
@@ -41,12 +46,25 @@ window.HKMongKokStreets=(()=>{
     sspPC:'tech',sspParts:['tech','tech','books'],sspCafe:['cafe','books','market'],sspFood:'cafe',
     fabric:'fashion',sspFabric:'tailor',thai:['cafe','market','bakery','cafe'],kcFood:'cafe',food:'cafe',
     sport:'shoes',electronics:['tech','tech','fashion','cafe'],ladies:'fashion',
-    local:['cafe','market','bakery'],nathan:['jewels','watch','cafe','books']
+    nightlife:'cafe',seafood:'seafood',antiques:'books',exchange:'exchange',herbs:'market',local:['cafe','market','bakery'],nathan:['jewels','watch','cafe','books']
   };
   function storefront(r,props,signs,height,interiors){
     const [x,z,a,width,kind,id]=r,at=axes(x,z,a),y=height(x,z),w=Math.min(width,10);
-    const seed=Math.abs(Math.round(x*17+z*31)),brand=catalogs[kind][seed%catalogs[kind].length],tint=palette[seed%palette.length];
     const put=(u,h,v,ww,hh,d,col)=>props.add('box',...at(u,y+h,v),ww,hh,d,col,-a);
+    if(['sypMtr','swMtr','hkMtr','cenMtr','admMtr'].includes(kind)){
+      put(0,1.53,.08,w,3.06,.18,'#455451');
+      put(0,1.45,.19,w-.60,2.72,.08,'#263536');
+      for(const side of [-1,1])put(side*(w/2-.13),1.55,.26,.22,3.10,.28,'#c0c7c3');
+      put(0,3.21,.37,w,.18,.83,'#b6bebb');
+      put(0,2.95,.32,w,.45,.33,'#354746');
+      const station={sypMtr:['西營盤','Sai Ying Pun'],swMtr:['上環','Sheung Wan'],hkMtr:['香港','Hong Kong'],cenMtr:['中環','Central'],admMtr:['金鐘','Admiralty']}[kind];
+      const tag=HKRailMarks.header(...station,r[6],w-.25,.54);
+      face(signs,at,tag,y+2.95,w-.25,.54,.50);
+      for(const u of [-.24,.24])put(u*w,.68,.23,.075,1.29,.22,'#b9c5c2');
+      props.litPanel(at,0,y+2.64,.38,w-.50,.065,'#d0e3de');
+      return;
+    }
+    const seed=Math.abs(Math.round(x*17+z*31)),brand=catalogs[kind][seed%catalogs[kind].length],tint=palette[seed%palette.length];
     put(0,1.56,.06,w,3.12,.14,'#263a3f');
     put(-w*.2,1.32,.15,w*.55,2.38,.12,kind==='fish'?'#428d89':'#526e70');
     const hours=HKShopLights.hours(x,z);
@@ -69,6 +87,12 @@ window.HKMongKokStreets=(()=>{
       put(-w*.20,1.02,.27,w*.52,.13,.4,'#c0b5a3');
       for(let i=0;i<3;i++)put(w*(-.37+i*.16),1.84,.25,w*.13,.44,.035,i%2?'#b99571':'#e2cf99');
       put(w*.34,1.61,.25,.31,.5,.04,'#e3c891');
+    }else if(kind==='herbs'||kind==='seafood'){
+      for(let row=0;row<2;row++)for(let i=0;i<4;i++) {
+        const u=w*(-.39+i*.12),h=.83+row*.61;
+        put(u,h,.30,w*.10,.40,.20,row?'#bda97b':'#805e42');
+        put(u,h+.22,.30,w*.11,.06,.22,'#8f4838');
+      }
     }else if(kind==='sport'){
       for(let row=0;row<3;row++){
         put(-w*.20,.68+row*.54,.24,w*.51,.055,.22,'#e0d7c1');

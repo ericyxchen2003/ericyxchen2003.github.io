@@ -5,7 +5,7 @@ window.HKCockpit = (() => {
   const T = THREE;
   const clamp = T.MathUtils.clamp;
 
-  function create(renderer, scene) {
+  function create(renderer, scene, mirrorTerrain) {
     const cabin = new T.Group();
     scene.add(cabin);
     const finish = (color, roughness=.8, metalness=0) =>
@@ -278,6 +278,7 @@ window.HKCockpit = (() => {
     }
     // A shared budget refreshes one visible mirror at a time.
     const rear=new T.PerspectiveCamera(31,3.2,.25,HKScenery.compact?430:1050);
+    rear.userData.trafficMirror=true;
     const mx=-.065,my=1.463,mz=-.537;
     bar([mx,1.555,-.45],[mx,my+.026,mz-.017],.007,rubber);
     const mirror=new T.Group();mirror.position.set(mx,my,mz);mirror.rotation.y=.14;cabin.add(mirror);
@@ -287,7 +288,7 @@ window.HKCockpit = (() => {
     const mirrors=[{face,side:0},...sideMirrors];
     for(const m of mirrors){
       m.target=new T.WebGLRenderTarget(m.side?128:256,80,{depthBuffer:true});
-      const t=m.target.texture;t.colorSpace=T.SRGBColorSpace;t.repeat.x=-1;t.offset.x=1;t.generateMipmaps=false;
+      const t=m.target.texture;t.userData.unityMirror=m.side===0?1:m.side<0?2:3;t.colorSpace=T.SRGBColorSpace;t.repeat.x=-1;t.offset.x=1;t.generateMipmaps=false;
       m.face.material.map=t;m.face.material.needsUpdate=true;m.age=1000;
     }
     const mirrorPos=new T.Vector3(),eye=new T.Vector3(),forward=new T.Vector3();
@@ -351,8 +352,14 @@ window.HKCockpit = (() => {
         const showFlank=side&&hybridActive,wasVisible=car.visible;
         renderer.shadowMap.needsUpdate=false;cabin.visible=false;
         if(showFlank)car.visible=true;
-        renderer.setRenderTarget(next.target);renderer.render(scene,rear);renderer.setRenderTarget(previous);
-        car.visible=wasVisible;renderer.shadowMap.needsUpdate=needsShadow;cabin.visible=true;next.age=0;mirrorAge=0;
+        try{
+          mirrorTerrain?.(rear.position);
+          renderer.setRenderTarget(next.target);renderer.render(scene,rear);
+        }finally{
+          renderer.setRenderTarget(previous);mirrorTerrain?.(null);
+          car.visible=wasVisible;renderer.shadowMap.needsUpdate=needsShadow;cabin.visible=true;
+        }
+        next.age=0;mirrorAge=0;
       }
     }
     return {cabin,update,setVehicle,resizeMirrors};

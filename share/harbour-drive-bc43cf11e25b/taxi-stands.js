@@ -6,6 +6,7 @@ window.HKTaxiStands=(()=>{
   function rim(rank,along){
     const half=rank.anchor.road.w/2;
     const blend=Math.max(0,Math.min(1,(run-Math.abs(along))/(run-straight)));
+    if(rank.anchor.road.rankQueue)return half;
     return half+(rank.offset+1.3-half)*blend;
   }
   function inApron(rank,x,z,margin=0){
@@ -15,7 +16,7 @@ window.HKTaxiStands=(()=>{
     return Math.abs(u)<=run+margin&&v>=s.half-margin&&v<=rim(rank,u)+margin;
   }
   function paint(rank,groundMark,color){
-    if(rank.layer!==0)return;
+    if(rank.layer!==0||rank.anchor.road.rankQueue)return;
     const {anchor:a,side}=rank,s=a.segment,half=a.road.w/2;
     const p=(u,v)=>[a.x+s.dx*u+s.dz*side*v,a.z+s.dz*u-s.dx*side*v];
     // Paint over the baked straight kerb, retaining a footway around the recess.

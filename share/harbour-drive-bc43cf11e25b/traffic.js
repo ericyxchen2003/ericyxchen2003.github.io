@@ -10,7 +10,7 @@
   function roadGraph(map, rules) {
     const edges = [], junctions = new Map();
     for (const road of map.roads) {
-      if ((road.l < 0 && !road.underpass) || road.cls === "service") continue;
+      if ((road.l < 0 && !road.underpass) || (road.cls === "service" && !road.franchisedBusLane)) continue;
       const lanes = Math.max(1, Number(road.lanes) || (road.one ? 1 : 2));
       // A shared single track offers no separate return lane. Until passing
       // places are mapped, keep ambient through traffic on other streets.
@@ -40,7 +40,7 @@
     const masks = new Uint8Array(edges.length);
     for (const mode of [1, 2, 4]) {
       const predecessors = new Map(), exits = new Uint16Array(edges.length), dead = [];
-      const allowed = edge => (mode !== 2 || edge.road.w >= 5.8) && !(rules.access(edge.road) & mode);
+      const allowed = edge => (mode !== 2 || edge.road.w >= 5.8 || edge.road.franchisedBusLane) && !(rules.access(edge.road) & mode);
       for (const edge of edges) {
         if (!allowed(edge)) continue;
         const state = rules.advance(0, edge.token, mode);
@@ -70,7 +70,7 @@
     for (const road of map.roads) {
       string(String(road.id)); string(road.cls);
       mix(road.l); mix(road.one); mix(road.lanes); mix(road.w * 1000); mix(Boolean(road.underpass));
-      mix(Boolean(road.fork)); mix(Boolean(road.surveyMesh)); mix(Boolean(road.bore)); mix(road.p.length);
+      mix(Boolean(road.fork)); mix(Boolean(road.surveyMesh)); mix(Boolean(road.bore)); mix(Boolean(road.franchisedBusLane)); mix(road.p.length);
       for (const [x, z] of road.p) { mix(Math.round(x * 1000)); mix(Math.round(z * 1000)); }
     }
     string(JSON.stringify(map === global.HKMAP ? global.HKTurnData : map.turnData) || '');
@@ -80,6 +80,8 @@
   function create(map, sim, signals) {
     const rules = sim.rules, graph = roadGraph(map, rules), { edges, junctions } = graph;
     const vehicles = [], tracks = [];
+    const tramService=map===global.HKMAP ? global.HKTrams?.create(sim,signals) : null;
+    const trams=tramService?.vehicles||[];
     let rng = 18277633;
     function random() {
       rng = (Math.imul(rng, 1664525) + 1013904223) >>> 0;
@@ -184,7 +186,7 @@
         const ticket = random() * sum, edge = eligible.find(e => e.sum >= ticket).edge;
         const along = (0.2 + random() * 0.4) * edge.len, pos = lane(edge, along, vehicle);
         const yaw = Math.atan2(edge.dx, -edge.dz);
-        if (distance(pos, player) < 14 || vehicles.some(v => v !== vehicle && distance(v, pos) < 14)
+        if (distance(pos, player) < 14 || trams.some(v=>v.active && distance(v,pos)<14) || vehicles.some(v => v !== vehicle && distance(v, pos) < 14)
           || !sim.canOccupy(pos.x, pos.z, yaw, edge.road.l)) continue;
         Object.assign(vehicle, { x: pos.x, z: pos.z, yaw, layer: edge.road.l, speed: 3.5 + 2.6 * random(), waitingForSignal: null });
         const track = { turnState: rules.advance(0, edge.token, mode[vehicle.kind]), edge, along, points: [pos], offset: 0, index: 0, atEnd: false, stopped: 0 };
@@ -205,7 +207,8 @@
       const da = i < 7 ? [22, 94] : i < 16 ? [84, 204] : [160, 350];
       if (spawn(vehicle, player, ...da) || spawn(vehicle, player, 15, 500)) vehicles.push(vehicle);
     }
-    sim.setTraffic(vehicles);
+    const allVehicles=vehicles.concat(trams);
+    sim.setTraffic(allVehicles);
     let lastX = player.x, lastZ = player.z, recycleTimer = 0;
 
     function cruiseSpeed(v, track, dt) {
@@ -230,7 +233,7 @@
       const level=p.edge.road.l;
       const body={layer:level,x:p.x,z:p.z,yaw:p.yaw,kind:vehicle.kind,halfLength:vehicle.halfLength+margin,halfWidth:vehicle.halfWidth};
       if(sim.trafficOverlap(player.x,player.z,player.yaw,player.layer||0,body))return true;
-      return vehicles.some(other => other !== vehicle && sim.trafficOverlap(p.x,p.z,p.yaw,level,other,
+      return allVehicles.some(other => other !== vehicle && sim.trafficOverlap(p.x,p.z,p.yaw,level,other,
         vehicle.halfLength+margin,vehicle.halfWidth,vehicle.kind==='bus'?4.45:1.75));
     }
     function tryLaneChange(v, track, player) {
@@ -412,7 +415,7 @@
       for (const { v, track, plan } of requests) {
         if (granted.some(other => conflicts(plan, other))) continue;
         // A downstream queue keeps the box clear until a whole vehicle fits.
-        if (plan.path.some(p => bodyOverlap(p, taxi) || vehicles.some(other => other !== v && bodyOverlap(p, other)))) continue;
+        if (plan.path.some(p => bodyOverlap(p, taxi) || allVehicles.some(other => other !== v && bodyOverlap(p, other)))) continue;
         track.hold = Infinity;
         track.pass = plan;
         track.passLeft = plan.exit;
@@ -428,6 +431,7 @@
       recycleTimer -= dt;
       const recycle = recycleTimer <= 0;
       if (recycle) recycleTimer = 0.8;
+      tramService?.step(dt,player,allVehicles);
       clock += dt; dispatchIn -= dt;
       if (dispatchIn <= 0 || teleport) { manageJunctions(player); dispatchIn = .22; }
       for (const v of vehicles) {
@@ -493,7 +497,7 @@
         track.stopped = v.speed < 0.3 ? track.stopped + dt : 0;
       }
     }
-    return { vehicles, step };
+    return { vehicles:allVehicles, step };
   }
   global.HKTraffic = { create, signature, bake(map, sim) {
     return { signature: signature(map), modes: compileAccess(roadGraph(map, sim.rules), sim.rules) };

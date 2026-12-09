@@ -59,6 +59,7 @@
   const corners = [[L, W], [L, -W], [-L, W], [-L, -W], [L, 0], [-L, 0], [0, W], [0, -W], [0, 0]];
   const locations = [
     ...(window.HKHungGuide?.places||[]),
+    ...(window.HKKennedyTownGuide?.places||[]),
     ...(window.HKNgauChiWanGuide?.places||[]),
     ...(window.HKTszWanShanGuide?.places||[]),
     ...(window.HKDiamondHillGuide?.places||[]),
@@ -300,8 +301,10 @@
     }
     for (const n of nodes) {
       if ((n.levels & (n.levels - 1)) === 0) continue;
-      const [x, z] = n.point, reach = n.half + L + 2;
+      const [x, z] = n.point;
       const incident=roadsGrid.at(x,z).filter(s=>(s.a[0]===x&&s.a[1]===z)||(s.b[0]===x&&s.b[1]===z));
+      const apron=incident.map(s=>s.road.mergeApron).find(p=>p&&p[0]===x&&p[1]===z);
+      const reach=Math.max(n.half+L+2,apron?.[2]||0);
       transitions.insert({ x, z, reach, mask: n.levels, incident }, x - reach, z - reach, x + reach, z + reach);
     }
     const detail=map===globalThis.HKMAP?globalThis.HKDetails:null;
@@ -405,7 +408,12 @@
         const along = clamp((x - s.a[0]) * s.dx + (z - s.a[1]) * s.dz, 0, s.len);
         const ex = x - s.a[0] - along * s.dx, ez = z - s.a[1] - along * s.dz;
         const gap2 = ex * ex + ez * ez;
-        if (gap2 > (s.half + .28) ** 2) continue;
+        let clearance=s.half+.28;
+        if(s.road.fittedApron && groundHeight?.deckEdge){
+          const side=s.dx*ez-s.dz*ex;
+          clearance=groundHeight.deckEdge(x-ex,z-ez,s.road.id,side,s.half+.43)-.15;
+        }
+        if (gap2 > clearance ** 2) continue;
         if (s.road.medianRail && groundHeight?.deckEdge) {
           const side = s.dx * ez - s.dz * ex;
           const rim = groundHeight.deckEdge(x-ex,z-ez,s.road.id,side,s.half+.43);
@@ -452,8 +460,11 @@
         const cx = x + fx * longitudinal - fz * lateral;
         const cz = z + fz * longitudinal + fx * lateral;
         if (map.bounds && (cx < map.bounds[0] || cz < map.bounds[1] ||
-            cx > map.bounds[2] || cz > map.bounds[3] || map.outsideExtension?.(cx,cz))) return "boundary";
+            cx > map.bounds[2] || cz > map.bounds[3])) return "boundary";
+        // The western crossing continues below the water between the two land sheets.
+        if (map.outsideExtension?.(cx,cz) && !(layer===-7 && pavementAt(cx,cz,levelBit(layer)))) return "boundary";
         if ((layer===0 && levels===1 && global.HKNorthWorks?.blocked(cx,cz)) || groundHeight?.underpass?.blocks(cx,cz,layer)) return "barrier";
+        if (layer===0 && cz>700 && cx< -3550 && global.HKKennedyTown?.insideYard(cx,cz)) return "barrier";
         if (keepToRoad) {
           if (checkDeck && !pavementAt(cx, cz, levels, connected)) return "deck";
         } else if (!supportedGround(cx, cz) && !((levels & ~1) && pavementAt(cx, cz, levels & ~1))) {
@@ -704,12 +715,12 @@
     }
 
     function trafficOverlap(x,z,yaw,layer,other,halfLength=L,halfWidth=W,bodyHeight=1.75){
-      if(!intersects(x,z,yaw,halfLength,halfWidth,other))return false;
+      if(other.active===false||!intersects(x,z,yaw,halfLength,halfWidth,other))return false;
       const otherLayer=other.layer||0;
       if(layer===otherLayer)return true;
       if(!groundHeight?.surface)return false;
       const playerY=groundHeight.surface(x,z,layer),otherY=groundHeight.surface(other.x,other.z,otherLayer);
-      return playerY<otherY+(other.kind==='bus'?4.45:1.75)&&otherY<playerY+bodyHeight;
+      return playerY<otherY+(other.height??(other.kind==='bus'?4.45:1.75))&&otherY<playerY+bodyHeight;
     }
     // If neither gear can clear an edge, straighten the taxi on this same span.
     // Check the body throughout the correction, including stationary traffic.
