@@ -87,22 +87,55 @@
       rng = (Math.imul(rng, 1664525) + 1013904223) >>> 0;
       return rng / 4294967296;
     }
-    // Count distinct physical arms, including inbound-only approaches.
-    const arms = new Map();
-    function registerArm(node, neighbour) {
-      const id = key(node);
-      if (!arms.has(id)) arms.set(id, new Set());
-      arms.get(id).add(key(neighbour));
+    // Only a third distinct arm affects conflict checks. Count inbound-only
+    // approaches too, then discard the neighbour strings before driving.
+    const arms = new Map(), branching = new Set();
+    function registerArm(id, neighbour) {
+      if (branching.has(id)) return;
+      const pair = arms.get(id);
+      if (!pair) arms.set(id, {first: neighbour, second: null});
+      else if (neighbour !== pair.first && neighbour !== pair.second) {
+        if (pair.second === null) pair.second = neighbour;
+        else { branching.add(id); arms.delete(id); }
+      }
     }
     for (const edge of edges) {
-      registerArm(edge.a, edge.b);
-      registerArm(edge.b, edge.a);
+      const a = key(edge.a), b = key(edge.b);
+      registerArm(a, b);
+      registerArm(b, a);
     }
+    arms.clear();
     const data = map === global.HKMAP && global.HKStreetLayout;
     const packed = data && data.signature === signature(map) ? atob(data.modes) : '';
     const masks = packed.length === edges.length ? Uint8Array.from(packed, ch => ch.charCodeAt(0)) : compileAccess(graph, rules);
-    const fleet = mode => new Set(edges.filter((edge, i) => masks[i] & mode));
-    const fleets = { taxi: fleet(1), sedan: fleet(4), bus: fleet(2) };
+    // Index once by midpoint. Padding covers every lane, even on a wide
+    // carriageway. Preserve edge order for deterministic, length-weighted draws.
+    const span = 160, spawnCells = new Map();
+    let padding = 0;
+    for (const edge of edges) {
+      if (!masks[edge.id] || edge.len < 7) continue;
+      padding = Math.max(padding, edge.half);
+      const x = Math.floor((edge.a[0] + edge.b[0]) / (2*span));
+      const z = Math.floor((edge.a[1] + edge.b[1]) / (2*span));
+      const cell = x + "/" + z;
+      if (!spawnCells.has(cell)) spawnCells.set(cell, []);
+      spawnCells.get(cell).push(edge);
+    }
+    let lastCell, localEdges;
+    function nearbyEdges(player, far) {
+      const x = Math.floor(player.x/span), z = Math.floor(player.z/span);
+      const n = Math.ceil((far+padding)/span), cell = x + "/" + z + "/" + n;
+      if (lastCell !== cell) {
+        lastCell = cell;
+        localEdges = [];
+        for (let i=x-n; i<=x+n; i++) for (let j=z-n; j<=z+n; j++) {
+          const entries = spawnCells.get(i + "/" + j);
+          if (entries) localEdges.push(...entries);
+        }
+        localEdges.sort((a,b)=>a.id-b.id);
+      }
+      return localEdges;
+    }
     const mode = { taxi: 1, bus: 2, sedan: 4 };
     function lane(edge, along, vehicle) {
       const index = Math.min(edge.laneCount - 1, Math.floor(vehicle.laneChoice * edge.laneCount));
@@ -116,7 +149,7 @@
       for (const next of junctions.get(key(edge.b)) || []) {
         const dot = edge.dx * next.dx + edge.dz * next.dz;
         if (rules.advance(state, next.token, mode[vehicle.kind]) < 0) continue;
-        if (dot < -0.74 || !fleets[vehicle.kind].has(next)) continue;
+        if (dot < -0.74 || !(masks[next.id] & mode[vehicle.kind])) continue;
         const bending = Math.max(0.06, (dot + 1) / 2);
         const continuous = edge.road.id === next.road.id || (edge.road.en && edge.road.en === next.road.en);
         const weight = (continuous ? 4 : 1) * (0.21 + bending * bending) * (next.road.cls.endsWith("_link") ? 0.55 : 1);
@@ -148,7 +181,7 @@
         const c = { x: a.x + edge.dx * handle, z: a.z + edge.dz * handle };
         const d = { x: b.x - next.dx * handle, z: b.z - next.dz * handle };
         const samples = Math.max(2, Math.ceil(span / 1.1));
-        const conflictNode = arms.get(key(edge.b)).size > 2 || edge.laneCount !== next.laneCount || dot < .74;
+        const conflictNode = branching.has(key(edge.b)) || edge.laneCount !== next.laneCount || dot < .74;
         for (let j = 1; j <= samples; j++) {
           const t = j / samples, u = 1 - t;
           const junctionRadius = conflictNode && j === Math.ceil(samples / 2) ? Math.max(4, edge.half, next.half) : 0;
@@ -169,12 +202,11 @@
       }
       return null;
     }
-    // The map is small enough to sample all directed edges when a car enters
-    // the district. While driving, only its short forward path is evaluated.
     function spawn(vehicle, player, near, far) {
       const eligible = [];
       let sum = 0;
-      for (const edge of fleets[vehicle.kind]) {
+      for (const edge of nearbyEdges(player, far)) {
+        if (!(masks[edge.id] & mode[vehicle.kind])) continue;
         if (edge.len < (vehicle.kind === "bus" ? 15 : 7) || (vehicle.kind === "bus" && edge.road.w < 7)) continue;
         const mid = lane(edge, edge.len / 2, vehicle), radius = distance(mid, player);
         if (radius < near || radius > far) continue;
@@ -187,7 +219,7 @@
         const along = (0.2 + random() * 0.4) * edge.len, pos = lane(edge, along, vehicle);
         const yaw = Math.atan2(edge.dx, -edge.dz);
         if (distance(pos, player) < 14 || trams.some(v=>v.active && distance(v,pos)<14) || vehicles.some(v => v !== vehicle && distance(v, pos) < 14)
-          || !sim.canOccupy(pos.x, pos.z, yaw, edge.road.l)) continue;
+          || !sim.canOccupy(pos.x, pos.z, yaw, edge.road.l, true, vehicle)) continue;
         Object.assign(vehicle, { x: pos.x, z: pos.z, yaw, layer: edge.road.l, speed: 3.5 + 2.6 * random(), waitingForSignal: null });
         const track = { turnState: rules.advance(0, edge.token, mode[vehicle.kind]), edge, along, points: [pos], offset: 0, index: 0, atEnd: false, stopped: 0 };
         pos.turnState = track.turnState;
@@ -201,7 +233,7 @@
     for (let i = 0; i < count; i++) {
       const kind = i % 8 === 0 ? "bus" : i % 4 === 1 ? "taxi" : "sedan";
       const vehicle = { id: i, kind, laneChoice: kind === "bus" ? 0.12 : random(), color: kind === "sedan" ? colours[i % colours.length] : undefined,
-        halfLength: kind === "bus" ? 5.92 : 2.32, halfWidth: kind === "bus" ? 1.29 : 0.89,
+        ...HKDriving.footprint(kind === "bus" ? "bus" : "sedan"),
         cruiseFraction: kind === "bus" ? .90 + random() * .09 : .93 + random() * .07 };
       if(kind==='bus')vehicle.operator=i%24===8?'citybus':'kmb';
       const da = i < 7 ? [22, 94] : i < 16 ? [84, 204] : [160, 350];
@@ -264,7 +296,7 @@
           pose.x += (v.x - anchor.x) * blend; pose.z += (v.z - anchor.z) * blend;
           const prev = points.at(-1);
           pose.yaw = Math.atan2(pose.x - prev.x, prev.z - pose.z);
-          if (collide(pose, v, player, 0.45) || !sim.canOccupy(pose.x, pose.z, pose.yaw, pose.edge.road.l)) break;
+          if (collide(pose, v, player, 0.45) || !sim.canOccupy(pose.x, pose.z, pose.yaw, pose.edge.road.l, true, v)) break;
           points.push(pose); end = pose;
         }
         if (points.length !== 12) continue;
@@ -313,8 +345,8 @@
             const last = arc.at(-1), yaw = Math.atan2(x - last.x, last.z - z);
             const p = { ...at, x, z, yaw };
             if (!withinLane(x, z) ||
-                !sim.canOccupy(last.x, last.z, yaw, at.edge.road.l) ||
-                !sim.canOccupy(x, z, yaw, at.edge.road.l) || collide(p, v, player)) break;
+                !sim.canOccupy(last.x, last.z, yaw, at.edge.road.l, true, v) ||
+                !sim.canOccupy(x, z, yaw, at.edge.road.l, true, v) || collide(p, v, player)) break;
             for (let n = last.index + 1; n <= at.index; n++) {
               if (track.points[n].junctionRadius) p.junctionRadius = track.points[n].junctionRadius;
             }
@@ -411,7 +443,7 @@
         requests.push({ v, track, plan });
       }
       requests.sort((a, b) => a.track.ticket.at - b.track.ticket.at || a.plan.entry - b.plan.entry || a.v.id - b.v.id);
-      const taxi = { x: player.x, z: player.z, yaw: player.yaw, layer: player.layer || 0, kind: 'taxi', halfLength: 2.27, halfWidth: .88 };
+      const taxi = { x: player.x, z: player.z, yaw: player.yaw, layer: player.layer || 0, kind: 'taxi', ...sim.body };
       for (const { v, track, plan } of requests) {
         if (granted.some(other => conflicts(plan, other))) continue;
         // A downstream queue keeps the box clear until a whole vehicle fits.
@@ -487,7 +519,7 @@
         const advance = Math.min(stopRoom, v.speed * dt);
         const pose = sample(track, advance);
         const free = pose && !collide(pose, v, player);
-        track.blockedByRoad = free && !sim.canOccupy(pose.x, pose.z, pose.yaw, pose.edge.road.l);
+        track.blockedByRoad = free && !sim.canOccupy(pose.x, pose.z, pose.yaw, pose.edge.road.l, true, v);
         if (free && !track.blockedByRoad) {
           v.x = pose.x; v.z = pose.z; v.yaw = pose.yaw; v.layer = pose.edge.road.l;
           track.index = pose.index; track.offset = pose.offset;

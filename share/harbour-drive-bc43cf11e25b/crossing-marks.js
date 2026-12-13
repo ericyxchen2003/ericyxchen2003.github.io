@@ -36,6 +36,7 @@ window.HKCrosswalks = (() => {
         return Math.abs(across)<half+r&&Math.abs(along)<2.2+r*(1+Math.abs(site.skew));
       });
     }
+    byRoad.clear();
     const diagonals=map.diagonalCrossings || [];
     for(const [a,c,b] of diagonals){
       const radius=Math.max(Math.hypot(a[0]-c[0],a[1]-c[1]),Math.hypot(b[0]-c[0],b[1]-c[1]))+3;

@@ -15,6 +15,15 @@ window.HKTaxiStands=(()=>{
     const u=dx*s.dx+dz*s.dz,v=(dx*s.dz-dz*s.dx)*side;
     return Math.abs(u)<=run+margin&&v>=s.half-margin&&v<=rim(rank,u)+margin;
   }
+  // Keep the ends of a turning taxi clear of furniture as it merges back
+  // into the outer lane, even when that lane bends beyond the painted bay.
+  function inApproach(rank,x,z){
+    if(rank.layer!==0)return false;
+    const {anchor:a,side}=rank,s=a.segment,dx=x-a.x,dz=z-a.z;
+    const u=Math.abs(dx*s.dx+dz*s.dz),v=(dx*s.dz-dz*s.dx)*side;
+    const lane=a.road.w*.5*(1-1/(a.road.lanes||1));
+    return u<=17 && v>=lane-1.35 && v<=rank.offset+1.95;
+  }
   function paint(rank,groundMark,color){
     if(rank.layer!==0||rank.anchor.road.rankQueue)return;
     const {anchor:a,side}=rank,s=a.segment,half=a.road.w/2;
@@ -111,5 +120,5 @@ window.HKTaxiStands=(()=>{
       }
     };
   }
-  return {draw,inApron,paint};
+  return {draw,inApron,inApproach,paint};
 })();

@@ -88,11 +88,11 @@
         return Math.abs(y-a[2]-t*(b[2]-a[2]))<1&&Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz)<r.w/2+.45;
       });
     }
-    function quad(a,b,c,d,shade){if(!scene)return;
+    function quad(a,b,c,d,shade){
       const {verts,colors}=tile(a[0],a[2]);
       color.set(shade);for(const p of [a,b,c,a,c,d]){verts.push(...p);colors.push(color.r,color.g,color.b);}
     }
-    function fixture(a,b,c,d){if(!scene)return;
+    function fixture(a,b,c,d){
       const {lights}=tile(a[0],a[2]);
       for(const p of [a,b,c,a,c,d])lights.push(...p);
     }
@@ -203,7 +203,7 @@
     }
     const liningMaterial=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
     const lightMaterial=new T.MeshBasicMaterial({color:0xffe7b5,side:T.DoubleSide});
-    if(scene)for(const {verts,colors,lights} of tiles.values()){
+    for(const {verts,colors,lights} of tiles.values()){
       if(verts.length){
         const geo=new T.BufferGeometry();
         geo.setAttribute('position',new T.Float32BufferAttribute(verts,3));
@@ -219,7 +219,10 @@
         mesh.name='Tunnel guide lights';scene.add(mesh);
       }
     }
-    if(scene)window.HKWestTunnels?.draw(scene,height);
+    // Buffer attributes now own the tunnel mesh. Keep only the camera collision index.
+    tiles.clear();
+    cells.clear();
+    window.HKWestTunnels?.draw(scene,height);
     return function chaseRange(origin,angle,range,rise){
       const dx=Math.sin(angle),dz=Math.cos(angle),x=origin.x,z=origin.z;
       const endX=x+dx*range,endZ=z+dz*range;

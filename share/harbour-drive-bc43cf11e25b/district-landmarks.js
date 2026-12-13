@@ -79,12 +79,16 @@ window.HKDetails=(()=>{
   function atlas(scale=1){
     if(window.HKScenery?.compact)scale*=.5;
     const T=THREE,W=2048,H=2048,cellW=512,cellH=128,slots=64,pages=[];
-    function add(paint){
-      let page=pages.at(-1);
-      if(!page||page.n===slots){const cv=document.createElement('canvas');cv.width=W*scale;cv.height=H*scale;
+    function add(paint,slot){
+      let page=slot?.page??pages.at(-1);
+      if(!page||(!slot?.page&&page.n===slots)){const cv=document.createElement('canvas');cv.width=W*scale;cv.height=H*scale;
         const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8;
         page={n:0,ctx:cv.getContext('2d'),texture:tex,mat:new T.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.1,side:T.DoubleSide,toneMapped:false})};pages.push(page);}
-      const i=page.n++,x=i%4*cellW,y=Math.floor(i/4)*cellH,c=page.ctx;
+      const i=slot?.index??page.n++,x=i%4*cellW,y=Math.floor(i/4)*cellH,c=page.ctx;
+      if(slot){
+        if(slot.page)c.clearRect(x*scale,y*scale,cellW*scale,cellH*scale);
+        slot.page=page;slot.index=i;
+      }
       c.save();c.scale(scale,scale);c.translate(x+2,y+2);c.beginPath();c.rect(0,0,508,124);c.clip();paint(c,508,124);c.restore();page.texture.needsUpdate=true;
       return {mat:page.mat,uv:[(x+2)/W,1-(y+126)/H,(x+510)/W,1-(y+2)/H]};
     }
@@ -99,7 +103,15 @@ window.HKDetails=(()=>{
       if(sub)lettering(c,sub,w/2,98,'bold 33px',fg);};
   }
   let shopAtlas;
-  const shopBoards=new Map();
+  const shopBoards=new Map(),idleBoards=new Map();
+  // Leave one page of recent signs warm for U-turns. A longer drive reuses
+  // the oldest unreferenced slot before allocating more canvas/GPU storage.
+  function phoneSlot(){
+    if(idleBoards.size<64)return {};
+    const [key,tag]=idleBoards.entries().next().value;
+    idleBoards.delete(key);shopBoards.delete(key);
+    return tag.slot;
+  }
   function shopBoard(zh,en,bg,ink,width,height,trade='',quiet=false){
     // Paint in the proportions of the physical face. Round only the aspect
     // (within about 4%) so neighbouring signs can share atlas entries.
@@ -107,6 +119,7 @@ window.HKDetails=(()=>{
     const key=JSON.stringify([zh,vertical?'':en,bg,ink,vertical,ratioKey,trade,quiet]);
     if(shopBoards.has(key))return shopBoards.get(key);
     shopAtlas??=atlas(.75);
+    const slot=window.HKScenery?.compact?phoneSlot():null;
     const tag=shopAtlas.add((c,w,h)=>{
       if(vertical){c.translate(w,0);c.rotate(Math.PI/2);[w,h]=[h,w];}
       const H=160,W=H*2**(ratioKey/10);
@@ -143,12 +156,29 @@ window.HKDetails=(()=>{
       }
       line(zh,cx,H*(en ? .39 : .5),H*(en ? .54 : .68),space,title);
       if(en)line(en,cx,H*.78,H*.22,space,size=>'600 '+size+'px Arial,sans-serif');
-    });
+    },slot);
+    if(slot)Object.assign(tag,{slot,key,users:0});
     tag.portrait=vertical;shopBoards.set(key,tag);return tag;
   }
-  function signBatch(){
+  function releaseBoards(boards){
+    for(const tag of boards)if(--tag.users===0)idleBoards.set(tag.key,tag);
+    boards.clear();
+  }
+  function signBatch(owner){
     const T=THREE,bins=new Map();
+    let boards;
     function quad(tag,points,hours){
+      if(tag.slot){
+        idleBoards.delete(tag.key);
+        if(!owner)tag.users=Infinity; // permanent landmark or Nathan Road lettering
+        else if(!boards?.has(tag)){
+          if(!boards){
+            boards=new Set();
+            owner.userData.releaseBoards=releaseBoards.bind(null,boards);
+          }
+          boards.add(tag);tag.users++;
+        }
+      }
       const mat=tag.timedMaterial??(hours?HKShopLights.material(tag.mat):tag.mat);
       if(!bins.has(mat))bins.set(mat,{p:[],uv:[],hours:[]});
       const bin=bins.get(mat),[l,b,r,t]=tag.uv;
@@ -164,6 +194,7 @@ window.HKDetails=(()=>{
         if(mat.isMeshLambertMaterial)geo.computeVertexNormals();
         const mesh=new T.Mesh(geo,mat);mesh.name='Site lettering';group.add(mesh);
       }
+      bins.clear();
     }
     return {quad,finish};
   }

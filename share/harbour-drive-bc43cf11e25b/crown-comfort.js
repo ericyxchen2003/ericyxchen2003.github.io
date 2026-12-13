@@ -183,7 +183,18 @@ window.HKCrownComfort=(()=>{
       trim.box(s*.588,.687,front-.012,.327,.179,.032,'#939e9e');marks.place('lamp',s*.588,.687,front-.032,.310,.158,Math.PI);
       trim.box(s*.757,.686,front+.016,.081,.151,.103,'#e1ded0');trim.box(s*.766,.677,front-.039,.041,.053,.013,'#d99354');
       trim.box(s*.554,.374,front-.004,.237,.071,.018,'#5e3338');trim.box(s*.558,.378,front-.017,.125,.051,.016,'#deded2');
-      trim.box(s*.653,.699,rear+.005,.209,.253,.023,'#443a3a');
+      // Headlamp edging, lipped deck lid, rubber lamp seals and ribbed lenses.
+      trim.box(s*.584,.784,front-.022,.338,.013,.025,polished);
+      trim.box(s*.584,.592,front-.020,.338,.012,.025,rubber);
+      trim.box(s*.536,.694,rear+.004,.009,.263,.012,'#552328');
+      trim.box(s*.653,.699,rear+.005,.225,.259,.026,'#351f26');
+      for(const [y,c] of [[.802,'#f5b775'],[.715,'#fff9e0'],[.664,'#fd6254']])
+        trim.box(s*.652,y,rear+.030,.191,.006,.004,c);
+      for(let j=0;j<8;j++){
+        const x=s*(.568+.024*j);
+        trim.box(x,.764,rear+.029,.006,.064,.003,'#aa622d');
+        trim.box(x,.696,rear+.029,.005,.035,.003,'#b7b7b1');
+      }
       for(const [y,h,col] of [[.621,.087,'#a32032'],[.697,.043,'#e3ddd1'],[.765,.078,'#ce8034']]){
         trim.box(s*.652,y,rear+.020,.193,h,.017,col);
         trim.box(s*.769,y,rear-.046,.072,h,.145,col);
@@ -191,6 +202,13 @@ window.HKCrownComfort=(()=>{
       brakeParts.box(s*.652,.621,rear+.032,.185,.075,.01,'#ff423c');
       for(let j=0;j<4;j++)trim.box(s*.65,.608+j*.009,rear+.031,.184,.002,.004,'#c03944');
     }
+    trim.box(0,.561,rear+.005,1.07,.012,.014,'#542127');
+    trim.box(0,.829,rear+.004,1.06,.009,.010,'#902c34');
+    trim.box(0,.513,rear+.013,1.537,.012,.007,'#686c6b');
+    trim.box(0,.427,rear+.010,1.493,.018,.009,'#15191c');
+    trim.box(0,.366,rear+.001,1.419,.018,.009,'#76232a');
+    trim.cylinder(.517,.294,2.249,.045,.045,.236,'#858783',12,Math.PI/2);
+    trim.cylinder(.517,.294,2.366,.036,.036,.006,'#181b1f',12,Math.PI/2);
     trim.box(0,.54,front-.024,.467,.131,.018,rubber);marks.place('frontPlate',0,.54,front-.036,.446,.112,Math.PI);
     trim.box(0,.672,rear+.015,.319,.179,.014,'#3c3938');marks.place('rearPlate',0,.670,rear+.024,.287,.158);
     trim.box(0,.775,rear+.021,.333,.026,.034,polished);
@@ -215,6 +233,8 @@ window.HKCrownComfort=(()=>{
     }
     glass.material=new T.MeshPhongMaterial({vertexColors:true,transparent:true,opacity:.32,specular:0xa8bdce,shininess:90,depthWrite:false,side:T.DoubleSide});glass.renderOrder=1;
     const brakes=brakeParts.finish('煞車燈');brakes.material=new T.MeshBasicMaterial({vertexColors:true});brakes.visible=false;
+    window.HKCityFinish?.vehicle(body.material,'paint');
+    window.HKCityFinish?.vehicle(glass.material,'glass');
     car.add(body,trim.finish('車身裝飾與座椅'),glass,marks.finish(),brakes);
     return fitRunningGear(Parts,car,brakes,axles);
   }
@@ -258,7 +278,7 @@ window.HKCrownComfort=(()=>{
       brakes.visible=braking;
       for(const w of wheels){if(w.front)w.pivot.rotation.y=-state.steer;w.spin.rotation.x=(w.spin.rotation.x-state.speed*dt/(tire*(wheelSpec.scale??1)))%(2*Math.PI);}
     }
-    return {car,update};
+    return {car,update,axles:{front:-axlePositions[0],rear:axlePositions[1],halfTrack:wheelSpec.halfTrack??.726}};
   }
   return {create,markings,fitRunningGear};
 })();

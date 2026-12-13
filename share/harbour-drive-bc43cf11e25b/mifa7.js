@@ -9,10 +9,18 @@ window.HKMifa7=(()=>{
     if(u<=.65)return -2.454;
     return u<=.805?-2.454+(u-.65)*.088/.155:-2.366+(u-.805)*.176/.086;
   }
-  function lampPoints(s,tail,lit){
+  const rearEdge=[[0,2.453],[.65,2.453],[.835,2.385],[.9,2.266]];
+  function headlamp(s,lit){
     const dz=lit?.003:0;
-    if(tail)return [[s*.55,1.013,2.440+dz],[s*.852,1.027,2.345+dz],[s*.852,1.057,2.345+dz],[s*.55,1.041,2.440+dz]];
     return [[s*.65,.922,noseZ(.65)-.009-dz],[s*.805,.941,noseZ(.805)-.009-dz],[s*.805,.956,noseZ(.805)-.009-dz],[s*.65,.936,noseZ(.65)-.009-dz]];
+  }
+  // Use the same folds as the hatch. A single chord sinks through the
+  // outer skin at x=.65, hiding the brake and running lights at night.
+  function lampPanels(s,tail,lit){
+    if(!tail)return [headlamp(s,lit)];
+    const edge=[[.55,rearEdge[0][1]],...rearEdge.slice(1)];
+    const pt=([x,z],hi)=>[s*x,1.013+.049*(x-.55)+(hi?.03:0),z+(lit?.011:.006)];
+    return edge.slice(1).map((b,i)=>[pt(edge[i],false),pt(b,false),pt(b,true),pt(edge[i],true)]);
   }
   function createBonnet(){
     const geo=new T.BufferGeometry(),p=[],ix=[];
@@ -21,7 +29,9 @@ window.HKMifa7=(()=>{
       p.push(w*u,y+.032*(1-u*u)+(Math.abs(u)===.77?.012:0),z+.094*u*u);
     for(let j=0;j<slices.length-1;j++)for(let i=0;i<6;i++){const a=j*7+i;ix.push(a,a+7,a+1,a+1,a+7,a+8);}
     geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setIndex(ix);geo.computeVertexNormals();
-    return new T.Mesh(geo,new T.MeshPhongMaterial({color:red,specular:0x4b3133,shininess:58,side:T.DoubleSide}));
+    const paint=new T.MeshPhongMaterial({color:red,specular:0x4b3133,shininess:58,side:T.DoubleSide});
+    window.HKCityFinish?.vehicle(paint,'paint');
+    return new T.Mesh(geo,paint);
   }
   function create(Parts){
     const car=new T.Group();car.name='MAXUS MIFA 7 · 市區電動的士';
@@ -103,7 +113,7 @@ window.HKMifa7=(()=>{
     rail(trim,[[.12,1.201,2.346],[-.35,1.217,2.343]],.009,black);
     // Faceted bumper ends follow the plan curvature of the bonnet and tailgate.
     for(const tail of [false,true]){
-      const bumper=tail?[[0,2.453],[.65,2.453],[.835,2.385],[.9,2.266]]:[[0,-2.454],[.65,-2.454],[.805,-2.366],[.891,-2.19]];
+      const bumper=tail?rearEdge:[[0,-2.454],[.65,-2.454],[.805,-2.366],[.891,-2.19]];
       for(const s of [-1,1])for(let i=1;i<bumper.length;i++){
         const [a,za]=bumper[i-1],[b,zb]=bumper[i],top=tail?1.153:.958;
         const ap=(x,z,y,delta=0)=>[s*x,y,z+(tail?delta:-delta)];
@@ -117,18 +127,30 @@ window.HKMifa7=(()=>{
       trim.quad(face(.565,.505),face(.65,.464),face(.65,.940),face(.565,.928),black);
       trim.quad(face(.65,.464),face(.792,.408),face(.795,.950),face(.65,.940),black);
       for(const h of [.568,.79]){trim.quad(...[[.658,h],[.739,h+.006],[.739,h+.051],[.658,h+.045]].map(([x,y])=>[s*x,y,noseZ(x)-.018]),'#a3b2b3');}
-      const pts=lampPoints(s,false,false);
+      const pts=headlamp(s,false);
       trim.quad(...pts.map(([x,y,z],i)=>[x,y+(i<2?-.022:.016),z+.001]),black);
       trim.quad(...pts,'#e4f3f0');
-      trim.quad(...lampPoints(s,true,false),'#99192b');
-      stops.quad(...lampPoints(s,true,true),'#ff433a');
+      for(const panel of lampPanels(s,true,false)){
+        trim.quad(...panel.map(([x,y,z],i)=>[x,y+(i<2?-.018:.01),z-.003]),'#4e1d28');
+        trim.quad(...panel,'#cd303f');
+      }
+      for(const panel of lampPanels(s,true,true))stops.quad(...panel,'#ff433a');
+      rail(trim,[[s*.628,1.143,2.457],[s*.609,.566,2.457],[s*.567,.517,2.457],[0,.517,2.457]],.004,'#76202b');
+      trim.box(s*.552,.402,2.459,.173,.029,.012,'#8b1c2a');
       trim.quad([s*.883,1.043,2.26],[s*.923,1.062,2.01],[s*.926,1.092,2.01],[s*.883,1.085,2.26],'#ab1c2b');
     }
     trim.box(0,.933,-2.458,1.30,.048,.008,black);trim.box(0,.929,-2.465,1.30,.012,.006,'#e0eeeb');
     trim.quad([-.63,.287,-2.460],[.63,.287,-2.460],[.51,.456,-2.458],[-.51,.456,-2.458],black);
     for(let i=-9;i<=9;i++)trim.beam([i*.060,.302,-2.463],[i*.055,.443,-2.462],.006,'#4a4d4c');
     marks.place('frontPlate',0,.553,-2.461,.421,.099,Math.PI);
-    marks.place('rearPlate',0,.682,2.459,.269,.155);
+    trim.box(0,.682,2.455,.291,.177,.006,black);
+    trim.box(0,.801,2.456,.327,.021,.017,chrome);
+    trim.box(0,1.025,2.457,1.1,.018,.006,'#791827');
+    for(let j=1;j<7;j++){
+      const t=j/7,y=1.16+.484*t,z=2.359-.27*t,w=.80-.078*t;
+      trim.quad([-w,y,z],[w,y,z],[w,y+.003,z],[-w,y+.003,z],'#866c5d');
+    }
+    marks.place('rearPlate',0,.682,2.460,.269,.155);
     marks.placeQuad('model',[[.25,1.009,-2.410],[-.25,1.009,-2.410],[-.25,1.038,-2.348],[.25,1.038,-2.348]]);
     marks.place('model',0,1.008,2.457,.476,.068);
     marks.place('seats',.46,1.179,-1.248,.12,.085,Math.PI);
@@ -157,8 +179,10 @@ window.HKMifa7=(()=>{
     const shell=body.finish('紅色車身及銀頂');shell.material=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,shininess:62,specular:0x353035});
     const glazing=glass.finish('環繞車窗');glazing.material=new T.MeshPhongMaterial({vertexColors:true,side:T.DoubleSide,transparent:true,opacity:.80,depthWrite:false,shininess:72,specular:0x566a71});glazing.renderOrder=1;
     const brakes=stops.finish('煞車燈');brakes.material=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});brakes.visible=false;
+    window.HKCityFinish?.vehicle(shell.material,'paint');
+    window.HKCityFinish?.vehicle(glazing.material,'glass');
     car.add(shell,glazing,trim.finish('燈組及細節'),createBonnet(),marks.finish(),brakes);
     return HKCrownComfort.fitRunningGear(Parts,car,brakes,axles,false,{halfTrack:.824,scale:1.105,aero:true});
   }
-  return {create,createBonnet,lampPoints};
+  return {create,createBonnet,lampPanels};
 })();

@@ -219,7 +219,8 @@ window.HKDistrictMap=(()=>{
         if(recenter)focusPoint(p);
         card.hidden=false;
         const cat=mapCategory(p),meta=$el('div','dm-meta');
-        meta.append(categorySymbol(p),$el('span','',cat.notice||cat.name));
+        const categoryText=actions.exploring&&p.kind==='taxi'?cat.name+' · 探索中，暫停接單':cat.notice||cat.name;
+        meta.append(categorySymbol(p),$el('span','',categoryText));
         const dismiss=button('關閉地點資料','close',()=>{clearSelection();canvas.focus();},'dm-dismiss');
         const title=$el('h2','',p.name),sub=$el('div','dm-en',p.en&&p.en!==p.name?p.en:'');
         const row=$el('div','dm-actions');
@@ -441,7 +442,12 @@ window.HKDistrictMap=(()=>{
       });
       resize();const observer=new ResizeObserver(resize);observer.observe(root);
       canvas.focus({preventScroll:true});
-      teardown=()=>{controller.abort();observer.disconnect();cancelAnimationFrame(frame);root.remove();};
+      teardown=()=>{
+        controller.abort();observer.disconnect();cancelAnimationFrame(frame);
+        // Return the full-screen map's backing store before loading the new view.
+        canvas.width=canvas.height=0;
+        root.remove();
+      };
     }
     return {open,close,refreshWallet:()=>refreshWallet?.()};
   }
@@ -450,7 +456,7 @@ window.HKDistrictMap=(()=>{
     const controls=[...canvas.parentElement.querySelectorAll('.north,.miniCredit,.maplabel')];
     const pins=atlas.pins.slice().sort((a,b)=>Number(b.kind==='taxi')-Number(a.kind==='taxi')||b.priority-a.priority);
     const nodes=new Map(),pad=32;
-    let cached=null,lastFrame=null,roads=[],controlBoxes=[];
+    let cached=null,lastFrame=null,roads=[],controlBoxes=[],nearbyPins=[];
     return function draw(){
       const w=canvas.clientWidth,h=canvas.clientHeight;
       if(!w||!h)return;
@@ -466,6 +472,9 @@ window.HKDistrictMap=(()=>{
       // Repaint a small surrounding area only when the vehicle approaches its edge.
       if(resized||Math.abs(x-cached.x)*k>=pad-1||Math.abs(z-cached.z)*k>=pad-1){
         roads=atlas.paint(base,{x,z,k,dpr,w:w+2*pad,h:h+2*pad});
+        // Include the entire padded buffer, in the same priority order.
+        // A pin cannot enter the viewport before we rebuild this shortlist.
+        nearbyPins=pins.filter(p=>Math.abs(p.x-x)*k<=w/2+pad&&Math.abs(p.z-z)*k<=h/2+pad);
         cached={x,z,w,h,dpr};
       }
       const sx=(pad+(x-cached.x)*k)*dpr,sy=(pad+(z-cached.z)*k)*dpr;
@@ -477,7 +486,7 @@ window.HKDistrictMap=(()=>{
       if(end)occupied.push([end[0]-6,end[1]-6,end[0]+6,end[1]+6]);
       const {reserve,onScreen,drawStreetNames}=labelLayout(ctx,{w,h,k},project,true,occupied);
       const visible=new Set();
-      for(const p of pins){
+      for(const p of nearbyPins){
         const [px,py]=project(p.x,p.z);
         if(!onScreen(px,py,9)||!reserve(px,py,18,18))continue;
         let node=nodes.get(p.key);
