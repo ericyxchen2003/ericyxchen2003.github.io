@@ -51,12 +51,28 @@
   }
   const CELL = 25;
   const levelBit = layer => 1 << (layer < 0 ? 15 - layer : layer);
-  const L = 2.27;
-  const W = 0.88;
+  // Collision envelopes follow the solid body and bumpers, excluding folding mirrors.
+  function body(halfLength, halfWidth, height) {
+    const corners = [];
+    for (const u of [-halfLength, 0, halfLength]) {
+      for (const v of [-halfWidth, 0, halfWidth]) corners.push([u, v]);
+    }
+    return {halfLength, halfWidth, height, corners};
+  }
+  const bodies = {
+    comfort: body(2.39, .86, 1.72),
+    hybrid: body(2.25, .86, 1.89),
+    mifa7: body(2.47, .95, 1.92),
+    sedan: body(2.32, .89, 1.75),
+    // The lane planner follows the supported central span on tight bends.
+    // Body overhang is still tested against solids and other vehicles.
+    bus: {...body(5.92, 1.29, 4.45), support:body(2.27,.88,2).corners}
+  };
+  const footprint = id => bodies[id] || bodies.comfort;
+  const collisionReach = Math.max(...Object.values(bodies).map(b => magnitude(b.halfLength, b.halfWidth)));
   const mainRoads = new Set(["motorway", "trunk", "primary"]);
   // Game road limits in m/s, shared by route planning and ambient traffic.
   const roadSpeedLimit = road => (mainRoads.has(road.cls) ? 70 : 40) / 3.6;
-  const corners = [[L, W], [L, -W], [-L, W], [-L, -W], [L, 0], [-L, 0], [0, W], [0, -W], [0, 0]];
   const locations = [
     ...(window.HKHungGuide?.places||[]),
     ...(window.HKKennedyTownGuide?.places||[]),
@@ -189,7 +205,7 @@
 
   // Oriented rectangle separating-axis test shared by player and traffic.
   function intersects(x, z, yaw, hl, hw, other) {
-    const dx = other.x - x, dz = other.z - z, ol = other.halfLength || L, ow = other.halfWidth || W;
+    const dx = other.x - x, dz = other.z - z, ol = other.halfLength || bodies.sedan.halfLength, ow = other.halfWidth || bodies.sedan.halfWidth;
     const max = hl + ol + 1;
     if (dx * dx + dz * dz > max * max) return false;
     const f = Math.sin(yaw), g = -Math.cos(yaw), u = Math.sin(other.yaw), v = -Math.cos(other.yaw);
@@ -290,6 +306,7 @@
       }
     }
     if (!segments.length) throw Error("Map contains no drivable roads.");
+    nodeIDs.clear(); // Runtime routing already uses numeric node references.
     for (const road of map.roads) {
       const connected = deckConnections.get(road.id);
       if (!connected) continue;
@@ -304,7 +321,7 @@
       const [x, z] = n.point;
       const incident=roadsGrid.at(x,z).filter(s=>(s.a[0]===x&&s.a[1]===z)||(s.b[0]===x&&s.b[1]===z));
       const apron=incident.map(s=>s.road.mergeApron).find(p=>p&&p[0]===x&&p[1]===z);
-      const reach=Math.max(n.half+L+2,apron?.[2]||0);
+      const reach=Math.max(n.half+bodies.mifa7.halfLength+2,apron?.[2]||0);
       transitions.insert({ x, z, reach, mask: n.levels, incident }, x - reach, z - reach, x + reach, z + reach);
     }
     const detail=map===globalThis.HKMAP?globalThis.HKDetails:null;
@@ -322,14 +339,15 @@
       const rect=(w,d)=>[[-w,-d],[w,-d],[w,d],[-w,d]].map(([u,v])=>[x+u*Math.cos(angle)+v*Math.sin(angle),z-u*Math.sin(angle)+v*Math.cos(angle)]);
       structures.push({p:rect(.58,.75),basePD:base,top:cap-.48},{p:rect(.69,width/2),base:3,basePD:cap-.48,top:cap+.12});
     }
-    for (const b of structures) {
-      if (!(b.p && b.p.length >= 3)) continue;
+    for (const b of structures) addStructure(b);
+    function addStructure(b) {
+      if (!(b.p && b.p.length >= 3)) return;
       let xmin = Infinity, zmin = Infinity, xmax = -Infinity, zmax = -Infinity;
       for (const [x, z] of b.p) {
         xmin = Math.min(xmin, x); xmax = Math.max(xmax, x);
         zmin = Math.min(zmin, z); zmax = Math.max(zmax, z);
       }
-      const reach = magnitude(L, W);
+      const reach = collisionReach;
       const base=Number(b.base)||0;
       const center=b.p.reduce((sum,p)=>[sum[0]+p[0],sum[1]+p[1]],[0,0]);
       const ground=groundHeight?groundHeight(center[0]/b.p.length,center[1]/b.p.length):0;
@@ -375,7 +393,7 @@
       // incoming lane after the centre has cleared its last cross-section.
       const from = roadAtLevel(state.x, state.z, currentBit, true) ??
         roadAtLevel(state.x, state.z, currentBit);
-      if (!from || from.distance > from.segment.half + L) return layer;
+      if (!from || from.distance > from.segment.half + playerBody().halfLength) return layer;
 
       // Nearby ramp mouths can overlap an unrelated street in plan view.
       // The taxi must move onto the outgoing arm of its own junction.
@@ -423,7 +441,7 @@
       }
       return false;
     }
-    function touchesCar(ring, x, z, fx, fz) {
+    function touchesCar(ring, x, z, fx, fz, L, W) {
       // Clip each footprint edge to the car's rectangle in vehicle coordinates.
       // This catches thin corners and pillars between the tyre contact patches.
       let ex = ring.at(-1)[0] - x, ez = ring.at(-1)[1] - z;
@@ -448,7 +466,52 @@
       return ground.some(area => inRing(x, z, area.p) &&
         !(area.holes || []).some(hole => inRing(x, z, hole)));
     }
-    function obstructed(x, z, yaw, layer = 0, levels = levelBit(layer), keepToRoad = layer !== 0, checkDeck = true) {
+    function playerBody() {
+      return footprint(state.vehicle?.id);
+    }
+
+    // Register solid street furniture once, independently of visual tile eviction.
+    const posts = new Grid();
+    function addPost(x, z, bottom, top, radius) {
+      const pad = collisionReach + radius;
+      const post = {x, z, bottom, top, radius};
+      posts.insert(post, x-pad, z-pad, x+pad, z+pad);
+      return post;
+    }
+    function intersectsFootprint(b, x, z, fx, fz, length, width) {
+      if (touchesCar(b.p, x, z, fx, fz, length, width)) return true;
+      for (const hole of b.holes || []) {
+        if (touchesCar(hole, x, z, fx, fz, length, width)) return true;
+      }
+      return inRing(x, z, b.p) && !b.holes?.some(hole => inRing(x, z, hole));
+    }
+    // Sweep the chase camera's near plane from the taxi outwards. The same
+    // footprints used for driving include courtyards, bridge piers and podiums.
+    function cameraRange(target, angle, range, rise) {
+      const dx = Math.sin(angle), dz = Math.cos(angle), pad = .24;
+      const steps = Math.ceil(range / .25);
+      for (let i = 1; i <= steps; i++) {
+        const d = range * i / steps, x = target.x + dx*d, z = target.z + dz*d;
+        const y = target.y + rise * i / steps;
+        for (const {b, xmin, xmax, zmin, zmax, bottom, top} of wallsGrid.at(x, z)) {
+          if (x < xmin-pad || x > xmax+pad || z < zmin-pad || z > zmax+pad || y > top+pad) continue;
+          if ((b.base > 2 || state.layer < 0) && y < bottom-pad) continue;
+          if (intersectsFootprint(b, x, z, 1, 0, pad, pad)) return Math.max(.3, d-.27);
+        }
+        if (state.layer >= 0 && groundHeight && y < groundHeight(x,z)+pad) return Math.max(.3, d-.27);
+      }
+      return range;
+    }
+    function touchesPost(post, x, z, fx, fz, layer, vehicle) {
+      const dx = post.x - x, dz = post.z - z;
+      const along = Math.max(0, Math.abs(dx*fx + dz*fz) - vehicle.halfLength);
+      const across = Math.max(0, Math.abs(dz*fx - dx*fz) - vehicle.halfWidth);
+      if (along*along + across*across > post.radius*post.radius) return false;
+      const floor = groundHeight?.surface?.(x,z,layer) ?? 0;
+      return post.bottom < floor + vehicle.height && post.top > floor;
+    }
+    function obstructed(x, z, yaw, layer = 0, levels = levelBit(layer), keepToRoad = layer !== 0, checkDeck = true, vehicle = playerBody(), movingPlayer = false) {
+      const {halfLength: L, halfWidth: W, corners} = vehicle;
       if (global.HKWestTunnels?.hitsWall(x,z,yaw,layer,groundHeight,L,W)) return "barrier";
       let connected;
       if (layer > 0 && keepToRoad && checkDeck && roadsGrid.at(x,z).some(s => s.road.medianRail)) {
@@ -456,7 +519,7 @@
         connected = deckConnections.get(owner?.road.id);
       }
       const fx = Math.sin(yaw), fz = -Math.cos(yaw);
-      for (const [longitudinal, lateral] of corners) {
+      for (const [longitudinal, lateral] of vehicle.support || corners) {
         const cx = x + fx * longitudinal - fz * lateral;
         const cz = z + fz * longitudinal + fx * lateral;
         if (map.bounds && (cx < map.bounds[0] || cz < map.bounds[1] ||
@@ -476,20 +539,30 @@
             const overhead=groundHeight.overhead(cx,cz,upper);
             if(overhead===undefined)continue;
             const floor=groundHeight.surface(cx,cz,layer);
-            if(overhead-floor<2.4&&overhead>=floor-.15&&!(levelsAt(cx,cz,layer)&(1<<upper)))return "headroom";
+            if(overhead-floor<Math.max(2.4,vehicle.height+.15)&&overhead>=floor-.15&&!(levelsAt(cx,cz,layer)&(1<<upper)))return "headroom";
           }
         }
       }
       const rx = Math.abs(fx) * L + Math.abs(fz) * W, rz = Math.abs(fz) * L + Math.abs(fx) * W;
+      if (!movingPlayer || !state.taxi?.exploring) {
+        for (const post of posts.at(x, z)) {
+          if (Math.abs(post.x-x) > rx + post.radius || Math.abs(post.z-z) > rz + post.radius) continue;
+          if (!touchesPost(post, x, z, fx, fz, layer, vehicle)) continue;
+          // Switching back while straddling a post must allow the taxi to
+          // clear that post. The first step back into it is solid again.
+          if (movingPlayer && touchesPost(post, state.x, state.z, Math.sin(state.yaw), -Math.cos(state.yaw), state.layer, vehicle)) continue;
+          return "post";
+        }
+      }
+      let floor;
       for (const { b, xmin, zmin, xmax, zmax, bottom, top } of wallsGrid.at(x, z)) {
         if (x + rx < xmin || x - rx > xmax || z + rz < zmin || z - rz > zmax) continue;
         // The renderer extends ground-level walls down to the local terrain.
         // A raised storey is passable only when the taxi fits underneath it.
         const base = Number(b.base) || 0;
-        const floor = groundHeight?.surface?.(x,z,layer) ?? (layer*4.4+(groundHeight?groundHeight(x,z):0));
-        if (((base > 2 || layer < 0) && bottom >= floor + 2) || top < floor) continue;
-        if (touchesCar(b.p, x, z, fx, fz) || (b.holes || []).some(h => touchesCar(h, x, z, fx, fz))
-          || (inRing(x, z, b.p) && !(b.holes || []).some(h => inRing(x, z, h)))) return "building";
+        floor ??= groundHeight?.surface?.(x,z,layer) ?? (layer*4.4+(groundHeight?groundHeight(x,z):0));
+        if (((base > 2 || layer < 0) && bottom >= floor + vehicle.height + .06) || top < floor) continue;
+        if (intersectsFootprint(b, x, z, fx, fz, L, W)) return "building";
       }
       return "";
     }
@@ -714,7 +787,10 @@
       return Math.hypot(x-state.x,z-state.z)<=distance+25?[x,z]:null;
     }
 
-    function trafficOverlap(x,z,yaw,layer,other,halfLength=L,halfWidth=W,bodyHeight=1.75){
+    function trafficOverlap(x,z,yaw,layer,other,halfLength,halfWidth,bodyHeight){
+      halfLength ??= playerBody().halfLength;
+      halfWidth ??= playerBody().halfWidth;
+      bodyHeight ??= playerBody().height;
       if(other.active===false||!intersects(x,z,yaw,halfLength,halfWidth,other))return false;
       const otherLayer=other.layer||0;
       if(layer===otherLayer)return true;
@@ -722,12 +798,17 @@
       const playerY=groundHeight.surface(x,z,layer),otherY=groundHeight.surface(other.x,other.z,otherLayer);
       return playerY<otherY+(other.height??(other.kind==='bus'?4.45:1.75))&&otherY<playerY+bodyHeight;
     }
+    // Traffic, spawn positions and passenger stops still use the solid map.
+    function drivingObstacle(x, z, yaw, layer, levels, checkDeck = true) {
+      return obstructed(x, z, yaw, layer, levels, layer !== 0, checkDeck, playerBody(), true);
+    }
     // If neither gear can clear an edge, straighten the taxi on this same span.
     // Check the body throughout the correction, including stationary traffic.
     function freeDeckEdge(direction) {
+      const {halfLength: L, halfWidth: W} = playerBody();
       const {x,z,yaw,layer} = state, bit = levelBit(layer);
       const backX=x-direction*.10*Math.sin(yaw), backZ=z+direction*.10*Math.cos(yaw);
-      if (obstructed(backX,backZ,yaw,layer,levelsAt(backX,backZ,layer)) !== 'deck') return;
+      if (drivingObstacle(backX,backZ,yaw,layer,levelsAt(backX,backZ,layer)) !== 'deck') return;
       const hit=roadAtLevel(x,z,bit);
       // On a fork the graph centreline can be on the other side of the nose.
       if (!hit || hit.segment.road.fork || hit.distance > hit.segment.half + W) return;
@@ -738,11 +819,11 @@
       for(let shift=0; ; shift=Math.min(shift+.20,limit)){
         const t=hit.distance?shift/hit.distance:0, dx=(hit.x-x)*t, dz=(hit.z-z)*t;
         const tx=x+dx,tz=z+dz;
-        if (!obstructed(tx,tz,roadYaw,layer,bit)) {
+        if (!drivingObstacle(tx,tz,roadYaw,layer,bit)) {
           const steps=Math.max(1,Math.ceil((shift+L*Math.abs(turn))/.20));
           for(let i=0;i<=steps;i++){
             const u=i/steps, px=x+dx*u,pz=z+dz*u,angle=yaw+turn*u;
-            if(obstructed(px,pz,angle,layer,bit,true,false) ||
+            if(drivingObstacle(px,pz,angle,layer,bit,false) ||
               traffic.some(other=>trafficOverlap(px,pz,angle,layer,other))) return;
           }
           Object.assign(state,{x:tx,z:tz,yaw:roadYaw,steer:0});
@@ -775,7 +856,7 @@
       const x = state.x + Math.sin(middle) * v * dt, z = state.z - Math.cos(middle) * v * dt;
       const levels = levelsAt(x, z, state.layer);
       const layer = drivingLayer(x, z, levels);
-      const obstacle = obstructed(x, z, newYaw, layer, levels)
+      const obstacle = drivingObstacle(x, z, newYaw, layer, levels)
         || (traffic.some(other=>trafficOverlap(x,z,newYaw,layer,other)) ? "traffic" : "");
       if (obstacle) {
         state.speed = 0;
@@ -793,6 +874,7 @@
     }
 
     function step(dt, inputs = {}) {
+      if (state.taxi?.exploring && state.collisionKind === "post") collisionTime = 0;
       const elapsed = clamp(Number(dt) || 0, 0, 0.15);
       const count = Math.ceil(elapsed * 90);
       for (let i = 0; i < count; i++) substep(elapsed / count, inputs);
@@ -805,10 +887,12 @@
       return state;
     }
     reset();
-    return { state, places, step, reset, nearestRoad, currentRoadAnchor, mapPoint, shortestRoadDistance, previewRoute, navigate, routeAhead, trafficOverlap, rules,
+    return { state, places, step, reset, addPost, addStructure, cameraRange, get body() { return playerBody(); }, nearestRoad, currentRoadAnchor, mapPoint, shortestRoadDistance, previewRoute, navigate, routeAhead, trafficOverlap, rules,
       // Ambient traffic still follows the carriageway through bends and junctions.
-      canOccupy(x, z, yaw, layer = 0, onCarriageway = true) { return !obstructed(x, z, yaw, layer, levelsAt(x,z,layer), onCarriageway || layer !== 0); },
+      canOccupy(x, z, yaw, layer = 0, onCarriageway = true, vehicle = playerBody()) {
+        return !obstructed(x, z, yaw, layer, levelsAt(x,z,layer), onCarriageway || layer !== 0, true, vehicle);
+      },
       setTraffic(vehicles) { traffic = vehicles; }, cancelRoute() { route = null; }, get route() { return route; } };
   }
-  global.HKDriving = { create, intersects, roadSpeedLimit, performanceFigures };
+  global.HKDriving = { create, footprint, intersects, roadSpeedLimit, performanceFigures };
 })(typeof window === "object" ? window : globalThis);

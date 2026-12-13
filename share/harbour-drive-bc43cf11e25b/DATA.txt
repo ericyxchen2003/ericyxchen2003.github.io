@@ -155,7 +155,7 @@
 
 西九龍文化區、九龍站及奧運站之間採用共同的本地米制座標。西岸由五米數碼地形模型、測量高程、真數碼正射影像和 OSM 海岸線組合。陸地沿路床限坡，兩幅新舊地形在交界共用邊緣高程。奧運站西北的潤發碼頭保留接通欽明路的閘口及場內回環，一般車流及的士導航沿公眾道路行駛。[民政事務總署行政區分界](https://data.gov.hk/en-data/dataset/hk-had-json1-hong-kong-administrative-boundaries) · [地政總署真數碼正射影像](https://www.landsd.gov.hk/en/survey-mapping/mapping/aerial-photo-photogrammetric-products/digital-orthophoto.html) · [OpenStreetMap](https://www.openstreetmap.org/copyright)
 
-西區海底隧道由九龍入口雙向延伸至海下的遊戲邊界。兩條管道各自有連續路面、側牆及頂板。橋面、隧道縱坡及橋墩採遊戲工程近似值。行人天橋、地道、樓梯及站口按 OSM 平面位置建模。港鐵及高鐵出口的站名以原始站區關係辨別。[運輸署隧道資料](https://www.td.gov.hk/tc/transport_in_hong_kong/tunnels_and_bridges_n/location_map/index.html)
+西區海底隧道的兩條單向管道連接西九龍與西營盤。兩條管道各自有連續路面、側牆及頂板。橋面、隧道縱坡及橋墩採遊戲工程近似值。行人天橋、地道、樓梯及站口按 OSM 平面位置建模。港鐵及高鐵出口的站名以原始站區關係辨別。[運輸署隧道資料](https://www.td.gov.hk/tc/transport_in_hong_kong/tunnels_and_bridges_n/location_map/index.html)
 
 香港故宮文化博物館重現上寬下窄的金屬外殼、三面中庭、海旁平台。M+ 採用橫向基座、直立展屏和陶瓦色遮陽構件。藝術公園保留臨海步道、廣場、休憩設施與自由空間。[香港故宮文化博物館建築](https://www.hkpm.org.hk/en/about/the-building) · [M+ 建築設計](https://www.mplus.org.hk/en/the-building/design/)
 
@@ -176,7 +176,7 @@
 
 ## 市區的士營運
 候客站根據運輸署市區的士站點定位，站位配對至可駛入的同層路邊。奧海城二期使用 OSM 記錄的單向的士支路。香港西九龍站的上客位設在 B2，遊戲將其地下車道以簡化單向環路接回連翔道地下行車道。候客時間與訂單屬遊戲模擬。[運輸署的士站開放數據](https://portal.csdi.gov.hk/csdi-webpage/metadata/td_rcd_1697081907714_17556/html) · [港鐵西九龍站的士設施](https://www.highspeed.mtr.com.hk/tc/guide/wek.html)
-市區的士起錶 HK$29，包首兩公里。續程每 200 米或慢車等候每分鐘一跳，車資達 HK$102.50 前每跳 HK$2.10，其後 HK$1.40。遊戲按 12 km/h 切換距離和時間計費，停定落客即收錶，只計基本錶價。[運輸署收費表](https://www.td.gov.hk/tc/transport_in_hong_kong/public_transport/taxi/taxi_fare_of_hong_kong/) · [計程錶型式核准指引附錄 B](https://www.td.gov.hk/filemanager/tc/content_4808/item4.39.pdf)
+市區的士起錶 HK$29，包首兩公里。續程每 200 米或慢車等候每分鐘一跳，車資達 HK$102.50 前每跳 HK$2.10，其後 HK$1.40。遊戲按 12 km/h 切換距離和時間計費，停定落客即收錶。跳錶參考價及繞路罰款均按基本錶價計算。行李費、西隧費及回程費另列。[運輸署收費表](https://www.td.gov.hk/tc/transport_in_hong_kong/public_transport/taxi/taxi_fare_of_hong_kong/) · [計程錶型式核准指引附錄 B](https://www.td.gov.hk/filemanager/tc/content_4808/item4.39.pdf)
 
 圓方東側車站環迴路的雙向道路按 OSM 地面建築通道及地政總署商場、住宅塔樓的測繪輪廓分層建模。路廳淨高、柱距、照明及平台花園的局部高差作遊戲化簡化。[九龍站設計總圖，Farrells](https://farrells.com/project/kowloon-station-development/) · [九龍站分層剖面，Buildings 圖 6](https://www.mdpi.com/2075-5309/12/2/197)
 
@@ -241,7 +241,7 @@
 
 2026 年 11 月 28 日整理。本圖幅由長沙灣接往美孚、九華徑及荔景山，南至興華街西，東北包括蝴蝶谷交匯處。沿用舊圖幅內的公共道路與建築，另以單獨模型補上饒宗頤文化館及荔枝角收押所臨街外觀。地面取自五米 DTM 和地政總署高程點，橋台、匝道和隧道按相鄰路面的標高與車輛淨空擬合。路網由 OSM 提取，美孚新邨百老匯街的邨內道路亦按 OSM 建模；運輸署中心線僅覆蓋其中部分路段。建築採用地政總署輪廓和頂底標高，正射影像在本機重新投影拼合。[OSM 貢獻者](https://www.openstreetmap.org/copyright) · [五米數碼地形模型](https://www.landsd.gov.hk/tc/spatial-data/open-data/kf_dtm.html) · [地政總署建築物圖層](https://portal.csdi.gov.hk/server/rest/services/common/landsd_rcd_1637211194312_35158/MapServer/0) · [運輸署道路中心線](https://portal.csdi.gov.hk/server/rest/services/common/td_rcd_1638949160594_2844/MapServer/10)
 
-荔灣道市區的士站採用運輸署編號 165，設候客位置及駛出通道。附近的過海的士站編號 164，可用地圖搜尋；現有派單範圍為九龍。荔枝角（九華徑）巴士總站位於盈暉薈底層，的士落客點設在景荔徑。兩間醫院分別使用瑪嘉烈醫院道及葵涌醫院道的公眾道路落客點。[運輸署的士站](https://portal.csdi.gov.hk/csdi-webpage/metadata/td_rcd_1697081907714_17556/html) · [葵涌醫院啟用公告](https://www.info.gov.hk/gia/general/202607/24/P2026072400235.htm)
+荔灣道市區的士站採用運輸署編號 165，設候客位置及駛出通道。附近的過海的士站編號 164，可用地圖搜尋。荔枝角（九華徑）巴士總站位於盈暉薈底層，的士落客點設在景荔徑。兩間醫院分別使用瑪嘉烈醫院道及葵涌醫院道的公眾道路落客點。[運輸署的士站](https://portal.csdi.gov.hk/csdi-webpage/metadata/td_rcd_1697081907714_17556/html) · [葵涌醫院啟用公告](https://www.info.gov.hk/gia/general/202607/24/P2026072400235.htm)
 
 荔枝角公園的球場、園徑和嶺南之風的水面、亭榭、石舫按地圖定位。兩間醫院的病房翼、文化館紅磚建築、政府合署、收押所和巴士總站採用簡化外觀。窗燈、入口燈、簷下照明及夜間亮度屬遊戲視覺設計。[康文署荔枝角公園](https://www.lcsd.gov.hk/en/parks/lckp/index.html) · [嶺南之風園林資料](https://www.gohk.gov.hk/tc/spots/spot_detail.php?spot=Lingnan+Garden+in+Lai+Chi+Kok+Park) · [饒宗頤文化館](https://www.jtia.hk/planyourvisit) · [荔枝角收押所](https://www.csd.gov.hk/sc_chi/facility/facility_ind/ins_kln_lckrc.html) · [荔枝角政府合署](https://tel.directory.gov.hk/0243000593_ENG.html)
 
@@ -295,3 +295,82 @@
 
 ## MAXUS MIFA 7 市區純電的士
 外觀參考[香港的士經銷商實車圖](https://gracemotor.hk/ev-taxi/mifa7-hk-taxi.webp)，右軚駕駛艙及車身比例參考[MAXUS 香港 MIFA 7](https://www.maxus.com.hk/tc/mifa7/)。原廠列出的車長為 4,907 毫米、車寬 1,885 毫米、車高 1,756 毫米、軸距 2,975 毫米，電動馬達為 180 kW、350 Nm。遊戲模型及儀表畫面為自行繪製。車庫的加速、滑行及制動數值由遊戲物理計算。日租、行李及派單機率為遊戲設定。
+
+## 堅尼地城（香港島）
+本地圖採用西寧街、堅彌地城海旁、卑路乍街至皇后大道西交界及南側山坡的範圍。道路、電車軌、行人通道、巴士站及海岸取自 OpenStreetMap。高程使用香港 5 米數碼地形、測量標高點，樓宇按地政總署建築物圖層建立。地面正射影像完整覆蓋本圖幅。資料於 2026-12-01 整理。
+魯班先師廟的雙進屋面及門面參考[古物古蹟辦事處](https://www.amo.gov.hk/en/historic-buildings/monuments/hong-kong-island/monuments_135/index.html)。游泳池的三角形天幕及臨海玻璃立面參考[設計事務所 Farrells](https://farrells.com/project-details/kennedy-town-swimming-pool)。市政大廈、泳池和遊樂場的位置參考[康文署](https://www.lcsd.gov.hk/clpss/en/webApp/Swimming.do?swpId=2)，社區綜合大樓的位置參考[民政事務總署](https://www.had.gov.hk/en/public_services/community_halls_centres.htm/1000)。外牆細節、燈光和站位泊車空間按遊戲尺度簡化。青蓮臺廟宇以山下公共道路為的士落客點。
+加多近街、爹核士街、北街候客位根據運輸署市區的士站資料。普通的士站約一成訂單過海。按運輸署站點類別，加多近街、干諾道西188號、治民街、新圍街及紅磡港鐵站南候客位為過海的士站，專派過海單。西隧採用易通行，南行主要收費點設於西九龍入口，北行設於港島入口。遊戲按入口車道定位感應架，顯示屏簡化為的士費率。空車與載客每次通過均從司機餘額扣 HK$25。乘客下車時付還載客期間的隧道費。過海的士站上車或最終目的地與起點同岸可免 HK$25 回程費。跨海傳送按起點至所選的士站經西隧的可行車里程，以遊戲參考車資下限報價。最近的可達站免費。[運輸署收費點位置](https://www.td.gov.hk/tc/transport_in_hong_kong/tunnels_and_bridges_n/tvt/index_t.html)
+
+## 石塘咀及港島電車
+
+港島圖幅沿西祥街、西祥街北向東接至水街，兩區共用同一套道路、高程及航拍圖。香港大學站六個出入口、市政大廈、德輔道西的石塘咀電車總站及屈地街車廠按公開圖資定位。干諾道西188號使用運輸署第10號的士站。地形和多層道路按車輪接觸面及淨空擬合。資料於2026年12月7日整理。[港鐵香港大學站位置圖](https://www.mtr.com.hk/archive/en/services/maps/hku.pdf) [運輸署的士站資料](https://portal.csdi.gov.hk/csdi-webpage/metadata/td_rcd_1697081907714_17556/html)
+
+雙層電車沿 OSM 的東、西行軌道行駛。西行車可繞爹核士街回到堅尼地城總站，也可經石塘咀支線折返東行。車身、站長室、架空線和停站時間按遊戲尺度簡化，石塘咀路段在水街銜接西營盤。[香港電車東行路線圖](https://hktramways.com/images/googleMap/HK-tram-route-map-EB.pdf) [香港電車西行路線圖](https://hktramways.com/images/googleMap/HK-tram-route-map-WB.pdf)
+
+## 港島西區第三段・西營盤
+
+水街兩側共用同一套行車節點、街景和五米地形。北段覆蓋德輔道西、干諾道西及海旁，南段包括第一街、第二街、第三街、高街和般咸道，邊緣延至磅巷石級的公路落客點。正街扶梯和磅巷石級列入行人設施。第一街候客灣使用運輸署第15號的士站。西隧匝道連接西九龍、干諾道西及林士街天橋。道路標高以地政總署五米數碼地形為底，斜路及高架匯合處按遊戲車輪接觸面擬合。[OpenStreetMap](https://www.openstreetmap.org/copyright) · [地政總署數碼地形模型](https://www.landsd.gov.hk/tc/spatial-data/open-data/kf_dtm.html) · [運輸署的士站資料](https://portal.csdi.gov.hk/csdi-webpage/metadata/td_rcd_1697081907714_17556/html)
+
+西營盤站六個出口按港鐵街道圖核對。電車沿德輔道西經水街、西邊街及東邊街，向東延至皇后街附近的圖幅邊界。服務在區外續行，保留堅尼地城和石塘咀兩個實際折返圈。[港鐵西營盤站街道圖](https://www.mtr.com.hk/archive/ch/services/maps/syp.pdf) · [香港電車路線圖](https://www.hktramways.com/en/interactive-map/)
+
+西區社區中心及附屬醫局、舊精神病院花崗石拱廊、英皇書院、救恩堂與其他具名建築，以測繪輪廓、屋頂標高及臨街外觀簡化建模。東邊街的舊華人精神病院與高街社區綜合大樓分別定位。英皇書院的轉角入口有弧形柱廊，般咸道官立小學的中央樓梯與遮陽線腳依現存校舍簡化。[古蹟辦般咸道校舍評估](https://www.amo.gov.hk/filemanager/amo/common/form/dminfo/DM127_Related_Information_En.pdf) 高陞街藥材舖使用虛構招牌。[古物古蹟辦事處西區文物徑](https://www.amo.gov.hk/filemanager/amo/common/download-area/pamphlet/Western-district-and-the-Peak_202001.pdf) · [高街舊精神病院立面](https://www.amo.gov.hk/tc/historic-buildings/monuments/hong-kong-island/monuments_111/index.html) · [東邊街舊華人精神病院](https://www.amo.gov.hk/tc/heritage-trails/cw-trails/western/section-b/b19/index.html) · [英皇書院](https://www.amo.gov.hk/tc/historic-buildings/monuments/hong-kong-island/monuments_101/index.html)
+
+
+## 西環海旁及三區接駁
+
+西環採用堅尼地城、石塘咀及西營盤的合稱。地圖可搜尋西環與 Western District，出車地圖列出三區的五個的士站。域多利道西端延至西環鐘聲泳棚入口。泳棚沿實際梯路接至海岸木橋，木橋、棚屋尺寸和近岸高度按遊戲尺度估算。[環島遊徑](https://www.roundislandtrail.gov.hk/en/exploring-the-trail/route-suggestions/mount-davis-historic-walk)
+
+西區公眾貨物裝卸區按岸線及作業區輪廓布置泊位貨物，的士停在東閘外的道路。港島西廢物轉運站沿西寧街落客。西港中心保留實測基座及塔身，窗帶和頂部玻璃構造依照片簡化。東華痘局拱門及奠基石按西寧街巴士總站旁的歷史展示位置復原。區議會在 2025 年仍討論重置安排。[海事處泊位圖](https://www.mardep.gov.hk/filemanager/en/share/pub-services/pdf/pcwa_west.pdf) · [環保署轉運站](https://www.epd.gov.hk/epd/tc_chi/environmentinhk/waste/prob_solutions/msw_iwts.html) · [香港大學西港中心照片](https://arthistory.hku.hk/HKinTransition/image_detail.php?id=3216) · [古蹟辦文物名冊](https://www.amo.gov.hk/filemanager/amo/common/form/build_hia_government_historic_sites.pdf) · [中西區區議會會議紀錄](https://www.districtcouncils.gov.hk/central/doc/2024_2027/tc/committee_meetings_minutes/cicrc/20250403_CICRC_8_Mins_2025.pdf)
+
+兩條常規電車線分別在堅尼地城和石塘咀折返，另有電車沿測繪支線駛入屈地街車廠，停留後沿出廠線返回東行路軌。班次及車廠停留時間為遊戲設定。[香港電車路線圖](https://www.hktramways.com/en/interactive-map/) · [OpenStreetMap 貢獻者](https://www.openstreetmap.org/copyright)
+
+
+## 上環、港澳碼頭及西港城電車總站
+
+港島圖幅向東接通上環。連續街網由威利麻街接入德輔道與皇后大道，經文咸東西街、永樂街、蘇杭街至林士街及永吉街一帶。海旁包括信德中心與港澳碼頭，南面沿荷李活道、堅道和羅便臣道收錄通往山坡的街道。摩羅上街古玩市集的車行落客點取樂古道。店舖的門面、商號及照明為遊戲重建。[OpenStreetMap](https://www.openstreetmap.org/copyright) · [地政總署空間數據共享平台](https://portal.csdi.gov.hk/)
+
+皇后街、林士街和港澳碼頭三個普通市區的士站接入出車地圖及派單系統。港澳碼頭站定位於中港道可駛入的候客位，與運輸署點位相距約 33 米。中港道穿過裙樓的地面車道按入口標高整平，保留頭頂的商場樓層。地面坡度、橋底淨空、車站港灣及轉彎半徑按遊戲車身調整。[運輸署的士站資料](https://data.gov.hk/en-data/dataset/hk-td-tis_37-taxi-stands/resource/29635792-e286-402d-92bb-dc8586c649f7)
+
+雙向電車沿德輔道西接德輔道中，西港城終點服務走自己的道岔及站台，西行過站車繼續開往西環。港鐵上環站按站圖標示 A1、A2、B、C、D、E1 至 E5。遊戲內班距與停站時間經過簡化。[香港電車路線圖](https://www.hktramways.com/en/interactive-map/) · [港鐵上環站街道圖](https://www.mtr.com.hk/archive/ch/services/maps/shw.pdf)
+
+西港城以紅磚拱窗、淺色石帶及轉角塔樓呈現。文武廟、列聖宮及公所各用其測繪輪廓和屋脊。信德中心保留雙塔和紅色窗帶，渡輪客運建築沿測繪泊位伸出水面。窗格、屋頂細件及停機坪標記為近似外觀。[古蹟辦西港城](https://www.amo.gov.hk/en/historic-buildings/monuments/hong-kong-island/monuments_42/index.html) · [古蹟辦文武廟建築群](https://www.amo.gov.hk/en/historic-buildings/monuments/hong-kong-island/monuments_96/index.html) · [信德集團](https://www.shuntakgroup.com/en/business/property/portfolio/1045)
+
+新紀元廣場、中遠大廈、無限極廣場、永安中心、上環市政大廈、荷李活商業中心及帝后華庭採用地政總署建築輪廓及樓層標高。荷李活道 263 號採用「荷李活道一尚酒店」名稱，地圖保留舊稱「中環麗柏酒店」。[旅發局酒店名單](https://www.discoverhongkong.com/content/dam/dhk/intl/deals/summer-chill-pass/hotel-list-entc.pdf) · [差餉物業估價署昔日物業資料](https://www.rvd.gov.hk/doc/tc/urban_201204.pdf)
+
+## 中環、交易廣場及中環碼頭
+
+本次圖幅沿德輔道中、干諾道中和皇后大道中接上環，海旁包括中環二至八號碼頭；南面沿荷李活道、己連拿利、上亞厘畢道至動植物公園，東面做到紅棉路西側的公共道路。中環軍營大廈以海旁遠景外形呈現。道路、碼頭、建築底面和公園水池按 OSM、地政總署建築物和地面測量資料定位。高架交會處及地下車道標高按遊戲車寬和淨空擬合。[OpenStreetMap](https://www.openstreetmap.org/copyright) · [空間數據共享平台](https://portal.csdi.gov.hk/)
+
+林士街天橋東行往民寶街出口沿用中環及灣仔繞道的四段共用高架，再沿匝道落到地面。方向及分岔按原路網保留。[運輸署行車安排說明](https://www.td.gov.hk/tc/publications_and_press_releases/press_releases/transport_department/index_id_3138.html)
+
+八個普通市區的士站包括二號、六號及天星碼頭，遮打道、畢打街、愛丁堡廣場、港景街及山頂纜車站。中環與香港站採用各自的站名和出口。電車沿德輔道中雙向銜接西港城，延至美利道一帶。區內階梯、花園和商場目的地取鄰近可行車街道上落客。[運輸署的士站](https://data.gov.hk/en-data/dataset/hk-td-tis_37-taxi-stands/resource/29635792-e286-402d-92bb-dc8586c649f7) · [中環站街道圖](https://www.mtr.com.hk/archive/ch/services/maps/cen.pdf) · [香港站街道圖](https://www.mtr.com.hk/archive/ch/services/maps/hok.pdf) · [香港電車路線圖](https://www.hktramways.com/en/interactive-map/)
+
+國金兩座大廈按各自的測繪輪廓收窄塔冠。滙豐總行保留通透地面及懸掛桁架，中銀大廈以三角體、斜撐、雙桅杆呈現，怡和大廈按樓面布置圓窗。交易廣場、渣打銀行、中環中心和碼頭鐘樓各有獨立輪廓。終審法院設柱廊、拱窗和圓頂，聖約翰座堂設鐘塔及坡屋頂，中環街市保留連續窗帶。皇后像廣場的水池和昃臣爵士銅像、遮打花園、海旁摩天輪及蘭桂坊地舖均接入街景分塊和晝夜照明。窗數、店面、雕像及夜間燈光作了簡化。[滙豐總行](https://www.about.hsbc.com.hk/news-and-media/the-fourth-generation-hsbc-main-building-marks-40th-anniversary) · [終審法院大樓](https://www.gohk.gov.hk/tc/spots/spot_detail.php?spot=The+Court+of+Final+Appeal+Building) · [中環街市](https://www.centralmarket.hk/en/history-timeline) · [聖約翰座堂](https://www.stjohnscathedral.org.hk/Page.aspx?id=294) · [皇后像廣場](https://www.amo.gov.hk/en/heritage-trails/cw-trails/central/section-a/central-a2/index.html)
+
+## 港島西至中環主幹道核查
+
+干諾道西天橋跨過東邊街北，西隧上環出口接地面道路，中區出口接高架道路。街區地圖按高架層數繪製，往灣仔繞道的未開放延伸段以灰色虛線表示。的士可循林士街天橋東行到民寶街。香港站民祥街的單向落客通道亦已接回其出入口。[運輸署西區至中區分流圖](https://www.td.gov.hk/filemanager/tc/content_4926/route_3_eb_to_admiralty_and_mid-levels_areas.pdf) · [港鐵香港站位置圖](https://www.mtr.com.hk/archive/en/services/layouts/hok.pdf)
+
+德輔道中及相連路段的專營巴士車道按原來線位及方向鋪設。遊戲以固定的專線時段處理，的士導航避開這些車道。現實部分路段另有夜間或假日安排。[運輸署就德輔道中西行專線的回覆](https://www.districtcouncils.gov.hk/central/doc/2016_2019/en/committee_meetings_doc/tts/13803/20180920_TTC_Paper_88_2018_Annex_I.pdf)
+
+以運輸署道路中心線約每十米取樣，比對本地圖主幹道的位置與走向。由遊戲查官方線位，6,520 個樣點中有 6,492 個在十米內且走向相近。反向由官方查遊戲，干諾道中、西為 1,236／1,252，德輔道中、西為 467／480，皇后大道中、西為 386／387。這些數字是平面線位的核對結果。另以原始 OSM 節點及方向標記核對 1,131 個共用節點，並以遊戲駕駛測試核對指定出口、單行回程及橋底橫街。範圍止於現有港島地圖邊界，個別大廈車道內部的通行權仍待核實。[運輸署道路中心線](https://data.gov.hk/en-data/dataset/hk-td-tis_15-road-network-v2/resource/ba03cd75-7702-4525-a22c-2b366d513ec8)
+
+## 金鐘及添馬海旁
+
+2026 年 12 月 8 日整合。街區以紅棉路、軍器廠街、堅尼地道為界，並收錄夏慤道以北的添馬海旁。金鐘道、夏慤道、正義道及柏暉徑接回中環既有車道。道路按 OSM 有向節點及轉向限制連接，另對照運輸署道路中心線。路面標高結合五米地形與橋頭接點推算。站口按港鐵街道圖及 OSM 定位。[港鐵金鐘站街道圖](https://www.mtr.com.hk/archive/en/services/maps/adm.pdf)
+
+德立街的金鐘站一、二號位使用兩條獨立的士通道；龍匯道站設在中信大廈外西行路旁。太古廣場上落客取正義道接駁的柏暉徑四樓平台。金鐘道電車接續中環東、西行軌道，往灣仔方向延至本版圖界。行人天橋、港鐵出入口及商場平台各按樓層處理。[太古廣場交通資料](https://www.pacificplace.com.hk/zh-hk/locationandparking) · [香港電車東行線](https://hktramways.com/images/googleMap/HK-tram-route-map-EB.pdf) · [香港電車西行線](https://hktramways.com/images/googleMap/HK-tram-route-map-WB.pdf)
+
+力寶中心以兩座八角形塔樓及錯層外凸玻璃表現，遠東金融中心採金色窗帶，添馬政府總部保留中央開口。立法會綜合大樓、高等法院及霍士傑溫室使用簡化外觀，其他商廈及歷史建築按測繪輪廓及頂部標高建模。太古廣場的立面、天橋及平台樓層高度屬遊戲近似值。[香港公園](https://hkp.lcsd.gov.hk/en) · [添馬公園](https://www.lcsd.gov.hk/en/parks/tp/) · [立法會建築資料](https://www.legco.gov.hk/en/about-legco/history-art-and-architecture.html)
+
+## 青洲與小青洲
+
+兩島各自沿用 OpenStreetMap 的閉合海岸線，中間保留約 118 米寬的水道（遊戲岸線最短距離）。地形從地政總署五米數碼地形模型取樣，遊戲網格間距七米，岸邊八米內平滑銜接遊戲海面。山坡的植被與裸岩色彩為近似表現。地圖可分別搜尋「青洲」和「小青洲」，也接受「青州」、「小青州」及兩島英文名稱。[OpenStreetMap 青洲](https://www.openstreetmap.org/relation/16171714) · [OpenStreetMap 小青洲](https://www.openstreetmap.org/relation/16171715) · [地政總署數碼地形模型](https://www.landsd.gov.hk/tc/spatial-data/open-data/kf_dtm.html)
+
+## 中西區半山
+
+可駕駛範圍從薄扶林道、般咸道向東，接干德道、羅便臣道、馬己仙峽道、麥當勞道、梅道及寶雲道的行車段。西半山與中半山沿用同一個港島路網，從西營盤、中環及金鐘既有的士站上山。姻緣石及藍塘道位於本圖以東，司徒拔道以東的住宅區留待灣仔區擴圖。[香港政府地理資訊地圖](https://www.map.gov.hk/gm/) · [香港地方誌・姻緣石](https://www.gohk.gov.hk/tc/spots/spot_detail.php?spot=Lovers%27+Rock)
+
+道路走向與單行方向取自 OpenStreetMap，另比對運輸署道路中心線。地形採用地政總署數碼地形模型及正射影像，房屋採用建築物輪廓及標高。己連拿利附近的疊層步道、波老道橋及羅便臣道合流處按遊戲車寬及淨空校正，垂直尺寸為近似。地圖目的地使用可駛抵的道路。些利街的扶梯及寶雲道限制車輛的步行段保留為行人設施。[運輸署半山自動扶梯資料](https://www.td.gov.hk/en/transport_in_hong_kong/pedestrians/hillside_escalator/) · [香港空間數據共享平台](https://portal.csdi.gov.hk/)
+
+香港大學本部大樓、甘棠第、舊英童學校及堅道明愛大廈等按原址製作。明愛徐誠斌學院標示堅道舊址。香港大學鐘樓、教堂十字形屋頂和歷史建築立面均作簡化。山頂纜車屬獨立鐵路，用軌道和中途站牌表示；街頭雙層電車沿現有北岸走廊行駛。[古蹟辦港大文物徑](https://www.amo.gov.hk/tc/heritage-trails/hku-heritage-sights-and-sites/hku-heritage/index.html) · [古蹟辦甘棠第](https://www.amo.gov.hk/tc/historic-buildings/monuments/hong-kong-island/monuments_98/index.html) · [山頂纜車路線](https://www.td.gov.hk/filemanager/en/content_13/peaktram_e.pdf) · [香港電車路線圖](https://www.hktramways.com/tc/interactive-map)

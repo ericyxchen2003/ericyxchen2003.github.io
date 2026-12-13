@@ -12,7 +12,10 @@
   const greenEnd = redAmberSeconds + greenSeconds, amberEnd = greenEnd + amberSeconds;
 
   function create(map) {
-    const incoming = new Map(), neighbours = new Map(), edges = [], heads = [], groups = [], corridors = new Map();
+    const incoming = new Map(), neighbours = new Map(), heads = [], groups = [], corridors = new Map();
+    const diagonals=map.diagonalCrossings || [], centres=new Set(diagonals.map(path=>idOf(path[1])));
+    const signalPoints = new Map((map.nodes?.signals || []).map(p=>[idOf(p),p]));
+    for(const path of diagonals)signalPoints.set(idOf(path[1]),path[1]);
     const paint = map.pedestrianCrossings;
     const crossings = paint ? paint.filter(s=>s.kind==='yellow'||s.kind==='studs')
       : (map.nodes?.crossings || []).map(([x,z])=>({x,z}));
@@ -22,12 +25,12 @@
       const dx = (b[0]-a[0])/len, dz = (b[1]-a[1])/len;
       const width = road.one ? road.w : road.w / 2, side = road.one ? 0 : road.w / 4;
       const e = { a, b, road, len, dx, dz, width, side };
-      edges.push(e);
       const end = idOf(b);
       if (!incoming.has(end)) incoming.set(end, []);
       incoming.get(end).push(e);
       for (const [p, other] of [[a,b],[b,a]]) {
         const k = idOf(p);
+        if (!signalPoints.has(k)) continue;
         if (!neighbours.has(k)) neighbours.set(k, new Set());
         neighbours.get(k).add(idOf(other));
       }
@@ -70,9 +73,6 @@
       const yaw=bearing*Math.PI/180;
       return [idOf([x,z]), { dx:Math.sin(yaw), dz:-Math.cos(yaw) }];
     }));
-    const diagonals=map.diagonalCrossings || [], centres=new Set(diagonals.map(path=>idOf(path[1])));
-    const signalPoints = new Map((map.nodes?.signals || []).map(p=>[idOf(p),p]));
-    for(const path of diagonals)signalPoints.set(idOf(path[1]),path[1]);
     for (const p of signalPoints.values()) {
       const ends = incoming.get(idOf(p));
       if (!ends?.length) continue;
@@ -163,6 +163,11 @@
       group.offset=(positionSeed%previousCycle)/previousCycle*group.cycle;
       groups.push(group);
     }
+    // Only heads, groups and their approach corridors are needed during a drive.
+    incoming.clear();
+    neighbours.clear();
+    sites.length=0;
+    clusters.clear();
     // Start partway into the cycle, so the departure road demonstrates a stop and release.
     let clock=25;
     function timing(h) {

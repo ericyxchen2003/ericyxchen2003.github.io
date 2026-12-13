@@ -1,9 +1,6 @@
 /* Navigation and collisions are resident. Visual assets follow the vehicle or inspector. */
 window.HKScenery=(()=>{
   const SPAN=200, drivingRadius=410, key=(x,z)=>Math.floor(x/SPAN)+','+Math.floor(z/SPAN);
-  // Within this radius the desktop driver sees the full shop/fixture meshes.
-  // The same surveyed buildings continue in their skyline representation beyond it.
-  const desktopDetail=245;
   // Phones share a much smaller graphics budget with the browser tab.
   const compact=window.matchMedia?.('(pointer: coarse)').matches && Math.min(innerWidth,innerHeight)<=820;
   const phoneProfiles={
@@ -30,13 +27,45 @@ window.HKScenery=(()=>{
     const {scale,pixels}=phoneProfiles[phoneQuality];
     return Math.min(native,scale,Math.sqrt(pixels/(width*height)));
   }
+  // Lower only the 3D backing buffer after sustained missed frames.
+  // Ignore loading, background tabs and pauses. Recovery is deliberately
+  // slower, with longer backoff if a higher scale proves unsustainable.
+  function frameBudget(){
+    let scale=1,elapsed=0,slow=0,frames=0,good=0,cooldown=0,recovery=9;
+    function sample(dt,active){
+      if(compact)return false;
+      if(!active||dt<=0||dt>.15){
+        elapsed=slow=frames=good=0;
+        return false;
+      }
+      if(cooldown>0){cooldown-=dt;return false;}
+      elapsed+=dt;frames++;
+      if(dt>.021)slow++;
+      if(elapsed<1.25)return false;
+      const previous=scale;
+      if(slow>frames*.24){
+        scale=Math.max(.7,scale-.1);good=0;
+      }else if(slow<frames*.035){
+        good+=elapsed;
+        if(good>=recovery&&scale<1){
+          scale=Math.min(1,scale+.1);good=0;
+          recovery=Math.min(60,recovery*2);
+        }
+      }else good=0;
+      elapsed=slow=frames=0;
+      if(Math.abs(scale-previous)<.01)return false;
+      cooldown=1.25;
+      return true;
+    }
+    return {sample,ratio:(w,h)=>renderRatio(w,h)*scale};
+  }
   const smoothDriving=()=>compact&&phoneQuality==='smooth';
   const url=(file,mime='image/webp',fallback='scenery/'+file)=>{
     const node=document.getElementById('asset-'+file);
     return node?'data:'+mime+';base64,'+node.textContent:fallback;
   };
   async function loadOverviews(pages){
-    const atlas=new Image();atlas.src=url('region-overviews.webp');
+    const atlas=new Image();atlas.src=url('region-overviews.webp','image/webp','scenery/region-overviews.webp?v=970bfd433d0df6e8');
     try{await atlas.decode();}
     catch{
       // Older multi-file installs may still have only the individual sheets.
@@ -53,27 +82,22 @@ window.HKScenery=(()=>{
   }
   const roofs=['ground','north','mong-kok','tai-kok-tsui','west-kowloon','hung-hom','to-kwa-wan',
     'kowloon-city','kowloon-tong','kai-tak','sham-shui-po','shek-kip-mei','cheung-sha-wan','lai-chi-kok','stonecutters','lok-fu','wong-tai-sin','diamond-hill','tsz-wan-shan','ngau-chi-wan','kennedy-town'];
-  const distanceToCell=(o,x,z)=>Math.hypot(Math.max(0,Math.abs(x-o.x)-o.half),Math.max(0,Math.abs(z-o.z)-o.half));
+  function distanceToCell(o,x,z){
+    const dx=Math.max(0,Math.abs(x-o.x)-o.half),dz=Math.max(0,Math.abs(z-o.z)-o.half);
+    return Math.sqrt(dx*dx+dz*dz);
+  }
   function districtPhotos(overviews,prepareTexture){
     const sheets=overviews.map((preview,i)=>{
       const base=new THREE.Texture(preview);base.colorSpace=THREE.SRGBColorSpace;base.anisotropy=4;base.needsUpdate=true;
-      const roofFile=roofs[i]+'.jpg';
-      // A driver at pavement level sees only small roof projections. Keep the
-      // original survey image for the map inspector and older embedded builds.
-      const driveRoof=i<5&&!document.getElementById('asset-'+roofFile)?'drive-roof-'+i+'.webp':null;
-      return {preview,base,file:HK_GROUND_TILES[i].base,roofFile,driveRoof,distance:Infinity,
+      return {preview,base,file:HK_GROUND_TILES[i].base,roofFile:roofs[i]+'.jpg',distance:Infinity,
         ground:{},roof:{},material:null};
     });
     let jobs=0,revision=0;
     function request(sheet,roof){
       const slot=roof?sheet.roof:sheet.ground;
       jobs++;slot.pending=true;const image=new Image();
-      const variant=slot.variant;
-      image.src=roof?(variant?url(variant):url(sheet.roofFile,'image/jpeg',sheet.roofFile)):url(sheet.file);
-      image.decode().then(()=>{if(slot.wanted&&slot.variant===variant)slot.ready=image;},()=>{
-        if(variant)sheet.driveRoof=null;
-        else slot.retry=performance.now()+3000;
-      })
+      image.src=roof?url(sheet.roofFile,'image/jpeg',sheet.roofFile):url(sheet.file);
+      image.decode().then(()=>{if(slot.wanted)slot.ready=image;},()=>{slot.retry=performance.now()+3000;})
         .finally(()=>{jobs--;slot.pending=false;});
     }
     function use(sheet,roof,image){
@@ -102,13 +126,14 @@ window.HKScenery=(()=>{
         for(const roof of [false,true]){
           if(roof&&(compact||!sheet.material))continue;
           const slot=roof?sheet.roof:sheet.ground;
-          const variant=roof&&!inspecting?sheet.driveRoof:null;
-          if(slot.variant!==variant){slot.variant=variant;slot.active=false;slot.ready=null;}
           const range=roof?radius+180:Math.max(radius+320,compact?900:1500);
-          slot.wanted=smooth?sheet===nearest:sheet.distance<range+(slot.active?300:0);
+          // Driving already has the aligned district base under each roof.
+          // Only the overhead inspector needs a second, full-resolution image.
+          // Clear wanted on exit even while decode is still in flight.
+          slot.wanted=(!roof||inspecting)&&(smooth?sheet===nearest:sheet.distance<range+(slot.active?300:0));
           if(!slot.wanted){
             slot.ready=null;
-            if(slot.active||roof&&slot.texture){use(sheet,roof,null);slot.active=false;}
+            if(slot.active){use(sheet,roof,null);slot.active=false;}
           }else if(!slot.active)candidates.push({sheet,slot,roof,rank:sheet.distance+(roof?280:0)});
         }
       }
@@ -124,9 +149,63 @@ window.HKScenery=(()=>{
     }
     return {sheets,update,get revision(){return revision;}};
   }
+  // Preserve world coordinates and UVs. Only normalised attributes can be
+  // packed: bright additive lights sometimes exceed 1 and must stay float.
+  function packStatic(geometry){
+    const {normal,color}=geometry.attributes;
+    if(normal?.array instanceof Float32Array&&normal.itemSize===3&&normal.count>=128){
+      const a=normal.array,packed=new Int16Array(a.length);
+      for(let i=0;i<a.length;i++)packed[i]=Math.round(a[i]*32767);
+      geometry.setAttribute('normal',new THREE.BufferAttribute(packed,3,true));
+    }
+    if(color?.array instanceof Float32Array&&color.itemSize===3&&color.count>=128){
+      const a=color.array,packed=new Uint16Array(a.length);
+      for(let i=0;i<a.length;i++){
+        if(!(a[i]>=0&&a[i]<=1))return;
+        packed[i]=Math.round(a[i]*65535);
+      }
+      geometry.setAttribute('color',new THREE.BufferAttribute(packed,3,true));
+    }
+  }
+  // Many hand-built landmarks emit two triangles for each pane or panel.
+  // Share identical corners inside each pair. Keep the original triangle
+  // order so all existing level-of-detail draw ranges still work.
+  function indexPanels(g){
+    const {position,normal,color}=g.attributes;
+    if(g.index||!position||position.count<1024||!normal||!color||
+       Object.keys(g.attributes).length!==3||Object.keys(g.morphAttributes).length)return;
+    const attrs=[position,normal,color],count=position.count;
+    if(attrs.some(a=>a.itemSize!==3||a.count!==count||a.isInterleavedBufferAttribute))return;
+    const p=position.array,n=normal.array,c=color.array;
+    const same=(a,i,j)=>a[i]===a[j]&&a[i+1]===a[j+1]&&a[i+2]===a[j+2];
+    const indices=count<65535?new Uint16Array(count):new Uint32Array(count);
+    let used=0;
+    for(let i=0;i<count;i++){
+      let match=-1;
+      // Compare only with the preceding triangle, including across strips.
+      const end=i-i%3;
+      for(let j=end-3;j>=0&&j<end;j++){
+        if(same(p,i*3,j*3)&&same(n,i*3,j*3)&&same(c,i*3,j*3)){match=indices[j];break;}
+      }
+      indices[i]=match<0?used++:match;
+    }
+    if(used>count*.85)return;
+    for(const name of ['position','normal','color']){
+      const {array,normalized}=g.attributes[name],out=new array.constructor(used*3);
+      let next=0;
+      for(let i=0;i<count;i++){
+        if(indices[i]!==next)continue;
+        out[next*3]=array[i*3];out[next*3+1]=array[i*3+1];out[next*3+2]=array[i*3+2];next++;
+      }
+      g.setAttribute(name,new THREE.BufferAttribute(out,3,normalized));
+    }
+    g.setIndex(new THREE.BufferAttribute(indices,1));
+  }
   function removeGroup(group){
     if(!group)return;
     group.removeFromParent();
+    // A streamed block can also be cancelled before it joins the scene.
+    group.userData?.releaseBoards?.();
     group.traverse(o=>{
       if(o.isInstancedMesh)o.dispose();
       if(o.isMesh&&!o.geometry.userData.shared)o.geometry.dispose();
@@ -136,7 +215,7 @@ window.HKScenery=(()=>{
     const cells=new Map(),tiles=[],groundMeshes=[],detailedGround=new Set(),gpu=new THREE.TextureLoader();
     const preparedBases=new WeakSet();
     let uploaded=false;
-    let textureJobs=0,stamp=-1,revision=0,previousInspectionRadius,previousSmooth;
+    let textureJobs=0,stamp=-1,revision=0,previousInspectionRadius,previousSmooth,skyWait=0;
     function bucket(x,z){
       const k=key(x,z);
       if(!cells.has(k)){
@@ -153,7 +232,17 @@ window.HKScenery=(()=>{
     }
     // The mirror is 80 pixels tall. Use the existing edge-matched terrain
     // overview beyond the adjacent street, keeping portal cut-outs untouched.
+    // Keep the detailed meshes warm, but send just one representation
+    // to the GPU. A missing skyline must never hide a whole building.
+    function setDetail(c, enabled){
+      if(!c.group||!c.sky)return;
+      c.group.visible=enabled;
+      c.sky.visible=!enabled;
+    }
     function mirrorTerrain(eye){
+      for(const c of nearbyCells){
+        if(c.group&&c.sky)setDetail(c,c.detailed&&(!eye||distanceToCell(c,eye.x,eye.z)<105));
+      }
       for(const g of detailedGround){
         const overview=eye!==null&&distanceToCell(g,eye.x,eye.z)>90;
         g.overview.visible=overview;g.detail.visible=!overview;
@@ -185,8 +274,31 @@ window.HKScenery=(()=>{
       group.updateMatrixWorld(true);
       group.matrixWorldAutoUpdate=false;
     }
+    function releaseTile(t){
+      t.wanted=false;
+      if(t.loaded){t.mat.map=t.base;t.loaded.dispose();t.loaded=null;revision++;}
+      if(t.ready){t.ready.dispose();t.ready=null;textureJobs--;}
+      // A pending decode owns its job until the load callback sees wanted=false.
+    }
+    function releaseGround(g){
+      detailedGround.delete(g);scene.remove(g.detail);g.detail.geometry.dispose();
+      g.detail=null;g.overview.visible=true;revision++;
+    }
     async function prepareDeparture(x,z){
-      const smooth=smoothDriving(),radius=smooth?140:compact?205:desktopDetail;
+      const smooth=smoothDriving(),radius=smooth?140:compact?205:drivingRadius;
+      // For a long rank transfer, retire the old neighbourhood before building
+      // the next skyline. Keep the ordinary turn buffers for short transfers.
+      if(compact&&Number.isFinite(lastX)&&Math.hypot(x-lastX,z-lastZ)>1000){
+        const far=smooth?750:1100;
+        for(const c of cells.values()){
+          if(distanceToCell(c,x,z)<=far)continue;
+          if(c.group||c.steps)release(c);
+          if(c.sky!==undefined){removeGroup(c.sky);c.sky=undefined;}
+        }
+        for(const t of tiles)if(distanceToCell(t,x,z)>far)releaseTile(t);
+        for(const g of detailedGround)if(distanceToCell(g,x,z)>far)releaseGround(g);
+        lastX=Infinity; // also refresh on a cancelled transfer
+      }
       if(photos){
         for(const s of photos.sheets)s.distance=Infinity;
         for(const t of tiles)t.sheet.distance=Math.min(t.sheet.distance,distanceToCell(t,x,z));
@@ -210,10 +322,10 @@ window.HKScenery=(()=>{
       removeGroup(c.group);
       c.group=null;if(c.sky)c.sky.visible=true;revision++;
     }
-    function update(x,z,dirX=0,dirZ=0,immediate=false,inspectionRadius){
+    function update(x,z,dirX=0,dirZ=0,immediate=false,inspectionRadius,budget=Infinity){
       // Hysteresis keeps blocks at an intersection resident through U-turns.
       const smooth=smoothDriving()&&inspectionRadius===undefined;
-      const radius=inspectionRadius??(smooth?140:compact?205:desktopDetail),extra=radius-drivingRadius;
+      const radius=inspectionRadius??(smooth?140:compact?205:drivingRadius),extra=radius-drivingRadius;
       const trim=previousInspectionRadius!==undefined&&(inspectionRadius===undefined||radius<previousInspectionRadius);
       previousInspectionRadius=inspectionRadius;
       const aimX=x+dirX,aimZ=z+dirZ,near=distanceToCell;
@@ -233,6 +345,9 @@ window.HKScenery=(()=>{
         const d=near(c,x,z),rank=Math.min(d,near(c,aimX,aimZ)+60);
         const far=smooth?rank>radius+80:d>830+extra&&near(c,aimX,aimZ)>670+extra;
         if((c.group||c.steps)&&(trim&&rank>=radius||far))release(c);
+        // Prefetch ahead, hold detail across a hysteresis band on turns.
+        c.detailed=inspectionRadius!==undefined||d<(compact?radius:320)+(c.detailed?75:0);
+        setDetail(c,c.detailed);
         if(!c.group&&rank<radius)queue.push([rank,c,d]);
         if(!c.group&&c.sky===undefined&&rank<skyRadius)distant.push([rank,c]);
         if(c.sky!==undefined&&d>skyRadius+200){
@@ -240,47 +355,44 @@ window.HKScenery=(()=>{
           c.sky=undefined;
         }
       }
+      const terrainRange=inspectionRadius??(smooth?150:compact?205:225);
       for(const g of refresh?groundMeshes:nearbyGround){
         const d=near(g,x,z);
-        if(g.steps&&d>radius+150){g.steps.return();g.steps=null;}
-        if(g.detail&&d>(smooth?240:Math.max(360,radius+120))){
-          detailedGround.delete(g);scene.remove(g.detail);g.detail.geometry.dispose();g.detail=null;g.overview.visible=true;revision++;
-        }
-        if(!g.detail&&d<(smooth?150:Math.max(245,radius)))ground.push([d,g]);
+        if(g.detail&&d>terrainRange+85)releaseGround(g);
+        if(!g.detail&&d<terrainRange)ground.push([d,g]);
       }
       ground.sort((a,b)=>a[0]-b[0]);
       const groundStart=performance.now();
-      const driveBudget=!compact&&inspectionRadius===undefined&&!immediate;
-      const groundBudget=driveBudget?1.1:3;
+      // Always allow progress on the nearest block, even on a slow CPU.
+      const deadline=Math.min(groundStart+3.5,Math.max(groundStart+.6,budget));
       for(const [d,g] of ground){
-        if(performance.now()-groundStart>groundBudget && !(immediate&&d<100))break;
-        g.steps??=g.build();
-        let part;
-        do{part=g.steps.next();}while(!part.done&&(immediate&&d<100||performance.now()-groundStart<groundBudget));
-        if(!part.done)break;
-        g.steps=null;g.detail=part.value;detailedGround.add(g);g.overview.visible=false;revision++;
+        if(performance.now()>=deadline && !(immediate&&d<100))break;
+        g.detail=g.build();detailedGround.add(g);g.overview.visible=false;revision++;
       }
       queue.sort((a,b)=>a[0]-b[0]);
-      const start=performance.now();
-      const blockDeadline=driveBudget?groundStart+2.8:start+3.5;
       for(const [,c,d] of queue){
-        if(performance.now()>blockDeadline&&!(immediate&&d<130))break;
+        if(performance.now()>=deadline&&!(immediate&&d<130))break;
         c.steps??=build(c);
         let step;
         do{
           step=c.steps.next();
           if(step.done)break;
-        }while(immediate&&d<130||performance.now()<blockDeadline);
+        }while(immediate&&d<130||performance.now()<deadline);
         if(!step.done)break;
         c.steps=null;
         const group=step.value;group.name='街景 '+key(c.x,c.z);addStaticBlock(group);c.group=group;
-        if(c.sky)c.sky.visible=false;revision++;
+        setDetail(c,c.detailed);revision++;
       }
       distant.sort((a,b)=>a[0]-b[0]);
-      const skyDeadline=Math.min(performance.now()+1.5,groundStart+5);
-      for(const [,c] of distant){
+      const skyDeadline=Math.min(performance.now()+1.5,deadline+.5);
+      // Give distant cells a bounded deferral if nearby detail used this
+      // frame's budget. Never hold up an approaching or inspected block.
+      for(const [rank,c] of distant){
         if(c.group)continue;
-        addSky(c);
+        if(!immediate&&inspectionRadius===undefined&&rank>radius+100&&performance.now()>=skyDeadline&&skyWait<2){
+          skyWait++;break;
+        }
+        addSky(c);skyWait=0;
         if(performance.now()>=skyDeadline)break;
       }
       // Unlimited building detail does not need every high-resolution ground photo resident.
@@ -304,11 +416,10 @@ window.HKScenery=(()=>{
         if(t.sheet)t.sheet.distance=Math.min(t.sheet.distance,rank);
         if(d<800&&d<baseDistance&&!preparedBases.has(t.base)){nextBase=t.base;baseDistance=d;}
         t.wanted=smooth?closest.has(t):rank<560+terrainExtra||(!trim&&t.loaded&&d<950+terrainExtra);
-        if(!t.wanted&&t.loaded){t.mat.map=t.base;t.loaded.dispose();t.loaded=null;revision++;}
+        if(!t.wanted){releaseTile(t);continue;}
         if(t.ready){
-          if(!t.wanted){t.ready.dispose();t.ready=null;textureJobs--;}
-          else if(rank<tileDistance){nextTile=t;tileDistance=rank;}
-        }else if(t.wanted&&!t.loaded&&!t.pending&&performance.now()>=t.retry)images.push([rank,t]);
+          if(rank<tileDistance){nextTile=t;tileDistance=rank;}
+        }else if(!t.loaded&&!t.pending&&performance.now()>=t.retry)images.push([rank,t]);
       }
       // Warm the surroundings in every direction. Commit only one photo per
       // update, even if four decodes finish together while the player turns.
@@ -328,5 +439,5 @@ window.HKScenery=(()=>{
     }
     return {bucket,putTerrain,putGround,prepareDeparture,update,mirrorTerrain,get uploaded(){return uploaded;},get stats(){return {blocks:cells.size,active:[...cells.values()].filter(c=>c.group).length,terrain:tiles.filter(t=>t.loaded).length,terrainTotal:tiles.length,revision};}};
   }
-  return {create,url,loadOverviews,districtPhotos,drivingRadius,compact,removeGroup,renderRatio,setPhoneQuality,get smoothDriving(){return smoothDriving();},get phoneQuality(){return phoneQuality;}};
+  return {create,url,loadOverviews,districtPhotos,drivingRadius,compact,packStatic,indexPanels,removeGroup,renderRatio,frameBudget,setPhoneQuality,get smoothDriving(){return smoothDriving();},get phoneQuality(){return phoneQuality;}};
 })();

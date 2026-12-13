@@ -149,7 +149,7 @@ window.HKRoadTiles = (() => {
     g.setAttribute('position', new THREE.BufferAttribute(position, 3));
     g.setAttribute('color', new THREE.BufferAttribute(color, 3));
     g.setIndex(new THREE.BufferAttribute(index, 1));
-    g.computeVertexNormals(); g.computeBoundingSphere();
+    g.computeVertexNormals(); HKScenery.packStatic(g); g.computeBoundingSphere();
     const mesh = new THREE.Mesh(g, material);
     mesh.receiveShadow = true; scene.add(mesh);
     for (let i = 0; i < reflectors.length; i += 4) {

@@ -10,7 +10,6 @@
     const hired=()=>taxi.phase==='hired';
     const signals=HKSignals.create(map);
     let world, preparing, resumePreparation;
-    let explorer; // @dev-only
     const menu=$('titleMenu'),loading=$('loading');
     const film=$('menuFilm'),motionButton=$('menuMotion'),reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
     let motionOverride=null;
@@ -19,7 +18,14 @@
       const label=enabled?'暫停背景動畫':'播放背景動畫';
       motionButton.title=label;motionButton.setAttribute('aria-label',label);
       motionButton.querySelector('use').setAttribute('href',enabled?'#i-pause':'#i-play');
-      if(menu.hidden||menu.inert||document.hidden||!enabled){film.pause();return;}
+      if(menu.hidden||menu.inert||document.hidden||!enabled){
+        film.pause();
+        // A manually enabled movie need not keep decoded frames throughout the drive.
+        if(menu.hidden&&HKScenery.compact&&film.hasAttribute('src')){
+          film.classList.remove('ready');film.removeAttribute('src');film.load();
+        }
+        return;
+      }
       if(!film.hasAttribute('src'))film.src=HKScenery.url(film.dataset.src,'video/mp4',film.dataset.src);
       film.play().catch(error=>{
         if(error.name==='NotAllowedError'){motionOverride=false;syncMenuFilm();}
@@ -132,10 +138,9 @@
       return result.resetElsewhere;
     }
     function resetToMenu(message){
-      explorer?.leave(); // @dev-only
       started=false;savedMinute=null;
       dayClock.startAt(HKDayCycle.defaultStart);
-      service.clear();setGuideStand(null);sim.reset();arrived=false;
+      service.clear();service.setExploring(false);setGuideStand(null);sim.reset();arrived=false;
       applyVehicle();
       restDialog.close();clearDialog.close();loading.hidden=true;
       showWallet();showMenu();$('saveNotice').textContent=message;
@@ -191,11 +196,26 @@
       }
       const actions=document.createElement('div');actions.className='panelActions';$('panelBody').append(actions);
       addButton('繼續駕駛','primary',closePanel,actions);
+      const toggle=addButton('探索模式','explore-switch',()=>{
+        if(panel!=='pause'||!service.setExploring(!taxi.exploring))return;
+        showMode();hud();
+      },actions);
+      toggle.setAttribute('role','switch');
+      toggle.setAttribute('aria-label','探索模式');
+      toggle.setAttribute('aria-describedby','exploreNote');
+      const note=document.createElement('small');note.id='exploreNote';toggle.append(note);
+      function showMode(){
+        toggle.disabled=hired();
+        toggle.setAttribute('aria-checked',String(taxi.exploring));
+        note.textContent=hired()?'載客中，送達後才可開啟。':
+          (taxi.phase==='waiting'?'開啟後會取消候客。\n':'')+
+          '不接單、免罰款，可穿過路旁設施。\n車租、西隧費及傳送費照常收取。';
+      }
+      showMode();
       const guide=addButton('駕駛操作指南','subbtn',openHelp,actions);
       addButton('街區地圖','subbtn',openMap,actions);
       const garage=addButton('車庫','subbtn',openGarage,actions);
       addButton('主選單','subbtn',showMenu,actions);
-      explorer?.addEntry(actions); // @dev-only
       if(HKScenery.compact){
         const control=qualityControl.cloneNode(true);control.removeAttribute('id');
         bindQuality(control.querySelector('select'));actions.append(control);
@@ -294,7 +314,15 @@
       hud();$('game').focus({preventScroll:true});
     };
     function maintainRankRoute(dt){
-      if(!guideStand||hired()||service.withinBay(guideStand))return;
+      if(!guideStand||hired())return;
+      if(service.withinBay(guideStand)){
+        // An explorer can leave a visited rank without being routed back to it.
+        if(taxi.exploring&&!guideVehicle){
+          if(sim.route?.target===guideStand)sim.cancelRoute();
+          setGuideStand(null);
+        }
+        return;
+      }
       rankRetry=Math.max(0,rankRetry-dt);
       const r=sim.route,s=sim.state;
       const leftArrival=s.layer!==guideStand.layer||Math.hypot(s.x-guideStand.x,s.z-guideStand.z)>9;
@@ -329,8 +357,9 @@
             detail='請保持停車，等候乘客上車。';
           }else if(!parked)detail='請在 TAXI 候客位停定。';
           else if(guideVehicle&&stand===guideStand)detail='選「換車」以使用 '+guideVehicle.name+'。';
+          else if(taxi.exploring)detail='探索中 · 在暫停選單關閉探索模式即可候客。';
         }else{
-          title='前往'+stand.name+(guideVehicle?'換車':'載客或休息');
+          title='前往'+stand.name+(guideVehicle?'換車':taxi.exploring?'':'載客或休息');
           const matching=r?.target===stand;
           if(matching){
             // The navigation line ends at the street centre. In the final
@@ -357,11 +386,13 @@
         estimate=fees.join(' · ');
       }
       $('rankGuide').hidden=!title;
+      $('rankGuide').classList.toggle('explore-bay',taxi.exploring&&!!parked&&!guideVehicle);
       for(const [id,value] of [['guideStandName',title],['guideStandDistance',metric],['guideStandEstimate',estimate],['guideStandAction',detail]]){
         if($(id).textContent!==value)$(id).textContent=value;
       }
       $('rankActions').hidden=!parked;
       const waitBtn=$('waitBtn');
+      if(waitBtn.hidden!==taxi.exploring)waitBtn.hidden=waitBtn.disabled=taxi.exploring;
       if(waitBtn.getAttribute('aria-pressed')!==String(waiting)){
         waitBtn.setAttribute('aria-pressed',String(waiting));
         waitBtn.textContent=waiting?'取消候客':'開始候客';
@@ -395,7 +426,7 @@
         if(handleExternalReset(result))return;
       }catch(error){
         console.error(error);
-        HKFull.releaseDeparture();panel='map';menu.hidden=started;$('hud').hidden=!started;$('world').inert=!started;
+        panel='map';menu.hidden=started;$('hud').hidden=!started;$('world').inert=!started;
         $('overlay').hidden=false;loading.hidden=true;
         const status=$('panelBody').querySelector('.dm-distance');
         if(status){status.setAttribute('role','alert');status.textContent='暫時未能載入站點，請再試一次。';}
@@ -404,7 +435,6 @@
         if(started){blockedFrames=2;prev=performance.now();frameId=requestAnimationFrame(tick);}
         return;
       }
-      HKFull.releaseDeparture();
       if(result.insufficientFunds||result.checkpointChanged){
         loading.hidden=true;menu.hidden=started;$('hud').hidden=!started;$('world').inert=!started;
         showWallet();openMap({changeTo});
@@ -416,7 +446,10 @@
       }
       dayClock.startAt(result.record.minute);savedMinute=Math.floor(dayClock.totalMinutes);
       applyVehicle();
-      service.clear();sim.reset(stand);sim.navigate(stand,stand.anchor);setGuideStand(stand,changeTo);world.resetCamera();arrived=false;
+      service.clear();sim.reset(stand);
+      if(taxi.exploring&&!changeTo)setGuideStand(null);
+      else{sim.navigate(stand,stand.anchor);setGuideStand(stand,changeTo);}
+      world.resetCamera();arrived=false;
       $('saveNotice').textContent='';startDrive();
       toast('已抵達起點 · '+stand.name);
       settled(result);
@@ -442,7 +475,7 @@
       }
       const transfers=hired()?null:service.standTransfers();
       districtMap.open($('panelBody'),{close:closePanel,departStand:stand=>departStand(stand,transfers?.price(stand)??null,null,changeTo,transfers?.crossHarbour(stand)),
-        forVehicleChange:!!changeTo,hired:hired(),nearest:transfers?.nearest,price:transfers?.price,crossHarbour:transfers?.crossHarbour,balance:()=>wallet.balance,navigate:place=>{
+        forVehicleChange:!!changeTo,hired:hired(),exploring:taxi.exploring,nearest:transfers?.nearest,price:transfers?.price,crossHarbour:transfers?.crossHarbour,balance:()=>wallet.balance,navigate:place=>{
         if(hired())return false;
         const r=sim.navigate(place);
         if(!r)return false;
@@ -518,7 +551,6 @@
     window.addEventListener('blur',clearInputs);document.addEventListener('visibilitychange',()=>{
       clearInputs();
       if(document.hidden)saveDriving();
-      if(explorer?.active)return; // @dev-only
       if(document.hidden&&menu.hidden&&!panel)openPause();
     });
     $('world').addEventListener('wheel',e=>{e.preventDefault();if(!panel)world.zoomBy(Math.exp(Math.max(-.15,Math.min(.15,e.deltaY*.003))));},{passive:false});
@@ -540,34 +572,47 @@
     const metres=m=>distanceNumber.format(m)+' m';
     const waitTime=seconds=>Math.floor(seconds/60)+':'+String(Math.floor(seconds)%60).padStart(2,'0');
     let shownPhase,shownFare;
+    const districtName=document.querySelector('.district b'),districtEn=document.querySelector('.district span');
+    function hudText(node,value){
+      const text=String(value);
+      if(node.textContent!==text)node.textContent=text;
+    }
     function hud(){
       const time=HKDayCycle.format(dayClock.minutes);
       if($('gameTime').textContent!==time)$('gameTime').textContent=time;
       if(headlightSelect.value!==world.headlightMode||headlightControl.classList.contains('lit')!==world.headlightsOn)showHeadlights();
       shownPhase=taxi.phase;shownFare=taxi.fare;
-      const s=sim.state,v=Math.round(Math.abs(s.speed)*3.6);$('speed').textContent=v;$('gear').textContent=s.gear;$('streetName').textContent=s.roadName;$('streetEn').textContent=s.roadEn;
-      $('odo').innerHTML=(s.odometer/1000).toFixed(2)+' <small>km</small>';bars.forEach((el,i)=>el.classList.toggle('on',i<Math.ceil(v/120*bars.length)));
+      // Read the map dimensions before changing text that can trigger layout.
+      if(panel!=='map')drawMiniMap();
+      const s=sim.state,v=Math.round(Math.abs(s.speed)*3.6);
+      hudText($('speed'),v);hudText($('gear'),s.gear);
+      hudText($('streetName'),s.roadName);hudText($('streetEn'),s.roadEn);
+      hudText($('odo').firstChild,(s.odometer/1000).toFixed(2)+' ');
+      bars.forEach((el,i)=>el.classList.toggle('on',i<Math.ceil(v/120*bars.length)));
       const inTaiKokTsui=window.HKTaiKokTsui && s.x < (s.z < -2850 ? -565 : -615) && s.z < -2085 && s.z > -3350;
       const cultural=window.HKWestKowloon&&s.x< -810&&s.z> -747;
       const westKowloon=window.HKWestKowloon&&s.x< -365&&s.z< -680&&s.z> -1600;
       const district=s.layer===-7?['西區海底隧道','WESTERN HARBOUR CROSSING']:window.HKKennedyTownGuide?.districtAt(s.x,s.z)??window.HKNgauChiWanGuide?.districtAt(s.x,s.z)??window.HKTszWanShanGuide?.districtAt(s.x,s.z)??window.HKDiamondHillGuide?.districtAt(s.x,s.z)??window.HKSanPoKongGuide?.districtAt(s.x,s.z)??window.HKWongTaiSinGuide?.districtAt(s.x,s.z)??window.HKLokFuGuide?.districtAt(s.x,s.z)??window.HKStonecuttersGuide?.districtAt(s.x,s.z)??window.HKLaiChiKokGuide?.districtAt(s.x,s.z)??window.HKCheungShaWanGuide?.districtAt(s.x,s.z)??window.HKShekKipMeiGuide?.districtAt(s.x,s.z)??window.HKShamShuiPoGuide?.districtAt(s.x,s.z)??window.HKKaiTakGuide?.districtAt(s.x,s.z)??window.HKKowloonTongGuide?.districtAt(s.x,s.z)??window.HKKowloonCityGuide?.districtAt(s.x,s.z)??window.HKHoManTinGuide?.districtAt(s.x,s.z)??window.HKToKwaWanGuide?.districtAt(s.x,s.z)??(window.HKHungGuide?.districtAt(s.x,s.z))??(cultural?['西九文化區','WEST KOWLOON CULTURAL DISTRICT']:westKowloon?['西九龍','WEST KOWLOON']:inTaiKokTsui?['大角咀','TAI KOK TSUI']:s.z>-955?['尖沙咀','TSIM SHA TSUI']:s.z>-1490?['佐敦','JORDAN']:s.z>-2140?['油麻地','YAU MA TEI']:s.z>-2950?['旺角','MONG KOK']:['太子','PRINCE EDWARD']);
-      document.querySelector('.district b').textContent=district[0];document.querySelector('.district span').textContent=district[1];
+      hudText(districtName,district[0]);hudText(districtEn,district[1]);
       const signal=world.currentSignal;
       $('signalHUD').hidden=!signal;
       if(signal){
         const text={red:'紅燈 · 停車',amber:'黃燈 · 準備停車',redAmber:'紅黃燈 · 保持停車',green:'綠燈 · 可以通行'};
-        $('signalTower').dataset.phase=signal.phase;$('signalAdvice').textContent=text[signal.phase];
-        $('signalMetres').textContent=Math.max(0,Math.round(signal.distance));$('signalHUD').dataset.phase=signal.phase;
+        if($('signalHUD').dataset.phase!==signal.phase){
+          $('signalTower').dataset.phase=signal.phase;$('signalHUD').dataset.phase=signal.phase;
+        }
+        hudText($('signalAdvice'),text[signal.phase]);
+        hudText($('signalMetres'),Math.max(0,Math.round(signal.distance)));
       }
-      if(panel!=='map')drawMiniMap();
       const waiting=taxi.phase==='waiting',receipt=taxi.phase==='receipt',money=HKWallet.format(receipt?taxi.totalFare:taxi.fare);
       updateTask();
-      $('taxiBadge').textContent=hired()?'載客':waiting?'候客':'空車';
+      hudText($('taxiBadge'),taxi.exploring?'探索':hired()?'載客':waiting?'候客':'空車');
+      $('taxiBadge').classList.toggle('exploring',taxi.exploring);
       $('taxiReadout').hidden=!hired()&&!receipt;
-      $('taxiCaption').textContent=receipt?'本程車資':'跳錶車資';
-      $('taxiValue').textContent=money;
+      hudText($('taxiCaption'),receipt?'本程車資':'跳錶車資');
+      hudText($('taxiValue'),money);
       $('referenceReadout').hidden=!hired()&&!receipt;
-      if(hired()||receipt)$('referenceValue').textContent=HKWallet.formatRange(taxi.minimumFare,taxi.referenceFare);
+      if(hired()||receipt)hudText($('referenceValue'),HKWallet.formatRange(taxi.minimumFare,taxi.referenceFare));
 
     }
     window.addEventListener('resize',()=>{blockedFrames=0;});
@@ -576,15 +621,16 @@
       return preparing;
     }
     async function prepareWorld(){
+      window.HK_BASE_GROUNDS=await HKScenery.loadOverviews(HK_GROUND_TILES);
+      const waitForSelection=()=>panel==='map'||panel==='departure'?undefined:
+        new Promise(resolve=>{resumePreparation=resolve;});
       const canvas=$('world');
-      await HKFull.start(canvas);
-      world=HKWorld.createUnityWorld(canvas,map,sim,signals,height);
-      explorer=window.HKExplorer?.connect({map,sim,world,atlas,wallet,showWallet,handleExternalReset,clearInputs,closePanel,canEnter:()=>started&&menu.hidden&&panel!=='rest'&&panel!=='departure'&&panel!=='garage',gameMinutes:()=>dayClock.minutes,resumeClock:()=>{prev=performance.now();}}); // @dev-only
+      const initializeDriver=await HKWorld.prepare(canvas,map,sim,signals,height,waitForSelection);
+      world=HKWorld.create(canvas,map,sim,signals,height,initializeDriver);
     }
     showWallet();loading.hidden=true;showMenu();
     function tick(now){
       const elapsed=Math.max(0,(now-prev)/1000),dt=Math.min(.10,elapsed);prev=now;
-      if(explorer?.active){explorer.frame();frameId=requestAnimationFrame(tick);return;} // @dev-only
       const input=held();
       if(!panel){
         dayClock.advance(elapsed);world.setTime(dayClock.minutes);
@@ -593,8 +639,8 @@
         maintainRankRoute(elapsed);
         if(event==='pickup'){setGuideStand(null);arrived=false;HKSound.pickup();toast('乘客已上車 · 前往'+taxi.target.name,4);}
         world.frame(dt,true,input.brake||input.handbrake,(keys.KeyQ?1:0)-(keys.KeyE?1:0)+dragLook);blockedFrames=0;
-        const redLightFine=world.redCrossed?HKTaxiService.drawFineCents():0;
-        if(world.redCrossed&&!redLightFine)toast('已越過紅燈停止線',2.4);
+        const redLightFine=world.redCrossed?service.fineCents():0;
+        if(world.redCrossed&&!taxi.exploring&&!redLightFine)toast('已越過紅燈停止線',2.4);
         const toll=service.tollThisStep;
         if(event==='complete')saveDriving(taxi.totalFare,taxi.fine,redLightFine,taxi.returnStand?.id,toll);
         else if(toll||redLightFine||Math.floor(dayClock.totalMinutes)!==savedMinute)saveDriving(0,0,redLightFine,undefined,toll);
@@ -605,7 +651,7 @@
       }
       if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)$('toast').classList.remove('show');}
       if(!panel&&!world.redCrossed&&sim.state.collision&&now-lastCollision>4200){
-        const message={traffic:'前方有車 · 請煞車',building:'已碰到建築 · 可倒車調整',water:'已到水邊',boundary:'已到地圖邊界',deck:'已到橋面邊緣',barrier:'已到地道護牆',headroom:'橋下空間不足 · 請倒車'};
+        const message={post:'已碰到路旁設施 · 可倒車調整',traffic:'前方有車 · 請煞車',building:'已碰到建築 · 可倒車調整',water:'已到水邊',boundary:'已到地圖邊界',deck:'已到橋面邊緣',barrier:'已到地道護牆',headroom:'橋下空間不足 · 請倒車'};
         toast(message[sim.state.collisionKind]);lastCollision=now;
       }
       frameId=requestAnimationFrame(tick);

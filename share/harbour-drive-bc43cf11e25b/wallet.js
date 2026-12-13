@@ -143,7 +143,6 @@ window.HKWallet = (() => {
       start(shift, shownMinute = state.minute, transferCents=0, expectedCheckpoint, checkpointStandId) {
         return settle(departure(shownMinute, shift),0,0,{transferCents,expectedCheckpoint,checkpointStandId});
       },
-      setBalance, // @dev-only
       selectVehicle(id, minute) {
         if (!vehicles.some(v => v.id === id)) throw new RangeError('Unknown taxi');
         return settle(minute, 0, 0, {nextVehicle:id});

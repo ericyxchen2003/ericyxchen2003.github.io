@@ -24,7 +24,7 @@ window.HKTaxiRankRows=[
   [201,"文化道","文化道","Cultural Drive",-1142.6,-608.9,"k984424585",[6, 6.85, 1, 2.88]],
   [202,"加連威老道","加連威老道近漆咸道南","Granville Rd. near Chatham Road S.",532.7,-476.2,1215181726,[4, 19.6, 1, 4.98]],
   [203,"漢口道","漢口道近海防道","Hankow Road near Haiphong Road",109.8,-154.9,100220097,[5, 40.6, 1, 3.33]],
-  [206,"尖沙咀中心・麼地道","麼地道介乎香格里拉酒店及尖沙咀中心","Mody Rd. between Shangrilla Hotel & TST Centre",732.9,-180.0,103020532,[1, 41.35, -1, 4.98]],
+  [206,"尖沙咀中心・麼地道","麼地道介乎香格里拉酒店及尖沙咀中心","Mody Rd. between Shangrilla Hotel & TST Centre",732.9,-180.0,103020532,[1, 31.75, -1, 4.98]],
   [207,"寧波街","寧波街與彌敦道交界","Ning Po St. J/W Nathan Rd.",119.6,-1166.3,149555146,[2, 26.35, -1, 3.33]],
   [209,"北海街","北海街近彌敦道","Pak Hoi Street near Nathan Road",115.8,-1302.5,102640448,[4, 36.1, -1, 3.33]],
   [210,"碧街","碧街介乎彌敦道及東方街","Pitt Street between Nathan Road and Tung Fong Street",101.0,-1987.1,99517936,[3, 10.6, -1, 3.33]],
@@ -81,7 +81,7 @@ if(window.HKCheungShaWan)HKTaxiRankRows.push(
   [160,'青山道・大南西街','青山道近大南西街','Castle Peak Road near Tai Nan West Street',-2187,-4707,'csw1064213930',[9,25.5,1,6]],
   [161,'長順街','長沙灣廣場外長順街','Cheung Shun Street outside Cheung Sha Wan Plaza',-2179,-4532,'csw1038154665',[2,19.9,1,4.5]],
   [162,'幸祥街','長沙灣幸祥街','Hang Cheung Street',-1659,-4445,'csw151705863',[2,40.7,-1,4.7]],
-  [163,'海麗邨','海麗邨公共運輸交匯處','Hoi Lai Estate Public Transport Interchange',-2318,-4010,'csw104289413',[4,3.1,1,2.97]],
+  [163,'海麗邨','海麗邨公共運輸交匯處','Hoi Lai Estate Public Transport Interchange',-2318,-4010,'csw104289413',[3,1.5,1,2.97]],
   [169,'集輝街','長沙灣集輝街','Tsap Fai Street',-1783,-4909,'skm151355612',[1,43.1,1,2.97]]
 );
 if(window.HKLaiChiKok)HKTaxiRankRows.push(

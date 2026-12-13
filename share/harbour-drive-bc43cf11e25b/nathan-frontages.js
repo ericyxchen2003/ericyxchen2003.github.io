@@ -298,10 +298,12 @@ window.HKFrontages=(()=>{
       for(const u of [lo,hi-.115])box(u,u+.115,-.25,H+.04,-.13,.12,frame);
       const doorW=lobby?Math.min(w*.64,3.05):Math.min(w*.36,1.36);
       const door=lobby?0:(seed%2?1:-1)*(w*.5-doorW*.5-.21);
-      const e0=door-doorW/2,e1=door+doorW/2,dd=lobby?-.98:-.68;
+      const e0=door-doorW/2,e1=door+doorW/2,dd=lobby?-.64:-.36;
       for(const [l,r] of [[lo+.105,e0-.07],[e1+.07,hi-.105]]){
         if(r-l<.28)continue;
-        images.quad(...front(l,r,.11,face-.06,deep+.024),white,interiors.uv[(lobby?'lobby':trade)+(seed%2)]);images.shopHours(hours);
+        // From a moving taxi most windows are viewed nearly edge-on. Set the
+        // display cases near the glass and keep the entrance recessed behind.
+        images.quad(...front(l,r,.11,face-.06,lobby?-.54:-.23),white,interiors.uv[(lobby?'lobby':trade)+(seed%2)]);images.shopHours(hours);
         const dh=['jewels','watch','optics'].includes(trade)?.54:.25;
         box(l,r,-.23,dh,-.54,.055,classic?'#726c5e':'#9e9786');
         box(l,r,dh,dh+.065,-.59,.08,trim);
@@ -310,17 +312,17 @@ window.HKFrontages=(()=>{
         box(l,r,.12,.18,-.13,.095,frame);
         if(r-l>2.6){const mid=lerp(l,r,.56);box(mid-.033,mid+.033,.18,face,-.10,.06,frame);}
         const lamps=Math.max(1,Math.floor((r-l)/1.15));
-        for(let k=0;k<lamps;k++){const u=lerp(l,r,(k+.5)/lamps);box(u-.12,u+.12,face-.12,face-.075,-.46,-.23,'#f0dab0');}
+        for(let k=0;k<lamps;k++){const u=lerp(l,r,(k+.5)/lamps);box(u-.12,u+.12,face-.12,face-.075,-.20,-.06,'#f0dab0');}
         if(['jewels','watch','bakery','optics'].includes(trade)){
           for(let k=0;k<Math.max(2,Math.round((r-l)/.65));k++){
             const u=lerp(l,r,(k+.5)/Math.max(2,Math.round((r-l)/.65)));
-            box(u-.11,u+.11,dh+.065,dh+.13,-.32,-.16,quiet?'#c2b295':'#b39973');
-            box(u-.053,u+.053,dh+.13,dh+.18,-.26,-.19,'#d6bb83');
+            box(u-.11,u+.11,dh+.065,dh+.13,-.20,-.04,quiet?'#c2b295':'#b39973');
+            box(u-.053,u+.053,dh+.13,dh+.18,-.16,-.09,'#d6bb83');
           }
         }
       }
       const doorBase=grounded(door,0)[1]-b.floor;
-      images.quad(...front(e0,e1,doorBase+.05,entryHigh,lobby?deep+.04:dd-.12),white,interiors.uv[trade+(seed%2)]);images.shopHours(hours);
+      images.quad(...front(e0,e1,doorBase+.05,entryHigh,dd-.12),white,interiors.uv[trade+(seed%2)]);images.shopHours(hours);
       box(e0,e1,doorBase-.07,doorBase+.11,dd-.02,dd+.05,frame);
       for(const side of [-1,1]){
         const u=door+side*doorW*.25;

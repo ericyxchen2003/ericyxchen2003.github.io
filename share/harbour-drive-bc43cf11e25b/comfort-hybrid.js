@@ -36,6 +36,7 @@ window.HKComfortHybrid=(()=>{
     geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
     geometry.setIndex(indices);geometry.computeVertexNormals();
     const bonnet=new THREE.Mesh(geometry,new THREE.MeshPhongMaterial({color:red,specular:0x444448,shininess:58}));
+    window.HKCityFinish?.vehicle(bonnet.material,'paint');
     bonnet.name='引擎蓋';return bonnet;
   }
   function createFenderMirror(side){
@@ -104,8 +105,18 @@ window.HKComfortHybrid=(()=>{
     }
     function surfaceFan(parts,uv,surface,col){
       const center=[0,1].map(k=>uv.reduce((sum,p)=>sum+p[k],0)/uv.length);
-      const p0=surface(...center);
-      uv.forEach((p,i)=>parts.tri(p0,surface(...p),surface(...uv[(i+1)%uv.length]),col));
+      // The glass is curved. Sample its tangent plane at each vertex so
+      // reflections stay continuous across the radial triangulation.
+      const tint=new THREE.Color(col);
+      const sample=([u,v])=>{
+        const du=new THREE.Vector3().fromArray(surface(u+.0001,v)).sub(new THREE.Vector3().fromArray(surface(u-.0001,v)));
+        const dv=new THREE.Vector3().fromArray(surface(u,v+.0001)).sub(new THREE.Vector3().fromArray(surface(u,v-.0001)));
+        return [...surface(u,v),...du.cross(dv).normalize().toArray()];
+      };
+      const origin=sample(center),points=uv.map(sample);
+      points.forEach((p,i)=>{
+        for(const vertex of [origin,p,points[(i+1)%points.length]])parts.put(...vertex,tint);
+      });
     }
     function fan(parts,points,col){
       const center=[0,1,2].map(i=>points.reduce((sum,p)=>sum+p[i],0)/points.length);
@@ -281,7 +292,14 @@ window.HKComfortHybrid=(()=>{
       outline(trim,side.map(([x,y])=>front(x,y,-.012)),.008,'#54595b',false);
     }
     marks.place('frontPlate',0,.452,-2.215,.298,.134,Math.PI);
+    trim.box(0,.694,2.201,.304,.179,.014,seal);
     marks.place('rearPlate',0,.694,2.212,.282,.159);
+    for(const sign of [-1,1]){
+      const strip=(y,h,col)=>trim.quad(rear(sign*.48,y,.009),rear(sign*.66,y,.009),
+        rear(sign*.66,y+h,.009),rear(sign*.48,y+h,.009),col);
+      strip(.405,.043,'#602332');strip(.416,.021,'#cd3740');
+      outline(trim,[0,.235,.48,.66,.738].map(x=>rear(sign*x,.484,.009)),.006,bumper,false);
+    }
     marks.place('seats',-.415,.684,2.199,.135,.103);marks.place('model',.40,.623,2.199,.202,.033);
     trim.box(0,.817,2.207,.49,.026,.028,chrome);
     // Painted roof lamp with eased shoulders.
@@ -318,8 +336,10 @@ window.HKComfortHybrid=(()=>{
     const brakes=stops.finish('煞車燈');brakes.visible=false;brakes.material=new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide});
     const shell=body.finish('金豐高頂滑門車身');
     shell.material=new THREE.MeshPhongMaterial({vertexColors:true,side:THREE.DoubleSide,specular:0x444448,shininess:58});
+    window.HKCityFinish?.vehicle(shell.material,'paint');
+    window.HKCityFinish?.vehicle(glazing.material,'glass');
     car.add(shell,createBonnet(),trim.finish('防撞桿、燈組及內裝'),marks.finish(),glazing,brakes);
     return HKCrownComfort.fitRunningGear(Parts,car,brakes,axles,true);
   }
-  return {create,lampPoints,createBonnet,createFenderMirror};
+  return {create,lampPoints,lampPanels:(...args)=>[lampPoints(...args)],createBonnet,createFenderMirror};
 })();

@@ -25,6 +25,9 @@ window.HKStreetShops=(()=>{
     // Keep the display behind the guides. The shallow returns give the window
     // parallax without cutting into the surveyed building or widening the pavement.
     box(0,1.49,.055,w,3.16,.13,'#ada693');
+    // Keep the threshold level while closing the gap at the downhill jamb.
+    const drop=y-shop.base;
+    if(drop>.16)box(0,(.08-drop)/2,.21,w,drop+.08,.445,'#706d66');
     face(picture,left,jamb,.27,2.80,.145);
     const doorGlass={mat:interiors.material,uv:interiors.uv['lobby'+(seed%2)]};
     face(doorGlass,jamb+.04,right,.10,2.80,.135);

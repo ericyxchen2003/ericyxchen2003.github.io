@@ -56,8 +56,9 @@ window.HKCockpit = (() => {
       for(const u of shoulders){
         const edge=Math.abs(u),lift=edge<.78?.018*(1-edge*edge):-.015*(edge-.78)/.22;
         bonnetPositions.push(width*u,y+lift,z);
-        const light=.88+(1-edge)*.12+(edge===.78?.07:0);
-        bonnetColors.push(light,light,light);
+        const light=.74+(1-edge)*.22+(edge===.78?.22:0);
+        const glint=z< -1.9?.16:0;
+        bonnetColors.push(light+glint,light+glint*2.4,light+glint*3.6);
       }
     }
     for(let i=0;i<3;i++)for(let j=0;j<shoulders.length-1;j++){
@@ -66,7 +67,7 @@ window.HKCockpit = (() => {
     const bonnet=new T.BufferGeometry();
     bonnet.setAttribute('position',new T.Float32BufferAttribute(bonnetPositions,3));
     bonnet.setAttribute('color',new T.Float32BufferAttribute(bonnetColors,3));bonnet.setIndex(bonnetIndices);bonnet.computeVertexNormals();
-    red.vertexColors=true;const hood=mesh(bonnet,red,0,0,0);
+    red.vertexColors=true;HKCityFinish.vehicle(red,'paint');const hood=mesh(bonnet,red,0,0,0);
     for(const side of [-1,1]){
       bar([side*.802,.909,-1.125],[side*.647,1.549,-.435],.029,rubber);
       bar([side*.815,.907,-1.102],[side*.660,1.55,-.416],.028,cloth);
@@ -77,8 +78,37 @@ window.HKCockpit = (() => {
     loft([[-.446,.655,1.581,.034],[-.386,.674,1.592,.052],[.16,.71,1.605,.055],[1.15,.69,1.584,.055]],cloth);
     bar([-.657,1.545,-.449],[.657,1.545,-.449],.012,rubber);
     box(0,.385,-.15,1.6,.10,1.35,rubber);
-    classic.add(loft([[-1.13,.80,.919,.07],[-.91,.81,.923,.105],[-.72,.80,.815,.23],
-      [-.49,.78,.674,.33]],vinyl));
+    function classicDashboard(){
+      // Bake vinyl stippling, the demister slots and the dash seam into a
+      // single surface. No extra geometry or per-frame canvas uploads.
+      const pad=vinyl.clone(),cv=document.createElement('canvas');
+      cv.width=512;cv.height=256;
+      const ctx=cv.getContext('2d'),pixels=ctx.createImageData(512,256);
+      let seed=88;
+      for(let y=0;y<256;y++)for(let x=0;x<512;x++){
+        seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+        const light=215+(seed>>>27)-38*(y/255)**2-18*((x-256)/256)**4;
+        const i=4*(512*y+x);
+        pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=light;pixels.data[i+3]=255;
+      }
+      ctx.putImageData(pixels,0,0);
+      ctx.fillStyle='#73787a';ctx.fillRect(0,108,512,2);
+      ctx.fillStyle='#f9fbfb';ctx.fillRect(0,110,512,1);
+      for(const x of [55,298]){
+        ctx.fillStyle='#b9c1c5';ctx.fillRect(x,34,159,19);
+        ctx.fillStyle='#45494b';ctx.fillRect(x,35,159,16);
+        ctx.fillStyle='#919799';
+        for(let i=1;i<20;i++)ctx.fillRect(x+i*8,35,1,16);
+      }
+      pad.map=new T.CanvasTexture(cv);pad.map.colorSpace=T.SRGBColorSpace;pad.map.anisotropy=4;
+      const dashboard=loft([[-1.13,.80,.919,.07],[-.91,.81,.923,.105],[-.72,.80,.815,.23],
+        [-.49,.78,.674,.33]],pad);
+      const pos=dashboard.geometry.attributes.position,uv=[];
+      for(let i=0;i<pos.count;i++)uv.push(.5+pos.getX(i)/1.62,(-.49-pos.getZ(i))/.64);
+      dashboard.geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+      classic.add(dashboard);
+    }
+    classicDashboard();
     // Two wipers rest at the base of the windscreen.
     for(const x of [-.46,.29]){
       bar([x+.08,.932,-1.095],[x-.08,.946,-1.045],.006,rubber);
@@ -277,7 +307,7 @@ window.HKCockpit = (() => {
       }
     }
     // A shared budget refreshes one visible mirror at a time.
-    const rear=new T.PerspectiveCamera(31,3.2,.25,HKScenery.compact?430:1050);
+    const rear=new T.PerspectiveCamera(31,3.2,.25,HKScenery.compact?270:440);
     rear.userData.trafficMirror=true;
     const mx=-.065,my=1.463,mz=-.537;
     bar([mx,1.555,-.45],[mx,my+.026,mz-.017],.007,rubber);
@@ -288,7 +318,7 @@ window.HKCockpit = (() => {
     const mirrors=[{face,side:0},...sideMirrors];
     for(const m of mirrors){
       m.target=new T.WebGLRenderTarget(m.side?128:256,80,{depthBuffer:true});
-      const t=m.target.texture;t.userData.unityMirror=m.side===0?1:m.side<0?2:3;t.colorSpace=T.SRGBColorSpace;t.repeat.x=-1;t.offset.x=1;t.generateMipmaps=false;
+      const t=m.target.texture;t.colorSpace=T.SRGBColorSpace;t.repeat.x=-1;t.offset.x=1;t.generateMipmaps=false;
       m.face.material.map=t;m.face.material.needsUpdate=true;m.age=1000;
     }
     const mirrorPos=new T.Vector3(),eye=new T.Vector3(),forward=new T.Vector3();

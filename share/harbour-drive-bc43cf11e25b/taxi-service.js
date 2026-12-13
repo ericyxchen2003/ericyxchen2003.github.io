@@ -91,7 +91,11 @@ window.HKTaxiService=(()=>{
     }
     const vacant={phase:'vacant',origin:null,target:null,returnStand:null,wait:0,expectedWaitSeconds:0,fare:0,minimumFare:0,referenceFare:0,fine:0,metres:0,slow:0,fast:0,luggage:0,
       oppositeShore:false,tunnelFee:0};
+    // A shift may include rest, transfers or vehicle changes while exploring.
+    // Keep the driving mode independent of the current passenger transaction.
+    let exploring=false;
     const state={...vacant,
+      get exploring(){return exploring;},
       get luggageFee(){return this.luggage*luggageRate;},
       get returnFeeWaived(){return !!this.origin?.crossHarbour||!this.oppositeShore;},
       get returnFee(){return this.tunnelFee&&!this.returnFeeWaived?returnSurcharge:0;},
@@ -210,8 +214,17 @@ window.HKTaxiService=(()=>{
     function clear(){
       Object.assign(state,vacant);
     }
+    function setExploring(enabled){
+      if(enabled&&state.phase==='hired')return false;
+      if(enabled&&state.phase==='waiting')clear();
+      exploring=!!enabled;
+      return true;
+    }
+    function fineCents(){
+      return exploring?0:drawFineCents(random);
+    }
     function startWaiting(gameMinutes){
-      if(state.phase!=='vacant')return false;
+      if(exploring||state.phase!=='vacant')return false;
       const rank=parkedStand();
       if(!rank)return false;
       state.origin=rank;
@@ -240,14 +253,14 @@ window.HKTaxiService=(()=>{
         state.fare=fareCents(state.fast,state.slow);
         if(nearDrop()&&Math.abs(car.speed)<=stopped){
           state.returnStand=nearestStand(state.target.anchor)?.stand;
-          if(state.fare>state.referenceFare)state.fine=drawFineCents(random);
+          if(state.fare>state.referenceFare)state.fine=fineCents();
           state.phase='receipt';receiptAge=0;sim.cancelRoute();return 'complete';
         }
         retry-=seconds;
         if(retry<=0&&(!sim.route||(sim.route.arrived&&!nearDrop()))){sim.navigate(state.target);retry=3;}
         return;
       }
-      if(state.phase!=='waiting')return;
+      if(exploring||state.phase!=='waiting')return;
       const rank=state.origin;
       if(Math.abs(car.speed)>stopped||!withinBay(rank)){clear();return;}
       const period=gameMinutes<6*60?overnight:daytime;
@@ -265,7 +278,7 @@ window.HKTaxiService=(()=>{
       }
     }
     return {state,stands,tollPoints,get tollThisStep(){return tollThisStep;},
-      step,startWaiting,parkedStand,withinBay,nearDrop,nearestStand,standTransfers,clear};
+      step,setExploring,fineCents,startWaiting,parkedStand,withinBay,nearDrop,nearestStand,standTransfers,clear};
   }
   return {create,fareCents,drawFineCents,luggageRate,westernToll,returnSurcharge,maxWaitSeconds:daytime.max,meanWaitSeconds:daytime.mean};
 })();

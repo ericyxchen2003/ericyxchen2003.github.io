@@ -49,6 +49,7 @@
     for(const mat of signMaterials.values())mat.color.setRGB(1+.65*amount,1+.51*amount,1+.30*amount);
   }
   const vehicleMaterial = material.clone();
+  window.HKCityFinish?.vehicle(vehicleMaterial,'traffic');
   const unitBox = new T.BoxGeometry(1, 1, 1);
   const rotation = new T.Euler();
   const quaternion = new T.Quaternion();
@@ -147,6 +148,7 @@
       }else{
         geometry.setAttribute('normal',new T.Float32BufferAttribute(this.n,3));
         geometry.setAttribute('color',new T.Float32BufferAttribute(this.c,3));
+        window.HKScenery?.packStatic?.(geometry);
       }
       geometry.computeBoundingSphere();
       const mesh=new T.Mesh(geometry,material);mesh.name=name;mesh.castShadow=true;mesh.receiveShadow=true;
@@ -169,6 +171,12 @@
     b.cylinder(x,radius,z,radius,radius,.24,rubber,14,0,0,Math.PI/2);
     b.cylinder(x+side*.125,radius,z,radius*.64,radius*.64,.025,'#bfc1b2',12,0,0,Math.PI/2);
     b.cylinder(x+side*.142,radius,z,radius*.31,radius*.31,.027,'#606664',10,0,0,Math.PI/2);
+    // Dark punched vents in the wheel disc, batched into the same mesh.
+    const rim=(a,r)=>[x+side*.139,radius*(1+Math.cos(a)*r),z+Math.sin(a)*radius*r];
+    for(let i=0;i<8;i++){
+      const a=i*TAU/8;
+      b.quad(rim(a-.16,.39),rim(a+.16,.39),rim(a+.22,.556),rim(a-.22,.556),'#373e42');
+    }
   }
   function cabinRing(y,halfWidth,front,rear,cut=.14) {
     return [[-halfWidth+cut,y,front],[halfWidth-cut,y,front],[halfWidth,y,front+cut],
@@ -186,14 +194,19 @@
   const alphabet = {
     T:['111','010','010','010','010'], A:['010','101','111','101','101'],
     X:['101','101','010','101','101'], I:['111','010','010','010','111'],
-    '1':['010','110','010','010','111']
+    '0':['111','101','101','101','111'], '1':['010','110','010','010','111'],
+    '2':['111','001','111','100','111'], '7':['111','001','010','010','010'],
+    '8':['111','101','111','101','111']
   };
-  function signText(b,text,x,y,z,pixel,tint) {
-    let cursor=x-(text.length*4-1)*pixel/2;
+  function signText(b,text,x,y,z,pixel,tint,facing=Math.sign(z)) {
+    // Flat glyphs read from outside both ends of the vehicle.
+    let cursor=-(text.length*4-1)*pixel/2;
     for(const ch of text){
       const lines=alphabet[ch];
-      for(let row=0;row<5;row++)for(let col=0;col<3;col++)if(lines[row][col]==='1')
-        b.box(cursor+(col+.5)*pixel,y+(2-row)*pixel,z,pixel*.94,pixel*.94,.012,tint);
+      for(let row=0;row<5;row++)for(let col=0;col<3;col++)if(lines[row][col]==='1'){
+        const p=(u,v)=>[x+facing*(cursor+(col+u)*pixel),y+(2-row+v)*pixel,z];
+        b.quad(p(0,-.5),p(1,-.5),p(1,.5),p(0,.5),tint);
+      }
       cursor+=pixel*4;
     }
   }
@@ -207,23 +220,51 @@
     for(const side of [-1,1]){
       for(const frontRear of [-1.37,1.42])wheel(b,side,frontRear,.319);
       b.box(side*.85,.61,.02,.042,.055,3.56,'#d5d5ca');
-      b.box(side*.78,1.17,.35,.042,.49,.083,dark,0,side*.21);
-      b.box(side*.82,.86,.17,.052,.045,.105,aluminium);
-      b.box(side*.82,.86,1.12,.052,.045,.105,aluminium);
+      const post=(z1,z2,w,tint)=>b.quad([side*.805,.949,z1],[side*.805,.949,z1+w],
+        [side*.689,1.433,z2+w],[side*.689,1.433,z2],tint);
+      post(-.888,-.362,.075,bright);post(.222,.228,.087,dark);post(1.025,.702,.028,dark);
+      for(const z of [-.88,.27,1.18]){
+        const p=(y,u)=>[side*(.852+.028*(y-.51)),y,z+u];
+        b.quad(p(.51,0),p(.51,.011),p(.867,.011),p(.867,0),'#432f32');
+      }
+      for(const z of [.107,1.031]){
+        b.box(side*.859,.838,z,.016,.047,.167,dark);
+        b.box(side*.872,.843,z,.019,.025,.14,aluminium);
+      }
+      b.box(side*.934,1.013,-.687,.178,.084,.009,blueGlass);
       b.box(side*.93,1.005,-.78,.23,.13,.18,bright);
       b.box(side*.55,.75,-2.21,.41,.17,.065,'#fff0be');
       b.box(side*.77,.72,-2.18,.11,.13,.07,'#e7a341');
-      b.box(side*.58,.74,2.28,.42,.18,.07,'#ad2725');
-      b.box(side*.39,.74,2.29,.075,.13,.06,'#edb65d');
+      // Rear quarter pillars and the chrome belt around the windows.
+      b.quad([side*.81,.92,1.48],[side*.81,.92,1.16],[side*.69,1.435,.87],[side*.69,1.435,.98],bright);
+      b.box(side*.815,.925,.23,.022,.027,2.43,aluminium);
+      b.box(side*.56,.74,2.285,.49,.19,.07,'#681a1e');
+      b.box(side*.607,.773,2.304,.35,.082,.047,'#e74739');
+      b.box(side*.607,.695,2.304,.35,.044,.047,'#a91b24');
+      b.box(side*.376,.772,2.302,.092,.075,.06,'#f7b453');
+      b.box(side*.376,.7,2.302,.092,.054,.06,'#ebe3cf');
     }
     b.box(0,.69,-2.222,.52,.19,.071,dark);
     for(let q=-2;q<=2;q++)b.box(q*.09,.72,-2.265,.025,.12,.018,'#a3a9a4');
     b.box(0,.48,-2.277,.39,.125,.025,'#e2dfd3');
-    b.box(0,.59,2.31,.42,.13,.025,'#ffcd56');
+    b.box(0,.505,2.313,1.48,.035,.023,aluminium);
+    b.box(0,.685,2.30,.57,.212,.035,'#353c40');
+    b.box(0,.68,2.327,.47,.123,.022,'#ffcb49');
+    b.box(0,.806,2.315,.61,.026,.034,aluminium);
+    b.box(0,.861,2.296,.078,.047,.04,aluminium);
+    b.box(0,.977,1.565,.24,.038,.062,'#c83930');
+    // Reflected sky on the rake of the rear glass.
+    b.quad([-.65,1.08,1.456],[.655,1.08,1.456],[.529,1.415,1.121],[-.529,1.415,1.121],'#486677');
+    const plate=isTaxi?'8217':'1702';
+    signText(b,plate,0,.68,2.341,.017,'#242628');
+    signText(b,plate,0,.48,-2.293,.016,'#242628');
+    b.box(0,.535,-2.27,1.45,.032,.039,aluminium);
+    b.box(0,.369,-2.241,.77,.084,.047,dark);
     if(isTaxi){
       b.box(0,1.515,.21,.57,.05,.21,'#494e4d');
       b.box(0,1.61,.21,.58,.165,.21,'#ffe7ad');
-      signText(b,'TAXI',0,1.61,.095,.024,'#b9362e');
+      signText(b,'TAXI',0,1.61,.095,.024,'#b9362e',-1);
+      signText(b,'TAXI',0,1.61,.32,.024,'#b9362e');
     }
   }
   function doubleDecker(b,paint,city) {
@@ -247,11 +288,25 @@
           b.box(side*1.246,1.78,z,.047,.85,1.23,j%3===0?blueGlass:glass);
         }
       }
+      // Deck rails, door seals and folded mirror brackets.
+      const p=(z,y)=>[side*1.272,y,z];
+      for(const y of [2.91,3.63,3.78])
+        b.quad(p(-5.51,y),p(5.46,y),p(5.46,y+.034),p(-5.51,y+.034),y===3.63?'#738c91':dark);
+      for(let j=0;j<8;j++){
+        const z=-4.86+j*1.38;
+        b.quad(p(z,2.91),p(z+.04,2.91),p(z+.04,3.79),p(z,3.79),dark);
+      }
+      if(side===-1)for(const z of [-4.84,.68]){
+        b.box(-1.299,1.44,z,.012,1.80,.034,'#121e24');
+        b.box(-1.299,.62,z,.017,.049,1.17,'#f3c961');
+      }
+      b.box(side*1.17,2.62,-5.6,.42,.051,.074,dark);
+      b.box(side*1.348,2.403,-5.6,.139,.466,.197,dark);
+      b.box(side*1.348,2.403,-5.498,.113,.417,.012,blueGlass);
       b.box(side*.91,.77,-5.85,.39,.16,.08,'#ffedbd');
       b.box(side*.95,.82,5.81,.22,.21,.07,'#b82224');
       for(let j=0;j<4;j++)b.box(side*1.249,1.03,4.93,.047,.045,.85,dark);
       if(city){
-        const p=(z,y)=>[side*1.272,y,z];
         b.quad(p(-5.43,.72),p(5.45,.72),p(5.45,2.86),p(2.98,1.03),'#193c70');
         b.quad(p(2.31,1.03),p(2.98,1.03),p(5.45,2.86),p(5.45,3.33),'#c92937');
         b.box(side*1.24,3.98,0,.048,.14,10.77,'#253b62');
@@ -268,6 +323,14 @@
       signText(b,'1A',.53,2.52,-5.903,.057,'#ffc65e');
       for(const q of [-.65,-.38,-.11])b.box(q,2.51,-5.9,.16,.063,.03,'#ffbb4e');
     }
+    b.box(0,2.52,5.829,.87,.398,.071,dark);
+    signText(b,city?'20A':'1A',0,2.52,5.87,.056,'#ffb234');
+    for(let i=0;i<7;i++){
+      const y=.662+i*.079;
+      b.quad([-.735,y,5.858],[.735,y,5.858],[.735,y+.04,5.858],[-.735,y+.04,5.858],dark);
+    }
+    b.box(0,.5,5.819,.49,.134,.055,'#ffca48');
+    signText(b,city?'2087':'1871',0,.5,5.853,.017,dark);
     b.box(0,4.39,3.64,1.82,.13,2.15,'#c9bd9e');
     for(let j=0;j<9;j++)b.box(0,4.465,2.79+j*.20,1.35,.028,.042,'#a19d8e');
   }
@@ -988,13 +1051,56 @@
   ];
   const replaced = new Set(landmarks.flatMap(l=>l.ids));
   function isReplacedBuilding(record) { return window.HKDetails?.replaces(record) || (!record.foundation && replaced.has(Number(record.id))); }
+  // Preserve complete primitives. Sorting the vertex streams once lets all
+  // views use the same buffers: walls first, then trims, then small fittings.
+  class LandmarkParts extends Parts {
+    constructor(){super();this.parts=[];}
+    mesh(geo,tint,x,y,z,w=1,h=1,d=1,rx=0,ry=0,rz=0){
+      const start=this.p.length;
+      super.mesh(geo,tint,x,y,z,w,h,d,rx,ry,rz);
+      if(!geo.boundingBox)geo.computeBoundingBox();
+      geo.boundingBox.getSize(size);
+      const a=Math.abs(w*size.x),b=Math.abs(h*size.y),c=Math.abs(d*size.z);
+      const longest=Math.max(a,b,c),width=a+b+c-longest-Math.min(a,b,c);
+      if(longest<12&&width<.85)this.parts.push([start,this.p.length,width<.32&&longest<6?2:1]);
+    }
+    finish(name){
+      const mesh=super.finish(name),geo=mesh.geometry;
+      if(this.p.length<9000||!this.parts.length)return mesh;
+      const length=this.p.length,counts=[length,0,0];
+      for(const [start,end,level] of this.parts){
+        counts[level]+=end-start;counts[0]-=end-start;
+      }
+      if(counts[0]===0)return mesh;
+      const scratch=new Float32Array(length);
+      for(const attr of Object.values(geo.attributes)){
+        const buffer=attr.array,offset=[0,counts[0],counts[0]+counts[1]];
+        let from=0;
+        for(const [start,end,level] of this.parts){
+          for(;from<start;from++)scratch[offset[0]++]=buffer[from];
+          for(;from<end;from++)scratch[offset[level]++]=buffer[from];
+        }
+        for(;from<length;from++)scratch[offset[0]++]=buffer[from];
+        buffer.set(scratch);
+      }
+      const bounds=new T.Sphere();
+      mesh.onBeforeRender=(_renderer,_scene,camera)=>{
+        bounds.copy(geo.boundingSphere).applyMatrix4(mesh.matrixWorld);
+        const distance=bounds.distanceToPoint(camera.position);
+        const mirror=camera.userData.trafficMirror;
+        const range=mirror?distance*3:camera.userData.driving?distance:0;
+        geo.setDrawRange(0,(range>530?counts[0]:range>225?counts[0]+counts[1]:length)/3);
+      };
+      return mesh;
+    }
+  }
   function addLandmarks(scene,groundHeight=()=>0,footprints) {
     const source=footprints?.length ? footprints : window.HKMAP.buildings;
     const records=new Map(source.filter(b=>!b.foundation).map(b=>[Number(b.id),b]));
     const placed=[];
     for(const land of landmarks){
       if(!land.ids.every(id=>records.has(id)) || window.HKDetails?.replaces(records.get(land.ids[0])))continue;
-      const parts=new Parts();
+      const parts=new LandmarkParts();
       const localRing=id=>records.get(id).p.map(p=>[p[0]-land.x,p[1]-land.z]);
       land.build(parts,localRing);
       const mesh=parts.finish(land.en),record=records.get(land.ids[0]);
@@ -1004,17 +1110,10 @@
       mesh.userData.landmark=land.id;scene.add(mesh);
       placed.push({id:land.id,n:land.n,name:land.n,en:land.en,x:land.x,z:land.z,mesh,setTime});
     }
-    const park=new Parts();pools(park);
+    const park=new LandmarkParts();pools(park);
     const gardens=park.finish('Clock Tower reflecting pools and palms');
     gardens.position.y=groundHeight(-14,292);scene.add(gardens);
-    return placed.concat(window.HKDetails?.build(scene,groundHeight,{Parts,facadeFrame,tile,nightWindows,backlitSign,eachEdge,lerp2}) || []);
+    return placed.concat(window.HKDetails?.build(scene,groundHeight,{Parts:LandmarkParts,facadeFrame,tile,nightWindows,backlitSign,eachEdge,lerp2}) || []);
   }
-  function createTowerClock(scene,height){
-    const land=landmarks.find(l=>l.id==='clock'),group=new T.Group();
-    const update=landmarkSigns(group,land);
-    for(const part of group.children.slice())if(!part.isInstancedMesh)group.remove(part);
-    group.position.set(land.x,height(land.x,land.z),land.z);group.rotation.y=land.angle;scene.add(group);
-    return update;
-}
-window.HKModels={createTowerClock,createVehicle,createPlayerTaxi:id=>(id==='mifa7'?HKMifa7:id==='hybrid'?HKComfortHybrid:HKCrownComfort).create(Parts),addLandmarks,isReplacedBuilding,setNightLighting,dimmable,roomMask,nightMaterial};
+  window.HKModels={createVehicle,createPlayerTaxi:id=>(id==='mifa7'?HKMifa7:id==='hybrid'?HKComfortHybrid:HKCrownComfort).create(Parts),addLandmarks,isReplacedBuilding,setNightLighting,dimmable,roomMask,nightMaterial};
 }());

@@ -69,12 +69,22 @@ window.HKCoastModels=(()=>{
       g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
       if(roof)g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
       g.computeVertexNormals();
-      surface??=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
-      if(roof==='rooms'&&!windowFinish)windowFinish=HKModels.dimmable(surface.clone(),HKModels.roomMask(),.76);
+      if(!surface){
+        surface=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
+        window.HKCityFinish?.curtain(surface);
+      }
+      if(roof==='rooms'&&!windowFinish){
+        windowFinish=HKModels.dimmable(surface.clone(),HKModels.roomMask(),.76);
+        window.HKCityFinish?.curtain(windowFinish);
+      }
       let material=roof==='rooms'?windowFinish:roof==='pavers'?terrazzo():roof?stationFinish():surface;
       if(unlit==='night')material=HKModels.nightMaterial;
       else if(unlit){lightFinish??=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});material=lightFinish;}
-      const m=new T.Mesh(g,material);m.name=name;if(unlit==='night')m.renderOrder=-1;group.add(m);
+      const m=new T.Mesh(g,material);m.name=name;
+      if(!unlit&&roof!=='pavers'){
+        m.castShadow=true;m.receiveShadow=true;
+      }
+      if(unlit==='night')m.renderOrder=-1;group.add(m);
     }
     return {tri,quad,finish};
   }
