@@ -10,7 +10,22 @@
     const hired=()=>taxi.phase==='hired';
     const signals=HKSignals.create(map);
     let world, preparing, resumePreparation;
-    const menu=$('titleMenu'),loading=$('loading');
+    const game=$('game'),menu=$('titleMenu'),loading=$('loading');
+    const phone=HKScenery.compact&&Math.min(innerWidth,innerHeight)<=600;
+    // Rotate just the game when the browser stays portrait. The normal
+    // landscape viewport takes over as soon as the OS turns the page.
+    function syncOrientation(){
+      const sideways=game.classList.contains('phone-drive')&&innerHeight>innerWidth;
+      if(sideways===game.classList.contains('sideways'))return;
+      clearInputs();
+      game.classList.toggle('sideways',sideways);
+    }
+    function setDrivingLayout(active){
+      if(!phone)return;
+      game.classList.toggle('phone-drive',active);
+      syncOrientation();
+      if(active)world?.resize();
+    }
     const film=$('menuFilm'),motionButton=$('menuMotion'),reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
     let motionOverride=null;
     function syncMenuFilm(){
@@ -126,6 +141,7 @@
     function closePanel(){districtMap?.close();delete $('overlay').dataset.panel;panel='';$('overlay').hidden=true;menu.inert=false;syncMenuFilm();clearInputs();prev=performance.now();if(lastFocus?.isConnected)lastFocus.focus({preventScroll:true});else $('game').focus({preventScroll:true});}
     function showMenu(){
       cancelAnimationFrame(frameId);
+      setDrivingLayout(false);
       closePanel();lastFocus=null;
       HKSound.step(sim.state.speed,false,true);
       $('world').inert=true;$('hud').hidden=true;
@@ -184,6 +200,7 @@
     function dismissPanel(){
       if(garageSaving)return;
       if((panel==='garage'&&garageFromPause)||(panel==='help'&&guideFromPause)){openPause();return;}
+      if(panel==='map'&&!started)setDrivingLayout(false);
       closePanel();
     }
     function openPause(){
@@ -483,7 +500,12 @@
         arrived=false;closePanel();hud();toast(r.arrived?'已在目的地附近':'開始導航 · '+r.target.name);return true;
       }});
     }
-    $('startDrive').onclick=()=>{if(menu.hidden||panel)return;HKSound.activate();if(started)startDrive();else openMap();};$('menuHelp').onclick=openHelp;$('menuSources').onclick=openSources;
+    $('startDrive').onclick=()=>{
+      if(menu.hidden||panel)return;
+      HKSound.activate();setDrivingLayout(true);
+      if(started)startDrive();else openMap();
+    };
+    $('menuHelp').onclick=openHelp;$('menuSources').onclick=openSources;
     $('miniBtn').onclick=openMap;$('helpBtn').onclick=openHelp;$('pauseBtn').onclick=openPause;$('closePanel').onclick=dismissPanel;$('overlay').onclick=e=>{if(e.target===$('overlay'))dismissPanel();};
     function showSound(){
       const on=HKSound.enabled,button=$('soundBtn'),label=(on?'關閉':'開啟')+'聲音 (V)';
@@ -555,15 +577,17 @@
     });
     $('world').addEventListener('wheel',e=>{e.preventDefault();if(!panel)world.zoomBy(Math.exp(Math.max(-.15,Math.min(.15,e.deltaY*.003))));},{passive:false});
     const windscreen=$('world');
+    const lookX=e=>game.classList.contains('sideways')?e.clientY:e.clientX;
     windscreen.addEventListener('pointerdown',e=>{
       $('game').focus({preventScroll:true});
       if(panel||!['driver','chase'].includes(windscreen.dataset.view)||e.button!==0||dragId!==null)return;
-      dragId=e.pointerId;dragX=e.clientX;dragLook=0;windscreen.setPointerCapture(dragId);
+      dragId=e.pointerId;dragX=lookX(e);dragLook=0;windscreen.setPointerCapture(dragId);
     });
     windscreen.addEventListener('pointermove',e=>{
       if(e.pointerId!==dragId)return;
-      if(windscreen.dataset.view==='chase'){world.orbitCar((e.clientX-dragX)*.009);dragX=e.clientX;return;}
-      dragLook=Math.max(-1,Math.min(1,(dragX-e.clientX)/Math.min(190,windscreen.clientWidth*.31)));
+      const x=lookX(e);
+      if(windscreen.dataset.view==='chase'){world.orbitCar((x-dragX)*.009);dragX=x;return;}
+      dragLook=Math.max(-1,Math.min(1,(dragX-x)/Math.min(190,windscreen.clientWidth*.31)));
     });
     const endLook=e=>{if(e.pointerId===dragId){dragId=null;dragLook=0;}};
     for(const event of ['pointerup','pointercancel','lostpointercapture'])windscreen.addEventListener(event,endLook);
@@ -615,7 +639,7 @@
       if(hired()||receipt)hudText($('referenceValue'),HKWallet.formatRange(taxi.minimumFare,taxi.referenceFare));
 
     }
-    window.addEventListener('resize',()=>{blockedFrames=0;});
+    window.addEventListener('resize',()=>{syncOrientation();blockedFrames=0;});
     function ensureWorld(){
       if(!preparing)preparing=prepareWorld().catch(error=>{preparing=null;throw error;});
       return preparing;

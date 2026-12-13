@@ -112,6 +112,7 @@ window.HKDistrictMap=(()=>{
         '<div class="dm-card" hidden></div><div class="dm-tools"></div>'+
         '<div class="dm-caption"><span class="dm-wallet">餘額 <strong></strong></span><span class="dm-scale"></span><span class="dm-credit">© OpenStreetMap · 香港地政總署</span></div>';
       parent.append(root);
+      const stage=root.closest('#game');
       const get=sel=>root.querySelector(sel),canvas=get('canvas'),ctx=canvas.getContext('2d'),pinsEl=get('.dm-pins'),find=get('.dm-find'),input=get('input'),results=get('.dm-results'),card=get('.dm-card'),filters=get('.dm-filters'),tools=get('.dm-tools'),scale=get('.dm-scale');
       const controller=new AbortController(),signal=controller.signal;
       const on=(target,event,fn,options={})=>target.addEventListener(event,fn,{...options,signal});
@@ -208,8 +209,10 @@ window.HKDistrictMap=(()=>{
           v.x=(west+east)/2;v.z=(north+south)/2-22/v.k;constrain();refresh();return;
         }
         v.k=Math.max(v.k,p.kind==='district'?.7:1.15);
-        const offsetX=v.w>=700?Math.min(145,v.w*.12):0;
-        v.x=p.x-offsetX/v.k;v.z=p.z+(v.w<700?v.h*.10/v.k:0);constrain();refresh();
+        // On a phone the station card sits on the left, even on short screens.
+        const landscape=stage?.classList.contains('phone-drive');
+        const offsetX=landscape?(find.offsetLeft+find.offsetWidth-70)/2:v.w>=700?Math.min(145,v.w*.12):0;
+        v.x=p.x-offsetX/v.k;v.z=p.z+(!landscape&&v.w<700?v.h*.10/v.k:0);constrain();refresh();
       }
       function select(raw,recenter=true){
         const p=streetLocation(raw);hideResults();input.blur();clearSelection();
@@ -401,7 +404,17 @@ window.HKDistrictMap=(()=>{
         minus.disabled=v.k<=minZoom()+.001;plus.disabled=v.k>=4.799;
       }
       const surface=get('.dm-surface');let start=null,dragged=false;
-      const local=e=>{const box=canvas.getBoundingClientRect();return [e.clientX-box.left,e.clientY-box.top];};
+      // Map gestures use canvas coordinates, even on a portrait-locked phone.
+      const local=e=>{
+        const box=canvas.getBoundingClientRect();
+        return stage?.classList.contains('sideways')
+          ?[e.clientY-box.top,box.right-e.clientX]
+          :[e.clientX-box.left,e.clientY-box.top];
+      };
+      on(window,'resize',()=>{
+        if(!pointers.size)return;
+        pointers.clear();dragged=true;canvas.classList.remove('dragging');
+      });
       on(surface,'wheel',e=>{
         e.preventDefault();hideResults();const [x,y]=local(e);
         zoom(Math.exp(clamp(-e.deltaY*(e.deltaMode?16:1)*.0022,-1,1)),x,y);
