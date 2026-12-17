@@ -32,8 +32,11 @@
       box(x,base+size,z,.48,.24,.48,'#d3cab0');heads.push({x,z,y:base+size-.15,base,angle:0,road:null,layer:0});
     }
     for(const points of site.redBridges){
-      const a=points[0],b=points.at(-1),dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz),rot=Math.atan2(dx,dz);
-      const heightA=height(...a)+.24,heightB=17.85-.16,n=Math.ceil(length/2);
+      const a=points[0],last=points.at(-1);
+      // Run the deck into the platform rim, including the short surveyed gap.
+      const b=last.map((u,i)=>u+([3533.4,-4786.2][i]-u)*.21);
+      const dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz),rot=Math.atan2(dx,dz);
+      const heightA=Math.max(17.67,height(...a)+.24),heightB=17.85-.16,n=Math.ceil(length/2);
       for(let i=0;i<n;i++){
         const u=(i+.5)/n,x=a[0]+dx*u,z=a[1]+dz*u,y=heightA+(heightB-heightA)*u+.35*Math.sin(Math.PI*u);
         box(x,y,z,2.65,.32,length/n+.04,'#b2513c',rot);
@@ -50,13 +53,9 @@
     }
     // A small rock grotto at the water garden in Fung Tak Park.
     for(let i=0;i<13;i++){
-      const theta=i*Math.PI/12,x=2893+6*Math.cos(theta),z=-5165+4*Math.sin(theta),y=height(x,z);
+      const theta=i*Math.PI/12,x=2893+6*Math.cos(theta),z=-5165+2.1*Math.sin(theta),y=height(x,z);
       props.add('leaf',x,y+.65,z,1.7,1.5+Math.sin(theta),1.45,i%2?'#918c79':'#a29b85',theta);
     }
-    // A timber shelter and low tiled wall in the narrow Hammer Hill garden.
-    const x=3732,z=-4843,y=height(x,z);
-    for(const dx of [-2.1,2.1])for(const dz of [-1.6,1.6])box(x+dx,y+1.5,z+dz,.24,3,.24,'#765742');
-    for(let i=0;i<5;i++)box(x,y+3+i*.21,z,5.8-i*.4,.26,4.6-i*.8,'#596461');
     for(const [x,z] of [[3719,-4847],[3746,-4838],[2882,-5180],[2908,-5167],[3540,-4770],[3550,-4804],[3592,-4855],[3622,-4766]])lamp(x,z,2.8);
     for(const side of [-1,1])for(const end of [-1,1]){
       const u=end*46,v=side*46,x=cx+Math.cos(angle)*u-Math.sin(angle)*v,z=cz+Math.sin(angle)*u+Math.cos(angle)*v;

@@ -16,17 +16,20 @@ window.HKCoastModels=(()=>{
   ]);
   let atlas,surface,roofFinish,lightFinish;
   const lettering=new Map();
-  function sign(text){
-    const key=text.join('|');
+  function artwork(key,paint){
     if(!lettering.has(key)){
       atlas??=HKDetails.atlas();
-      lettering.set(key,atlas.add((ctx,w,h)=>{
-        ctx.fillStyle=text[2];ctx.fillRect(0,0,w,h);
-        HKDetails.lettering(ctx,text[0],w/2,45,'bold 43px','#fff8e4',w-18);
-        HKDetails.lettering(ctx,text[1],w/2,94,'bold 24px','#fff7e6',w-16);
-      }));
+      lettering.set(key,atlas.add(paint));
     }
     return lettering.get(key);
+  }
+  function sign(text){
+    const key=text.join('|');
+    return artwork(key,(ctx,w,h)=>{
+      ctx.fillStyle=text[2];ctx.fillRect(0,0,w,h);
+      HKDetails.lettering(ctx,text[0],w/2,45,'bold 43px','#fff8e4',w-18);
+      HKDetails.lettering(ctx,text[1],w/2,94,'bold 24px','#fff7e6',w-16);
+    });
   }
   function faces(p){
     const area=p.reduce((a,v,i)=>{const q=p[(i+1)%p.length];return a+v[0]*q[1]-v[1]*q[0];},0);
@@ -45,30 +48,55 @@ window.HKCoastModels=(()=>{
   }
   // A shared material and one indexed stream-local mesh per shell bound the number of draws.
   let windowFinish;
+  // Stage vertex data in bounded, reusable pages instead of growing three
+  // arrays of JS numbers per facade. Final attributes still own their memory.
+  const shellSpare=[],pageSize=512;
   function shell(name,group,roof=false){
-    const positions=[],colors=[],uv=[],shades=new Map();
+    const pages=[],shades=new Map();
+    let count=0;
+    function vertex(p,shade,t){
+      const i=count++%pageSize;
+      if(!i)pages.push(shellSpare.pop()||new Float32Array(pageSize*8));
+      const page=pages[pages.length-1],u=pageSize*6+i*2;
+      page[i*3]=p[0];page[i*3+1]=p[1];page[i*3+2]=p[2];
+      const j=(pageSize+i)*3;
+      page[j]=shade.r;page[j+1]=shade.g;page[j+2]=shade.b;
+      if(roof==='rooms'){
+        page[u]=t?.[0]||0;page[u+1]=t?.[1]||0;
+      }else if(roof==='pavers'){
+        page[u]=p[0]/12;page[u+1]=p[2]/12;
+      }else if(roof){
+        page[u]=(p[0]+605)/220;page[u+1]=1-(p[2]+1050)/275;
+      }
+    }
+    function attribute(start,size){
+      const array=new Float32Array(size*count);
+      let offset=0;
+      for(const page of pages){
+        const n=Math.min(size*pageSize,array.length-offset);
+        array.set(page.subarray(start,start+n),offset);offset+=n;
+      }
+      return new T.BufferAttribute(array,size);
+    }
     function tri(a,b,c,color,coords){
       if(!shades.has(color))shades.set(color,new T.Color(color));
       const shade=shades.get(color);
-      let vertex=0;
-      for(const p of [a,b,c]){
-        positions.push(...p);colors.push(shade.r,shade.g,shade.b);
-        if(roof==='rooms'){const t=coords?.[vertex++];uv.push(t?.[0]||0,t?.[1]||0);}
-        else if(roof==='pavers')uv.push(p[0]/12,p[2]/12);
-        else if(roof)uv.push((p[0]+605)/220,1-(p[2]+1050)/275);
-      }
+      vertex(a,shade,coords?.[0]);vertex(b,shade,coords?.[1]);vertex(c,shade,coords?.[2]);
     }
     const quad=(a,b,c,d,col,rect)=>{
       if(!rect){tri(a,b,c,col);tri(a,c,d,col);return;}
       const [l,lo,r,hi]=rect,A=[l,lo],B=[r,lo],C=[r,hi],D=[l,hi];
       tri(a,b,c,col,[A,B,C]);tri(a,c,d,col,[A,C,D]);
     };
-    function finish(unlit=false){
+    function finish(unlit=false,override=null){
       const g=new T.BufferGeometry();
-      g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
-      g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
-      if(roof)g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+      g.setAttribute('position',attribute(0,3));
+      g.setAttribute('color',attribute(3*pageSize,3));
+      if(roof)g.setAttribute('uv',attribute(6*pageSize,2));
+      for(const page of pages)if(shellSpare.length<128)shellSpare.push(page);
+      pages.length=count=0;
       g.computeVertexNormals();
+      window.HKScenery?.ownGeometry?.(g);
       if(!surface){
         surface=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
         window.HKCityFinish?.curtain(surface);
@@ -80,7 +108,7 @@ window.HKCoastModels=(()=>{
       let material=roof==='rooms'?windowFinish:roof==='pavers'?terrazzo():roof?stationFinish():surface;
       if(unlit==='night')material=HKModels.nightMaterial;
       else if(unlit){lightFinish??=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});material=lightFinish;}
-      const m=new T.Mesh(g,material);m.name=name;
+      const m=new T.Mesh(g,override||material);m.name=name;
       if(!unlit&&roof!=='pavers'){
         m.castShadow=true;m.receiveShadow=true;
       }
@@ -182,6 +210,20 @@ window.HKCoastModels=(()=>{
         const l=n/count,r=(n+1)/count,m=l+(r-l)*(b.id===tower?.065:.12),quad=(u,v,col,uv)=>mesh.quad(mix(lo[i],lo[k],u),mix(lo[i],lo[k],v),mix(hi[i],hi[k],v),mix(hi[i],hi[k],u),col,uv);
         const windows=glazed&&(b.id!==museumBase||j===2)&&hi[i][1]-lo[i][1]>3.3;
         const phase=(i+b.id%13)/16;
+        // Staggered bronze panels follow the actual flare of the museum.
+        if(b.id===museum&&j>=3&&length>5){
+          const A=mix(lo[i],lo[k],l),B=mix(lo[i],lo[k],r),C=mix(hi[i],hi[k],r),D=mix(hi[i],hi[k],l);
+          const rows=Math.max(1,Math.round((D[1]-A[1])/1.4));
+          for(let row=0;row<rows;row++){
+            const v=row/rows,u=(row+.955)/rows;
+            const a=mix(A,D,v),d=mix(A,D,u);
+            const color=['#d3ad78','#c6a173','#dfc297','#d8b685','#cba97e'][(n*7+row*3+i)%5];
+            mesh.quad(mix(a,mix(B,C,v),.08),mix(B,C,v),mix(B,C,u),mix(d,mix(B,C,u),.08),color);
+            mesh.quad(a,mix(a,mix(B,C,v),.08),mix(d,mix(B,C,u),.08),d,'#92734d');
+            mesh.quad(d,mix(B,C,u),mix(B,C,(row+1)/rows),mix(A,D,(row+1)/rows),'#ae895c');
+          }
+          continue;
+        }
         quad(l,m,palette[j-1][1]);
         quad(m,r,palette[j-1][0],windows?[phase+(n+.11)/16,lo[i][1]/64,phase+(n+1)/16,hi[i][1]/64]:null);
       }
@@ -355,6 +397,56 @@ window.HKCoastModels=(()=>{
   const estateTrim=b=>bronzeArch.has(b.id)?['#928167','#b29679']:b.en?.startsWith('The Cullinan')?['#7898ab','#aebbc8']:b.en?.startsWith('Sorrento')?['#82998d','#c2c7b7']:b.en?.startsWith('The Harbourside')?['#76999f','#bdc9c0']:b.en?.startsWith('The Waterfront')?['#c7b8a1','#dbcebb']:null;
   const otherSites=new Set([279107,272633,111537,81117,310911]);
   const styled=b=>!!estateTrim(b)||otherSites.has(b.id);
+  // Harbour-facing rows of LEDs. A single static night mesh uses the
+  // existing clock dimmer, so the artwork has no video or per-frame upload.
+  function mediaWall(f,base,top,group){
+    const m=shell('M+ · 維港潮汐',group);
+    const at=(u,y,d)=>f.at(u,y,d);
+    for(let k=0;k<51;k++){
+      const y=base+3.2+k*1.22;
+      for(let j=0;j<48;j++){
+        const x=(j-23.5)*2.21;
+        if(Math.abs(x)<12&&y>base+24&&y<base+42)continue;
+        const r=Math.hypot(x+24,y-base-40);
+        const a=14+6*Math.sin(x*.087)+4*Math.cos(x*.21-k*.13)+7*Math.sin(x*.041+k*.19);
+        const v=(k-a+60)%10;
+        const color=r<15&&k>a+3?(r>12?'#fff3c4':'#f6a46a'):
+          k<a+5?(v<1.8?'#94f2e0':v<4?'#36adb6':v<6?'#136c98':'#24487e'):
+          Math.abs(k-33-14*Math.sin(x*.042))<1.5?'#c38b98':null;
+        if(color)m.quad(at(x-1.04,y,.53),at(x+1.04,y,.53),at(x+1.04,y+.81,.53),at(x-1.04,y+.81,.53),color);
+      }
+    }
+    for(const h of [base+1,top-1.25])m.quad(at(-54,h,.45),at(54,h,.45),at(54,h+.18,.45),at(-54,h+.18,.45),'#afebd5');
+    m.finish('night');
+  }
+  function mPodium(b,g,signs){
+    const m=shell('M+ · 展廳與天台花園',g,'rooms'),l=shell('M+ · 窗帶',g);
+    const {rect,ledge,label}=HKTsimModels.geometry,{block,glass}=HKJordanModels.geometry;
+    for(const f of faces(b.p)){
+      if(f.w<40||f.nz<-.7||f.at(0,0,0)[2]<-599)continue;
+      const w=f.w,y=b.basePD,t=b.top;
+      rect(m,f,0,y-.25,w,t-y+.25,.21,'#475d5a');
+      for(let i=0;i<2;i++){
+        const q=y+i*16.4;
+        rect(m,f,0,q,w,6.45,.24,'#304c53',glass(Math.round(w/2.9),1,i));
+        for(let u=-w/2+.32;u<w/2;u+=2.66)rect(m,f,u,q,.13,6.56,.28,'#a3b1a3');
+        block(m,f,0,q+6.48,w,.45,.24,1.07,'#647f70','#acc0ad');
+        rect(l,f,0,q+6.51,w,.09,1.34,'#ffe2ac');
+      }
+      for(let u=-w/2+.4;u<w/2;u+=.93)rect(m,f,u,y+7,.3,9.36,.28,'#6a8274');
+      block(m,f,0,t-2.5,w,2.5,.23,.11,'#60766b');
+      for(let u=-w/2+3;u<w/2;u+=7)block(m,f,u,y,.39,6.48,.34,.44,'#929d95');
+      if(f.nz>.7){
+        label(signs,f,0,y+11.71,.41,13,4,'M+','','#3b5350');
+        ledge(m,f,0,t+.09,w-3,.2,'#809564',-28);
+        for(let i=-2;i<=2;i++){
+          block(m,f,i*19,t+.15,15,.46,-9,3,'#607e56');
+          rect(m,f,i*19,t+.6,14,.38,-6,'#74925d');
+        }
+      }
+    }
+    m.finish();l.finish('night');
+  }
   function building(b,props,signs,height,group){
     if(b.podiumPart){elementsBlock(b,group,props,signs,height);return;}
     if(b.foundation||!b.p?.length||b.h<3)return;
@@ -363,6 +455,7 @@ window.HKCoastModels=(()=>{
     if(b.id===museumBase){mallBase(b,group,props);return;}
     if(igcTowers.has(b.id)){offices(b,group,props);return;}
     if(b.id===203839)arch(group);
+    if(b.id===279107&&b.p.length>32){mPodium(b,group,signs);return;}
     if(b.id===tower){icc(b,group);return;}
     const estate=estateTrim(b);
 
@@ -373,6 +466,7 @@ window.HKCoastModels=(()=>{
       for(const face of f)for(let y=base+.8;y<top;y+=1.22)plate(face,props,0,y,.12,face.w,.24,.35,'#6e8178');
       const south=f.filter(s=>s.nz>.7).sort((a,b)=>b.w-a.w)[0];
       if(south){
+        mediaWall(south,base,top,group);
         facadeLogo.forEach((row,j)=>[...row].forEach((cell,i)=>{
           if(cell!=='1')return;
           const u=(i-4)*2.15,y=base+39-j*2.15;
@@ -480,5 +574,39 @@ window.HKCoastModels=(()=>{
     for(const [i,j,k] of T.ShapeUtils.triangulateShape(top.map(q=>new T.Vector2(q[0],q[2])),[]))batch.idx.push(index+k,index+j,index+i);
     return true;
   }
-  return {geometry:{faces,plate,badge,shell,cap},entrance,landscape,distant,styled,replaces:b=>!!b.podiumPart||(!b.foundation&&custom.has(b.id)),style:b=>bronzeArch.has(b.id)?6:b.id===272633?12:b.id===279107||b.id===310911?3:undefined,building};
+  // Match the common 16 x 16 night mask. The unwrapped masonry samples the
+  // white corner of the atlas, so it can stay in the same streamed mesh.
+  let residential;
+  function apartmentFinish(){
+    if(residential)return residential;
+    const c=document.createElement('canvas');c.height=c.width=512;
+    const ctx=c.getContext('2d');
+    const fill=(x,y,w,h,t)=>{ctx.fillStyle=t;ctx.fillRect(x,y,w,h);};
+    fill(0,0,512,512,'#ffffff');
+    const panes=['#425562','#586e79','#384d56','#495e69','#85908d'];
+    for(let j=0;j<16;j++)for(let i=0;i<16;i++){
+      const x=i*32,y=j*32,n=((i+17)*(j+31)*43+i*7)%153;
+      fill(x,y+1,32,2,'#d6d3cf');
+      fill(x+3,y+5,26,18,'#838b90');
+      for(const s of [4,16]){
+        fill(x+s,y+6,s===4?10:12,16,panes[(n+s)%5]);
+        fill(x+s,y+6,10,3,'#354656');
+        if((n+s)%3===0)fill(x+s,y+6,9,5+n%11,'#a6aaa7');
+      }
+      fill(x+2,y+23,28,1,'#a4a19c');
+      if(n%4){
+        const a=x+(n%3?3:19);
+        fill(a,y+23,10,6,'#999997');fill(a,y+23,9,5,'#e4e1da');
+        for(let k=0;k<3;k++)fill(a+1,y+23+k*2,6,1,'#838a89');
+      }
+    }
+    const map=new THREE.CanvasTexture(c);
+    map.wrapS=map.wrapT=THREE.RepeatWrapping;
+    map.colorSpace=THREE.SRGBColorSpace;
+    residential=HKModels.dimmable(new THREE.MeshLambertMaterial({
+      map,vertexColors:true,side:THREE.DoubleSide
+    }),HKModels.roomMask(),.76);
+    return residential;
+  }
+  return {geometry:{apartmentFinish,arch,faces,plate,badge,shell,cap,artwork},entrance,landscape,distant,styled,replaces:b=>!!b.podiumPart||(!b.foundation&&custom.has(b.id)),style:b=>bronzeArch.has(b.id)?6:b.id===272633?12:b.id===279107||b.id===310911?3:undefined,building};
 })();

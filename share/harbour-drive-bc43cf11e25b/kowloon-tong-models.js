@@ -8,8 +8,8 @@ window.HKKowloonTongModels=(()=>{
     ['college',[2337478,2111853,2337475,2337609],'香港浸會大學','HONG KONG BAPTIST UNIVERSITY',[956,-4945],'#ba8876','#525c65'],
     ['hall',[2245873],'大學會堂','ACADEMIC COMMUNITY HALL',[956,-4995],'#be916e','#69605a'],
     ['chapel',[2111267],'大學禮拜堂','UNIVERSITY CHAPEL',[1046,-4973],'#c4a18a','#525f68'],
-    ['hospital',[2110331,2152061,2151798,2236471,2236470,2236472,2075519],'香港浸信會醫院','HONG KONG BAPTIST HOSPITAL',[1014,-4825],'#ded9cb','#608d8b'],
-    ['broadcast',[2249523],'香港電台廣播大廈','RTHK  ·  BROADCASTING HOUSE',[1090,-5050],'#d1bdb0','#665f5b'],
+    ['hospital',[2110331,2152061,2151798,2236471,2236470,2236472,2075519,2111597,2110392,2091919,2207160],'香港浸信會醫院','HONG KONG BAPTIST HOSPITAL',[1014,-4825],'#ded9cb','#608d8b'],
+    ['broadcast',[2249523,2113597],'香港電台廣播大廈','RTHK  ·  BROADCASTING HOUSE',[1090,-5050],'#d1bdb0','#665f5b'],
     ['education',[2255455,2255652],'教育局九龍塘教育服務中心','EDUCATION SERVICES CENTRE',[762,-4523],'#d7cbbc','#698890'],
     ['temple',[2112439],'中國香港聖殿','HONG KONG CHINA TEMPLE',[744,-4891],'#e6e2d5','#97adb0'],
     ['franki',[2111604],'建新中心','FRANKI CENTRE',[1119,-4774],'#bd907f','#526c71'],
@@ -24,7 +24,18 @@ window.HKKowloonTongModels=(()=>{
   for(const id of window.HKTongVillas||[]){
     if(!byId.has(id))byId.set(id,['house',[id],'','',[770,-4410],houseColors[id%houseColors.length],'#5b7471']);
   }
-  const replaces=b=>!b.foundation&&byId.has(b.id);
+  // Resolve the garden-house entrance once, on the street side of each
+  // plot. The far mesh, near mesh and night windows share the same axis.
+  const oriented=new WeakSet();
+  function orient(b,sim){
+    const row=byId.get(b.id);
+    if(row?.[0]!=='house'||b.foundation||oriented.has(b))return;
+    const [x,z]=b.p.reduce(([x,z],[a,c])=>[x+a/b.p.length,z+c/b.p.length],[0,0]);
+    const road=sim.nearestRoad(x,z);
+    if(road&&road.distance<65&&!road.segment.layer)row[4]=[road.x,road.z];
+    oriented.add(b);
+  }
+  const replaces=b=>!b.foundation&&byId.has(b.id)&&!window.HKKowloonPair?.owns(b.id)&&!window.HKYauYatModels?.owns(b.id);
   function panel(m,f,u,y,w,h,d,col){
     m?.quad(f.at(u-w/2,y-h/2,d),f.at(u+w/2,y-h/2,d),f.at(u+w/2,y+h/2,d),f.at(u-w/2,y+h/2,d),col);
   }
@@ -71,7 +82,7 @@ window.HKKowloonTongModels=(()=>{
     const [kind,ids,zh,en,target,wall,glass]=byId.get(b.id),base=b.basePD,top=b.top,h=top-base;
     const fs=faces(b.p);if(!fs.length)return;
     const widest=Math.max(...fs.map(f=>f.w));
-    const front=fs.filter(f=>f.w>=Math.min(9,widest*.76)).sort((a,c)=>{
+    const front=fs.filter(f=>f.w>=Math.min(kind==='house'?4:9,widest*.76)).sort((a,c)=>{
       const cost=f=>{const [x,,z]=f.at(0,0,0);return Math.hypot(x-target[0],z-target[1])-.18*Math.min(40,f.w)};
       return cost(a)-cost(c);
     })[0];
@@ -83,7 +94,10 @@ window.HKKowloonTongModels=(()=>{
       return [-151+(x+151)*.95+1.7*v,top-2.3-4.2*Math.abs(u-.32*v),-4882+(z+4882)*.88-1.3*u];
     };
     for(const f of fs){
-      if(kind!=='crystal')panel(m,f,0,(base+cap)/2-1,f.w,cap-base+2,0,wall);
+      // The lowest side of a sloping villa plot can be 3.3 m below the
+      // surveyed floor. Continue only ground-level walls below that plane.
+      const bottom=base-(kind==='house'&&!b.base?4:2);
+      if(kind!=='crystal')panel(m,f,0,(bottom+cap)/2,f.w,cap-bottom,0,wall);
       const floors=Math.max(1,Math.round((cap-base)/(kind==='mall'?5.0:historical?4.6:3.5))),fh=(cap-base)/floors;
       const n=Math.max(1,Math.floor(f.w/(kind==='mall'?5.3:historical?4.1:3.4))),bay=f.w/n;
       if(kind==='crystal'){
@@ -146,10 +160,41 @@ window.HKKowloonTongModels=(()=>{
           }
         }
       }
-      if(kind==='house'&&f.w>7){
+      if(kind==='house'&&f.w>4){
+        for(let k=0;k<floors;k++){
+          const y=base+(k+.53)*fh;
+          for(let j=0;j<n;j++){
+            const u=(j+.5-n/2)*bay;
+            panel(m,f,u,y-fh*.29,bay*.71,.11,.17,'#eeeadc');
+            panel(m,f,u,y,.087,fh*.54,.17,'#dbcbb7');
+            panel(m,f,u,y+fh*.11,bay*.61,.087,.17,'#dbcbb7');
+          }
+        }
         panel(m,f,0,base+.68,f.w,1.36,.09,'#b9b3a1');
-        if(f===front){const y=base+Math.min(3.3,h*.57);panel(m,f,0,y,f.w*.5,.26,.36,'#dedaca');
-          for(const k of [-1,1])panel(m,f,k*f.w*.21,(base+y)/2,.24,y-base,.35,wall);}
+        if(f===front){
+          const y=base+Math.min(3.3,h*.57),d=.91,w=Math.min(6.2,f.w*.65);
+          if(f.w>8)for(const side of [-1,1]){
+            const u=side*f.w*.37;
+            panel(m,f,u,base+.27,f.w*.23,.63,.42,'#456546');
+            m?.quad(f.at(u-f.w*.115,base+.59,0),f.at(u+f.w*.115,base+.59,0),
+                    f.at(u+f.w*.115,base+.59,.42),f.at(u-f.w*.115,base+.59,.42),'#6c8855');
+          }
+          panel(m,f,0,base+1.31,2.1,2.95,.22,wall);
+          panel(m,f,0,base+1.15,1.73,2.4,.24,'#604c3d');
+          panel(m,f,0,base+1.71,1.43,.83,.26,'#4a6062');
+          for(let i=0;i<3;i++){
+            const a=base+.09-i*.16,v=.37+i*.28;
+            m?.quad(f.at(-1.07,a,v-.28),f.at(1.07,a,v-.28),f.at(1.07,a,v),f.at(-1.07,a,v),'#c5bba6');
+            panel(m,f,0,a-(i===2?1.9:.08),2.14,i===2?3.8:.16,v,'#afa58f');
+          }
+          panel(m,f,0,y,w,.26,d,'#dedaca');
+          m?.quad(f.at(-w/2,y+.13,d),f.at(w/2,y+.13,d),f.at(w/2,y+.65,0),f.at(-w/2,y+.65,0),'#955843');
+          for(const k of [-1,1]){
+            panel(m,f,k*w*.43,(base+y)/2,.24,y-base,d-.08,wall);
+            panel(m,f,k*w*.43,base-1.56,.37,4.88,d,'#a89f89');
+          }
+          lights?.litPanel(f.at,0,y-.17,d,w*.71,.068,'#e8bc82');
+        }
       }
       if(kind==='chapel'&&f.w>9){
         const y=base+h*.71;
@@ -186,6 +231,15 @@ window.HKKowloonTongModels=(()=>{
         if(j%3===0)lights?.litQuad(station(a,-11.8,top+.28),station(a+.32,-11.8,top+.28),station(a+.32,0,top+3.01),station(a,0,top+3.01),'#aec9c8');
       }
     }
+    if(['hospital','broadcast','college','education','hall'].includes(kind)&&front.w>6&&h>6&&ids[0]===b.id){
+      const w=Math.min(front.w*.89,14),y=base+3.51,c=kind==='hospital'?'#306961':'#59473c';
+      panel(m,front,0,base+1.6,w,3.61,.19,'#344d55');
+      for(let i=-3;i<=3;i++)panel(m,front,i*w*.15,base+1.66,.13,3.4,.23,wall);
+      m?.quad(front.at(-w/2,y,0),front.at(w/2,y,0),front.at(w/2,y,1.64),front.at(-w/2,y,1.64),wall);
+      panel(m,front,0,y,w,.35,1.64,c);
+      for(const k of [-1,1])panel(m,front,k*w*.45,base+1.68,.32,3.64,1.43,wall);
+      lights?.litPanel(front.at,0,y-.03,1.67,w*.97,.08,litColor);
+    }
     if(kind==='university'){
       const band=base+h*.48;
       panel(m,front,0,band,front.w*.88,2.25,.17,'#e9e5d8');
@@ -209,7 +263,7 @@ window.HKKowloonTongModels=(()=>{
     }
   }
   function render(b,g,signs){const m=shell(b.n||byId.get(b.id)[2],g);draw(b,m,null,signs);m.finish();}
-  return {replaces,building(b,props,signs,height,g){if(replaces(b)){render(b,g,signs);draw(b,null,props);}},
+  return {replaces,orient,owns:id=>byId.has(id),building(b,props,signs,height,g){if(replaces(b)){render(b,g,signs);draw(b,null,props);}},
     distant(b,batch,g){if(!replaces(b))return false;render(b,g);return true;},
     lights(b,fixtures){if(replaces(b))draw(b,null,fixtures);}};
 })();

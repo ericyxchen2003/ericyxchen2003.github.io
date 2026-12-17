@@ -1,6 +1,10 @@
 // Install the surveyed sheet before construction of the road and collision indexes.
 (() => {
   const data=HKWongTaiSin, map=HKMAP, north=HKNorth;
+  // The turn at the western end of the north podium is a loading recess.
+  // Keep access to the kerb, without planning a U-turn against the wall.
+  const spur=north.roads.find(r=>r.id==='lf158466581');
+  if(spur)spur.noTurnaround=true;
   const [left,top,right,bottom]=data.bounds;
   data.sheets=[[left,top,right,-5270],[2750,-5270,right,bottom]];
   const replaced=new Set(data.seamBuildingIds);

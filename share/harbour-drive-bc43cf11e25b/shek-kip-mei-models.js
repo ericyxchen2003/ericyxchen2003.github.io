@@ -5,7 +5,7 @@ window.HKShekKipMeiModels=(()=>{
   const types=new Map([[2074743,'studio'],[2268752,'studio'],[2137361,'inno'],
     ...[2075914,2076415,2076500,2078911].map(id=>[id,'sports'])]);
   for(const b of HKMAP.buildings)if(/^Parc Oasis Tower /i.test(b.en))types.set(b.id,'oasis');
-  const replaces=b=>types.has(b.id)&&!b.foundation;
+  const replaces=b=>types.has(b.id)&&!b.foundation&&!window.HKSKMModels?.owns(b.id)&&!window.HKYauYatModels?.owns(b.id);
   function render(b,m,light,signs,detail){
     const type=types.get(b.id),base=b.basePD,top=b.top,h=top-base,fs=faces(b.p);
     const panel=(f,u,y,w,hh,out,col)=>m?.quad(f.at(u-w/2,y-hh/2,out),f.at(u+w/2,y-hh/2,out),f.at(u+w/2,y+hh/2,out),f.at(u-w/2,y+hh/2,out),col);

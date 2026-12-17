@@ -15,19 +15,28 @@ window.HKTrams=(()=>{
       return {x,z,yaw:Math.atan2(b[0]-a[0],a[1]-b[1])};
     }
     const stops=raw.stops.map(([i,ref])=>({d:arc[i],ref}));
-    return {pose,stops,end:arc.at(-1),turn:stops.find(s=>s.ref===raw.terminus).d,terminus:raw.terminus};
+    const turnRef=raw.terminus==='HVE'?'HVT':raw.terminus;
+    return {pose,stops,turnRef,end:arc.at(-1),turn:stops.find(s=>s.ref===turnRef).d,terminus:raw.terminus};
   }
   function create(sim,signals){
     const routes=HKKennedyTownSites.tramRuns.map(service),vehicles=[];
     function position(v,d){
       v.d=d;Object.assign(v,v.route.pose(d));v.outbound=d>v.route.turn+.2;
     }
-    for(const [routeIndex,fraction] of [[0,.17],[0,.52],[2,.84],[1,.51],[3,.35]]){
-      const route=routes[routeIndex],v={id:'tram-'+vehicles.length,kind:'tram',number:[24,82,118,36,96][vehicles.length],
+    for(const [routeIndex,fraction] of [[0,.17],[4,.487],[2,.84],[1,.51],[3,.35],[5,.49],[6,.52]]){
+      const route=routes[routeIndex],v={id:'tram-'+vehicles.length,kind:'tram',number:[24,82,118,36,96,103,132][vehicles.length],
         route,layer:0,height:4.9,halfLength:4.45,halfWidth:1.0,active:false,speed:0,dwell:0};
       position(v,route.end*fraction);v.next=route.stops.filter(s=>s.d<=v.d).length;vehicles.push(v);
     }
+    // Reserve the two crossing turnouts before the leading bogie reaches
+    // the opposing track. Without this, two trams can nose into the same
+    // triangle from different arms and wait for one another indefinitely.
+    const junctions=[[987,1912,26],[1317,1786,26]];
     function blocked(v,p,player,all){
+      for(const [x,z,r] of junctions){
+        if((p.x-x)**2+(p.z-z)**2>=r*r)continue;
+        if(vehicles.some(o=>o!==v&&o.active&&(o.x-x)**2+(o.z-z)**2<r*r))return true;
+      }
       if(Math.hypot(player.x-p.x,player.z-p.z)<8 && sim.trafficOverlap(player.x,player.z,player.yaw,player.layer||0,{...p,layer:0,kind:'tram',height:v.height,halfLength:v.halfLength,halfWidth:v.halfWidth}))return true;
       return all.some(o=>o!==v && o.active!==false && sim.trafficOverlap(p.x,p.z,p.yaw,0,o,v.halfLength,v.halfWidth,v.height));
     }
@@ -51,8 +60,11 @@ window.HKTrams=(()=>{
         const move=Math.min(Math.max(0,room),v.speed*dt);
         if(move>0&&!blocked(v,r.pose(v.d+move),player,all))position(v,v.d+move);
         else v.speed=0;
-        if(stop && stop.d-v.d<.035){v.next++;v.dwell=stop.ref==='WTD'?45:stop.ref===r.terminus?12:5;v.speed=0;}
-        if(r.end-v.d<.035){
+        if(stop && stop.d-v.d<.035){v.next++;v.dwell=stop.ref==='WTD'?45:stop.ref===r.turnRef?12:5;v.speed=0;}
+        if(r.end-v.d<.035 && (r.terminus==='CBT'||r.terminus==='HVT')){
+          // Closed circuit. Stay on the platform throughout the KTT layover.
+          v.speed=0;v.dwell=12;v.next=0;position(v,0);
+        }else if(r.end-v.d<.035){
           // The rest of the line is beyond the eastern edge of the playable track. Allow time for off-map service.
           v.active=false;v.dwell=35;v.speed=0;v.next=0;position(v,0);
         }
@@ -122,7 +134,7 @@ window.HKTrams=(()=>{
     // Side view of the trailing trolley pole and its contact shoe.
     shell.quad([-.025,4.66,-1.2],[-.025,4.74,-1.2],[.025,5.62,2.9],[.025,5.55,2.9],'#454a42');
     box(0,5.61,2.92,.13,.10,.32,metal);shell.finish();lights.finish('night');
-    const destinations={WMT:[['西港城','WESTERN MARKET'],['筲箕灣','SHAU KEI WAN']],KTT:[['堅尼地城','KENNEDY TOWN'],['跑馬地','HAPPY VALLEY']],WST:[['石塘咀','SHEK TONG TSUI'],['北角','NORTH POINT']],WTD:[['屈地街車廠','WHITTY ST DEPOT'],['東行','EASTBOUND']]};
+    const destinations={HVT:[['跑馬地','HAPPY VALLEY'],['堅尼地城','KENNEDY TOWN']],HVE:[['跑馬地','HAPPY VALLEY'],['筲箕灣','SHAU KEI WAN']],CBT:[['銅鑼灣','CAUSEWAY BAY'],['堅尼地城','KENNEDY TOWN']],WMT:[['西港城','WESTERN MARKET'],['筲箕灣','SHAU KEI WAN']],KTT:[['堅尼地城','KENNEDY TOWN'],['筲箕灣','SHAU KEI WAN']],WST:[['石塘咀','SHEK TONG TSUI'],['北角','NORTH POINT']],WTD:[['屈地街車廠','WHITTY ST DEPOT'],['東行','EASTBOUND']]};
     const materials=destinations[v.route.terminus].map(([name,en])=>destination(name,en,v.number));
     const board=new THREE.Mesh(new THREE.PlaneGeometry(1.85,.54),materials[0]);board.rotation.y=Math.PI;board.position.set(0,2.81,-4.385);g.add(board);
     g.userData.destination=outbound=>{board.material=materials[Number(outbound)];};

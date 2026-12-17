@@ -2,6 +2,19 @@
 (()=>{
   const west=window.HKWestKowloon,north=window.HKNorth,map=window.HKMAP;
   const [left,top,right,bottom]=west.bounds,oldEnds=new Map(),fresh=new Map(west.roads.map(r=>[r.id,r]));
+  // The OSM spur stops at the centre of the Museum Drive turning head.
+  // TD links 33342–44 trace the clockwise circulation around the island.
+  const spur=fresh.get('k1262589494');
+  if(spur){
+    const fork=[-1384.8,-659.2];
+    spur.p=[spur.p[0],[-1388.8,-649.2],fork];
+    const loop={id:'wk-museum-turn',en:spur.en,n:spur.n,one:1,lanes:1,w:5.8,l:0,cls:spur.cls,
+      p:[fork,[-1384.7,-664.4],[-1383,-670.9],[-1383.8,-676.1],[-1383.2,-679.7],[-1381.4,-682.8],
+        [-1378.8,-685.1],[-1375.7,-686.3],[-1372.3,-686.3],[-1369.1,-685.1],[-1366.5,-682.8],
+        [-1365,-679.9],[-1364.5,-676.6],[-1365,-673.3],[-1366.4,-670.4],[-1368.6,-668.1],
+        [-1371.4,-666.7],[-1375.6,-665.6],[-1380.5,-663.3],fork]};
+    west.roads.push(loop);fresh.set(loop.id,loop);
+  }
   const source=r=>r.osm??String(r.id).match(/\d+/)?.[0];
   for(const r of north.roads){
     const precise=west.seamCoordinates[source(r)];

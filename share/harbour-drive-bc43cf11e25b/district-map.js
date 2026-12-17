@@ -26,7 +26,8 @@ window.HKDistrictMap=(()=>{
   const $el=(tag,cls,text)=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text)el.textContent=text;return el;};
   const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
   const pairs=new Map(Array.from('並乾亞併來係俱倉個倫偉側傑備傳傷僑價儀億儉優儲儷兒內兩冊凱別則剛創劃劇劉劍動務勝勞勳勵匯區協參吳呂員啓啟單嚴囪國圍園圓圖團堅報場塊壇壓壘壽夾奧妝婦嬰學宮實寧審寫寬寶專尋對導層屬岡島峽崗崙嵐嶺巒師帳帶幗幣幹幾庫廁廄廈廟廠廣廬廳張強彌彎彥後徑從復徵恆悅愛愷慶應懷戲戶採揚換摺擁擇擋據擬擴擺攝攤數斷於昇時晉暉暢暫曉書會東柵條棗椏楊楓業極榮構槍樂樑樓標樣樹樺橋機橫檔檢檳櫥櫸櫻欄權欽歐歡歲歷殘殮殯殼氣沒涼淨減測準溫滾滿漢潔潤澤濟濤濱灝灣為無煒煙煥熱熾燈營燦爾牆牽狀獎獨現瑩瑪環璽瓊產畫異當疊療發盤眾硤確碼磚礎礦祿禦禮種穌積穎窩筆節範築篩簡簷籌籤粵紀約紅紋納紗級細紹組結絕絡統絲綉經綜綠維網綸綺綽線緣編緬緯練緻縫縮縱總績織繞繪繹繼續羅羣義習聖聯聲職肅腦腫腳膠臨臺與興舊舖艷莊華萊萬葉蓋蔭蔴薈藍藝藥蘭處號衆術衛裏補裝製複見規視覺覽觀訂計訊訓訖託記訪設許診評詢試詩該誌認語誠說誼調請諮諸諾謙講識譚譜議護譽讀變讓讚豎豐貝財貢貨販貴貸費貼貿賀資賓賜賢賣質購賽蹟車軍軒較載輔輛輝輪輸轉辦迴這連週進遊運過達遜遠適選邊邏郵鄉鄧鄰醫釗釘鈀鉅銀銘銜鋪鋼錄錢錦錶鍵鍾鎮鏡鐘鐵鑄鑑鑽鑾長門閉開間閘閣閩闊關陞陰陳陸陽隊階際隨險雋雙雜雞離雲電靄靈靜韻響頂項順須頌預頓領頤頭顏類顯風飛飾餅餘館馬駁駐駒駕駛駿騏騰體髮魚鮑鮮鳥鳳鳴鴉鴨鴻鶴鷹鸛鹹麗麥麵麼黃點齡龍龐',(c,i)=>[c,'并干亚并来系具仓个伦伟侧杰备传伤侨价仪亿俭优储俪儿内两册凯别则刚创划剧刘剑动务胜劳勋励汇区协参吴吕员启启单严囱国围园圆图团坚报场块坛压垒寿夹奥妆妇婴学宫实宁审写宽宝专寻对导层属冈岛峡岗仑岚岭峦师帐带帼币干几库厕厩厦庙厂广庐厅张强弥弯彦后径从复征恒悦爱恺庆应怀戏户采扬换折拥择挡据拟扩摆摄摊数断于升时晋晖畅暂晓书会东栅条枣桠杨枫业极荣构枪乐梁楼标样树桦桥机横档检槟橱榉樱栏权钦欧欢岁历残殓殡壳气没凉净减测准温滚满汉洁润泽济涛滨灏湾为无炜烟焕热炽灯营灿尔墙牵状奖独现莹玛环玺琼产画异当叠疗发盘众硖确码砖础矿禄御礼种稣积颖窝笔节范筑筛简檐筹签粤纪约红纹纳纱级细绍组结绝络统丝绣经综绿维网纶绮绰线缘编缅纬练致缝缩纵总绩织绕绘绎继续罗群义习圣联声职肃脑肿脚胶临台与兴旧铺艳庄华莱万叶盖荫麻荟蓝艺药兰处号众术卫里补装制复见规视觉览观订计讯训讫托记访设许诊评询试诗该志认语诚说谊调请谘诸诺谦讲识谭谱议护誉读变让赞竖丰贝财贡货贩贵贷费贴贸贺资宾赐贤卖质购赛迹车军轩较载辅辆辉轮输转办回这连周进游运过达逊远适选边逻邮乡邓邻医钊钉钯钜银铭衔铺钢录钱锦表键钟镇镜钟铁铸鉴钻銮长门闭开间闸阁闽阔关升阴陈陆阳队阶际随险隽双杂鸡离云电霭灵静韵响顶项顺须颂预顿领颐头颜类显风飞饰饼余馆马驳驻驹驾驶骏骐腾体发鱼鲍鲜鸟凤鸣鸦鸭鸿鹤鹰鹳咸丽麦面么黄点龄龙庞'[i]]));
-  const fold=s=>Array.from((s||'').normalize('NFKC').toLowerCase(),c=>pairs.get(c)||c).join('').replace(/[\s'’·._-]/g,'');
+  pairs.set('銅','铜').set('鑼','锣');
+  const fold=s=>Array.from((s||'').normalize('NFKC').toLowerCase(),c=>pairs.get(c)||c).join('').replace(/[\s'’·・._-]/g,'');
   const metric=n=>n>=1000?(n/1000).toFixed(n%1000===0?0:1)+' km':Math.round(n)+' m';
   const cats=()=>HKCartography.categories;
   function mapCategory(p){
@@ -74,7 +75,7 @@ window.HKDistrictMap=(()=>{
     function drawStreetNames(roads){
       if(v.k>.28){
         const used=new Map();
-        const sorted=roads.filter(q=>(q.r.n||q.r.en)&&q.r.l>=0&&q.length*v.k>42).sort((a,b)=>b.rank-a.rank||b.length-a.length);
+        const sorted=roads.filter(q=>(q.r.n||q.r.en)&&(q.r.l>=0||[-5,-7,-12].includes(q.r.l))&&q.length*v.k>42).sort((a,b)=>b.rank-a.rank||b.length-a.length);
         for(const q of sorted){
           const label=(q.r.n||q.r.en)+(q.r.franchisedBusLane?' · 巴士專線':''),[x,y]=project(q.x,q.z);
           if(!onScreen(x,y,16)||(!q.rank&&v.k<.9)||used.get(label)?.some(p=>Math.hypot(x-p[0],y-p[1])<300))continue;
@@ -91,7 +92,7 @@ window.HKDistrictMap=(()=>{
   }
   function create(map,sim,atlas=HKCartography.create(map,sim)){
     const bounds=map.bounds;
-    const searchable=atlas.entries.map(p=>({p,fields:[p.name,p.en,p.alias].filter(Boolean).map(fold)}));
+    const searchable=atlas.entries.map(p=>({p,fields:[p.name,p.en,p.alias,...(p.kind==='district'&&p.destination&&p.alias?p.alias.split(' '):[])].filter(Boolean).map(fold)}));
     const drivingView={w:0,h:0,dpr:1,x:0,z:0,k:0};
     let teardown=null,lastCar=null,refreshWallet=null;
     function close(){if(teardown){teardown();teardown=null;refreshWallet=null;}}
@@ -202,30 +203,49 @@ window.HKDistrictMap=(()=>{
         const best=p.parts.reduce((a,b)=>Math.hypot(b.x-v.x,b.z-v.z)<Math.hypot(a.x-v.x,a.z-v.z)?b:a);
         return {...p,x:best.x,z:best.z};
       }
+      function otherQueue(p){
+        if(p.kind!=='taxi')return;
+        return basePins.find(q=>q.kind==='taxi'&&q.crossHarbour!==p.crossHarbour&&
+          q.anchor.road===p.anchor.road&&Math.hypot(q.x-p.x,q.z-p.z)<30);
+      }
       function focusPoint(p){
         if(p.extent){
           const [west,north,east,south]=p.extent;
           v.k=clamp(Math.min((v.w-48)/(east-west),(v.h-100)/(south-north)),minZoom(),4.8);
           v.x=(west+east)/2;v.z=(north+south)/2-22/v.k;constrain();refresh();return;
         }
-        v.k=Math.max(v.k,p.kind==='district'?.7:1.15);
+        // Separate adjacent ordinary and cross-harbour queues at the same site.
+        const twin=otherQueue(p);
+        v.k=Math.max(v.k,twin?Math.min(4.8,40/Math.hypot(twin.x-p.x,twin.z-p.z)):p.kind==='district'?.7:1.15);
         // On a phone the station card sits on the left, even on short screens.
         const landscape=stage?.classList.contains('phone-drive');
         const offsetX=landscape?(find.offsetLeft+find.offsetWidth-70)/2:v.w>=700?Math.min(145,v.w*.12):0;
         v.x=p.x-offsetX/v.k;v.z=p.z+(!landscape&&v.w<700?v.h*.10/v.k:0);constrain();refresh();
       }
       function select(raw,recenter=true){
-        const p=streetLocation(raw);hideResults();input.blur();clearSelection();
-        if(p.kind==='district'){focusPoint(p);canvas.focus({preventScroll:true});return;}
+        let p=streetLocation(raw);hideResults();input.blur();clearSelection();
+        if(p.kind==='district'){
+          if(!p.destination||picking){focusPoint(p);canvas.focus({preventScroll:true});return;}
+          // Keep the area label at its centroid but put the selected pin at the actual arrival.
+          const {x,z,name}=p.destination;
+          p={...p,x,z,en:p.en+' · 落客點　'+name};
+        }
         selection=p;destination=p.scenicOnly?null:p.destination||sim.mapPoint(p.x,p.z,p.name,p.en,p.street);
         preview=!picking&&destination&&sim.previewRoute(destination);
         if(recenter)focusPoint(p);
         card.hidden=false;
         const cat=mapCategory(p),meta=$el('div','dm-meta');
-        const categoryText=actions.exploring&&p.kind==='taxi'?cat.name+' · 探索中，暫停接單':cat.notice||cat.name;
+        const categoryText=actions.exploring&&p.kind==='taxi'?cat.name+' · 探索中，暫停接單':p.id==='rank-83'?
+          '每日 07:00–10:00、16:00–19:00 可候客':p.id==='rank-79'?'過海的士站 · 每日 12:00 至翌日 06:00 專接過海訂單，免回程費':cat.notice||cat.name;
         meta.append(categorySymbol(p),$el('span','',categoryText));
         const dismiss=button('關閉地點資料','close',()=>{clearSelection();canvas.focus();},'dm-dismiss');
         const title=$el('h2','',p.name),sub=$el('div','dm-en',p.en&&p.en!==p.name?p.en:'');
+        const twin=otherQueue(p);
+        if(twin){
+          const swap=$el('button','dm-swap-rank',twin.crossHarbour?'改選過海站':'改選普通站');
+          swap.type='button';on(swap,'click',()=>select(twin));
+          title.append(swap);
+        }
         const row=$el('div','dm-actions');
         const transfer=p.kind==='taxi'&&!actions.hired?actions.price(destination):null;
         const note=$el('p','dm-transfer-note');
@@ -235,7 +255,7 @@ window.HKDistrictMap=(()=>{
           note.id='dm-transfer-price';control.setAttribute('aria-describedby',note.id);
           note.textContent=transfer===null?'目前位置無法行車到此站':transfer===0
             ?(picking?'目前所在 · 免費出車':'最近的士站 · 免費傳送')
-            :(actions.crossHarbour?.(destination)?'跨海傳送（經西隧） ':'傳送費 ')+HKWallet.format(transfer)+(insufficient?' · 餘額不足':'');
+            :(actions.crossHarbour?.(destination)?'跨海傳送 ':'傳送費 ')+HKWallet.format(transfer)+(insufficient?' · 餘額不足':'');
         }
         if(p.scenicOnly){card.append(meta,dismiss,title,sub,$el('p','dm-distance',p.notice));refresh();return;}
         if(picking){
@@ -264,7 +284,8 @@ window.HKDistrictMap=(()=>{
         }
         const length=preview?.points.reduce((a,pt,i,path)=>a+(i?Math.hypot(pt[0]-path[i-1][0],pt[1]-path[i-1][1]):0),0);
         const routeLabel=p===nearest?'最快路線　':'駕駛路程　';
-        const stat=$el('div','dm-distance',preview?routeLabel+metric(length):destination?'目前位置未有可達路線':'附近沒有可供導航的道路');
+        const via=preview&&HKTaxiService.crossingName(preview);
+        const stat=$el('div','dm-distance',preview?routeLabel+metric(length)+(via?' · 經'+via:''):destination?'目前位置未有可達路線':'附近沒有可供導航的道路');
         if(preview&&length>2){
           const overview=button('查看全程','fit',()=>{
             const xs=preview.points.map(pt=>pt[0]),zs=preview.points.map(pt=>pt[1]);
@@ -289,8 +310,11 @@ window.HKDistrictMap=(()=>{
         const searchAction=get('.dm-search-action');searchAction.innerHTML=icon(q?'close':'search');searchAction.setAttribute('aria-label',q?'清除搜尋':'搜尋');
         if(!q&&!standsOnly){hideResults();return;}
         const rows=[];
+        // Preserve word boundaries for exact English names (West Point / Westpoint).
+        const literal=input.value.trim().normalize('NFKC').toLowerCase().replace(/\s+/g,' ');
         for(const {p,fields} of searchRows){
           let score=0;for(const f of fields){const at=f.indexOf(q);if(at>=0)score=Math.max(score,at===0?(q===f?100:75):48);}
+          if(score===100&&p.en?.toLowerCase()===literal)score+=8;
           if(score)rows.push({p,score:score+(p.priority||0)*.12+(p.kind==='district'?5:0)});
         }
         matches=rows.sort((a,b)=>b.score-a.score||a.p.name.length-b.p.name.length).slice(0,standsOnly?rows.length:6).map(r=>r.p);
@@ -392,10 +416,9 @@ window.HKDistrictMap=(()=>{
           text('維 多 利 亞 港',seaX,seaY,'#42829b','600 16px sans-serif');
           text('VICTORIA HARBOUR',seaX,seaY+16,'#51849a','600 9px sans-serif');
         }
-        if(v.k>.5&&window.HKKennedyTown?.unopenedRoads?.length){
-          const font='550 11px sans-serif',label='往灣仔繞道 · 未開放';ctx.font=font;
-          const [px,py]=project(-1184,1055);
-          if(onScreen(px,py,12)&&reserve(px,py,ctx.measureText(label).width+10,16))text(label,px,py,'#706d66',font);
+        if(v.k>.45){
+          const [px,py]=project(2418,434);
+          if(onScreen(px,py,12)&&reserve(px,py,153,18))text('北角 · 地圖邊界',px,py,'#706d66','550 12px sans-serif');
         }
         drawStreetNames(roads);
         if(!picking&&onScreen(carX,carY,-24))drawVehicle(ctx,carX,carY,sim.state.yaw,1);

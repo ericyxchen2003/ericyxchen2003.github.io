@@ -8,6 +8,10 @@
   north.buildings=north.buildings.filter(keep).concat(data.buildings);
   for(const k of ['roads','parks','paths','decks','piers','excavations','barriers','water','marks','diagonals'])north[k].push(...data[k]);
   for(const [key,rows] of Object.entries(data.nodes))north.nodes[key].push(...rows);
+  // Carpenter Road changes map sheets in the median break at the plaza.
+  // Start the U-turn in the open throat before the two centre lines meet.
+  const median=north.roads.find(r=>r.id==='tkw961998879');
+  if(median)median.turnIn={from:[1837.8,-3835.2],via:[[1825.2,-3838]],turn:'u-turn',reach:2.42};
   map.terrain.kowloonCity=data.terrain;
   north.land=data.land;
   const outside=map.outsideExtension, edge=map.extensionEdge;

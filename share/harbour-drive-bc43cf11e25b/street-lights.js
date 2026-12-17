@@ -59,6 +59,9 @@ window.HKStreetLights=(()=>{
               const v=(rim+out)*s;
               const px=outer?outer[0]-dz*out*s:x-dz*v, pz=outer?outer[1]+dx*out*s:z+dx*v;
               if(!road.l&&(!hasSpace(px,pz)||window.HKNorthWorks?.excavated(px,pz)))continue;
+              // Keep the public approaches clear. Try the other kerb or
+              // shift along this road with the usual lamp spacing rules.
+              if(!road.l&&px< -3000&&px> -4500&&pz< -2500&&pz> -3400&&window.HKStonecuttersModels?.atEntrance(px,pz))continue;
               const base=height.surface(px,pz,road.l,road.id);
               if(road.l&&sharedRoad(px,pz,road,base))continue;
               const arm=Math.min(2.15,Math.abs(v)-.35),hx=px+dz*arm*s,hz=pz-dx*arm*s;

@@ -84,6 +84,7 @@
     function overlap(x,y,z,owner){
       return (cells.get(key(x,z))||[]).some(({r,a,b})=>{
         if(r===owner||r.l!==owner.l||owner.liningEnds&&Object.values(owner.liningEnds).some(join=>join[3]===r.id)||(r.portal&&owner.portal&&r.en===owner.en))return false;
+        if(owner.forkWalls?.some(f=>f.peer===r.id))return false;
         const dx=b[0]-a[0],dz=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz)));
         return Math.abs(y-a[2]-t*(b[2]-a[2]))<1&&Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz)<r.w/2+.45;
       });
@@ -104,7 +105,12 @@
           cameraWalls.get(k).push(wall);
         }
     }
+    const openEnds=new Set();
+    for(const r of lanes)if(!r.covered){
+      for(const p of [r.p[0],r.p.at(-1)])openEnds.add(r.l+','+p);
+    }
     for(const r of lanes){
+      const lit=r.l===-7||r.l===-5||r.l===-12;
       const p=r.portal||r.profile,wuhu=r.portal&&r.en==='Wuhu Street underpass';
       let last,distance=0;
       const [first,lastRow]=r.liningRange||[0,p.length-1];
@@ -116,7 +122,7 @@
           const land=height(xx,zz),floor=r.tunnelPavement?height.surface(xx,zz,r.l,r.id):r.portal?y+(1-p[i][5])*(land-height(x,z)):y;
           const rail=r.portal?p[i][6]:1;
           const top=r.covered?floor+5.55:Math.min(r.liningCaps?.[i]??Infinity,Math.max(floor+(y-land>1?.86:.12)*rail,land+.42*rail));
-          const inset=r.tunnelPavement||r.l===-7 ? .025 : 0;
+          const inset=r.tunnelPavement||lit ? .025 : 0;
           return {rail,raised:floor>land+.65,soffit:[xx,floor-.72,zz],pavement:[xx,floor+(r.tunnelPavement ? .004 : .012),zz],foot:[xx,floor-.06,zz],cap:[xx,top,zz],rim:[xx+sign*nx*.42,top+.16*rail,zz+sign*nz*.42],band:[xx-sign*nx*inset,y+1.04,zz-sign*nz*inset],stripe:[xx-sign*nx*inset,y+1.15,zz-sign*nz*inset]};
         });
         if(last){
@@ -132,10 +138,11 @@
             if(q.rail===0&&v.rail===0)continue;
             if(!(r.tunnelPavement&&r.covered)){
               if(r.sharedWalls?.[i] & (1<<k))continue;
+              if(r.forkWalls?.some(f=>f.side===k && i>f.lo && i<=f.hi))continue;
               if(overlap((q.foot[0]+v.foot[0])/2,(q.foot[1]+v.foot[1])/2,(q.foot[2]+v.foot[2])/2,r))continue;
             }
             quad(v.foot,q.foot,q.cap,v.cap,wuhu?(r.covered?'#626e70':'#92958c'):(r.covered?'#b6bcb1':'#bdb9a9'));
-            if(r.tunnelPavement||r.l===-7)indexWall(v.foot,q.foot,v.cap[1],q.cap[1]);
+            if(r.tunnelPavement||lit)indexWall(v.foot,q.foot,v.cap[1],q.cap[1]);
             quad(v.cap,q.cap,q.rim,v.rim,wuhu?'#b2b5aa':'#d6d3c7');
             if(wuhu&&!r.covered){
               // Close the outside of the raised coping down to the actual bank.
@@ -150,6 +157,9 @@
               if(top>q.pavement[1]+.16)fixture(marker(-.16,-.085),marker(.16,-.085),marker(.16,.035),marker(-.16,.035));
             }
           }
+          // Back the flared shoulders where they extend beyond the kerb ribbon.
+          if(r.liningWidths && (r.liningWidths[i]>r.w/2+1 || r.liningWidths[i-1]>r.w/2+1))
+            quad(last[0].foot,last[1].foot,section[1].foot,section[0].foot,'#52595b');
           if(r.platformWidth)quad(last[0].foot,last[1].foot,section[1].foot,section[0].foot,'#8d928b');
           if(r.covered){
             quad(last[0].cap,last[1].cap,section[1].cap,section[0].cap,'#737c79');
@@ -157,12 +167,13 @@
             if(i%3===1)for(const k of [0,1]){
               const sign=k===0?1:-1,u=sign*(r.w/2-1.0),origin=[x+nx*u,y+5.45,z+nz*u];
               const v=(t,s)=>[origin[0]+dx/len*t+nx*s,origin[1],origin[2]+dz/len*t+nz*s];
-              if(wuhu||r.l===-7)fixture(v(-.85,-.12),v(.85,-.12),v(.85,.12),v(-.85,.12));
+              if(wuhu||lit||r.litFixtures)fixture(v(-.85,-.12),v(.85,-.12),v(.85,.12),v(-.85,.12));
               else quad(v(-.7,-.11),v(.7,-.11),v(.7,.11),v(-.7,.11),'#fff2cf');
             }
           }
         }
-        if(i===r.hillMouth || join?.[4] || (wuhu&&r.covered&&(i===0||i===p.length-1))){
+        if(i===r.hillMouth || join?.[4] || (r.covered&&(i===0||i===p.length-1)&&
+          (wuhu||r.portalFrames||lit&&openEnds.has(r.l+','+x+','+z)))){
           // Face the exposed fill between the soffit and hillside. The entire
           // opening below the beam stays clear, including both shoulder strips.
           const [left,right]=section,head=q=>[q.rim[0],Math.max(q.cap[1]+1.05,height(q.rim[0],q.rim[2])+.35),q.rim[2]];

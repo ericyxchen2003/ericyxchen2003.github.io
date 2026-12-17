@@ -1,13 +1,14 @@
 (()=>{
   const sites=HKTszWanShanSites;
   const outline=(c,p)=>{c.beginPath();c.moveTo(...p[0]);for(const pt of p.slice(1))c.lineTo(...pt);};
-  sites.clearPlanting=(x,z)=>x>3000&&x<3800&&z>-6050&&z<-5120&&
+  sites.clearPlanting=(x,z)=>(x>3521&&x<3590&&z> -5837&&z< -5804)||(x>3617&&x<3727&&z> -5774&&z< -5682)||
+    x>3000&&x<3800&&z>-6050&&z<-5120&&
     (HKSanPoKong.contains(sites.park,x,z)||HKSanPoKong.contains(sites.playground,x,z));
   sites.paint=c=>{
     c.save();c.lineJoin=c.lineCap='round';
     c.strokeStyle='#c1b69c';c.lineWidth=1.85;
     for(const p of sites.trails){outline(c,p);c.stroke();}
-    for(const [i,field] of sites.fields.entries()){
+    for(const [i,field] of sites.fields.slice(0,2).entries()){
       let [a,b,d]=field;
       if(Math.hypot(a[0]-b[0],a[1]-b[1])<Math.hypot(b[0]-d[0],b[1]-d[1]))[a,b,d]=field.slice(1);
       const w=Math.hypot(a[0]-b[0],a[1]-b[1]),h=Math.hypot(b[0]-d[0],b[1]-d[1]);

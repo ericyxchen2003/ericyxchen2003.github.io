@@ -1,11 +1,11 @@
 // The large silhouettes use the survey outline. Small facade elements stream with their street block.
 window.HKHungModels=(()=>{
   const {faces,plate,badge,shell,cap}=HKCoastModels.geometry;
-  const arena=270002, temple=91216, ship=144725, kerry=164696, innovation=72209;
-  const custom=new Set([arena,temple,ship,kerry,innovation]);
+  const arena=270002, temple=91216, kerry=164696, innovation=72209;
+  const custom=new Set([arena,temple,kerry,innovation]);
   const labels=new Map([
     [arena,['香港體育館','HONG KONG COLISEUM','#944735']],[temple,['紅磡觀音廟','KWUN YUM TEMPLE','#9a3b28']],
-    [ship,['黃埔號','THE WHAMPOA','#243c50']],[kerry,['香港嘉里酒店','KERRY HOTEL','#535b51']],
+    [kerry,['香港嘉里酒店','KERRY HOTEL','#535b51']],
     [innovation,['賽馬會創新樓','JOCKEY CLUB INNOVATION TOWER','#586a72']],
     [82161,['九龍城政府合署','KOWLOON CITY GOVERNMENT OFFICES','#495a5c']],
     [240460,['置富都會','FORTUNE METROPOLIS','#545c69']],[258964,['都會海逸酒店','HARBOUR PLAZA METROPOLIS','#635846']],
@@ -18,7 +18,7 @@ window.HKHungModels=(()=>{
   const funeral=new Set([252024,252025,36088]);
   const area=p=>Math.abs(p.reduce((a,v,i)=>{const q=p[(i+1)%p.length];return a+v[0]*q[1]-q[0]*v[1];},0))/2;
   const owner=new Map();
-  for(const b of HKMAP.buildings)if(labels.has(b.id)&&!b.foundation&&(!owner.has(b.id)||area(owner.get(b.id).p)<area(b.p)))owner.set(b.id,b);
+  for(const b of HKMAP.buildings)if(labels.has(b.id)&&!b.foundation&&(b.id!==240460||b.p[0][0]>1300)&&(!owner.has(b.id)||area(owner.get(b.id).p)<area(b.p)))owner.set(b.id,b);
   const campus=b=>b.n?.startsWith('香港理工大學')&&b.p[0][0]<1150&&b.p[0][1]>-1200&&b.h>14;
   function style(b){
     if(funeral.has(b.id)||b.id===82161)return 5;
@@ -128,12 +128,12 @@ window.HKHungModels=(()=>{
       lit.litPanel(at,0,y+4.55,6.85,4.6,.09,'#c19a65');return;
     }
     if(b.id===innovation){innovationLights(lit);return;}
-    if(b.id===ship||b.id===kerry){
+    if(b.id===kerry){
       const p=b.p,c=centre(p);
       const band=(t,s,width,tint)=>{
         rim(lit,ring(p,c,y+t*h,s),ring(p,c,y+t*h+width,s),tint);
       };
-      if(b.id===ship){band(.32,1.003,.20,'#ddbe8e');band(.62,.794,.14,'#9cbfc8');}
+
       if(b.id===kerry){band(.209,.988,.19,'#d1b890');band(.748,.981,.13,'#9fada8');}
       return;
     }
@@ -174,10 +174,25 @@ window.HKHungModels=(()=>{
         }
       }
       const fs=faces(foot.map(p=>[p[0],p[2]]));
-      for(const f of fs){
+      const {rect,label,ledge}=HKTsimModels.geometry;
+      for(const [index,f] of fs.entries()){
+        // The four coloured concourses face away from the centre of the arena.
+        const tint=['#a13633','#226894','#33725f','#a86e1c'][index];
+        const screen={at:(u,h,d)=>f.at(u,h,d+(h-y)*.61)};
+        rect(body,screen,0,y+3.6,f.w+4,1.58,.31,tint);
+        label(signs,screen,0,y+4.38,.42,16,1.48,'香 港 體 育 館','HONG KONG COLISEUM',tint);
+        ledge(body,f,0,y+3.52,f.w+4,5.3,'#d8c9b6',1.8);
+        rect(body,f,0,y+3.19,f.w+4,.33,5.3,tint);
         for(const u of [-.31,-.11,.11,.31]){plate(f,props,u*f.w,y+1.75,.1,8.5,3.5,.32,'#37494b');props.litPanel(f.at,u*f.w,y+3.27,.28,8,.19,'#e5cf9e');}
       }
-      badge(fs[0],signs,y+4.7,.16,16,1.75,labels.get(arena));
+      for(let i=0;i<4;i++){
+        const j=(i+1)%4;
+        for(const u of [.16,.84]){
+          const a=(x,v)=>{const p=mix(mix(foot[i],foot[j],x),mix(fascia[i],fascia[j],x),v);return [c[0]+(p[0]-c[0])*1.012,p[1],c[1]+(p[2]-c[1])*1.012];};
+          body.quad(a(u-.047,.3),a(u+.047,.3),a(u+.047,.78),a(u-.047,.78),['#9c3737','#28719a','#3d8271','#c59346'][i]);
+          for(let k=0;k<4;k++)body.quad(a(u-.034,.39+k*.055),a(u+.034,.39+k*.055),a(u+.034,.407+k*.055),a(u-.034,.407+k*.055),k===2?'#e7c697':'#ede0c8');
+        }
+      }
     }
     body.finish();
   }
@@ -234,6 +249,18 @@ window.HKHungModels=(()=>{
       block(0,y+3.48,6.57,5.16,.46,.28,'#c5baa1');
       for(const u of [-5.6,5.6])for(let k=0;k<6;k++)block(u-1.45+k*.58,y+.54,8.56,.14,.16,.58,'#aaa79c');
       for(const u of [-5.6,5.6])block(u,y+1.08,8.56,3.27,.21,.12,'#bcb6a7');
+      // Carved eave board, paired drum platforms and coloured ridge ceramics.
+      for(let i=-11;i<=11;i++){
+        block(i*.68,y+4.47,8.08,.53,.35,.17,i%2?'#8c3e2b':'#cf9e54');
+        const h=y+7.69+.29*(Math.abs(i)/11)**4;
+        block(i*.66,h,4.7,.41,.31,.25+(i%3===0?.39:.13),['#4b7665','#b56b43','#95733f'][(11+i)%3]);
+      }
+      for(const side of [-1,1]){
+        block(side*1.82,y+.09,6.97,.17,.16,3.17,'#962d25');
+        block(side*.85,y+.1,6.89,1.44,.14,2.9,'#782f22');
+        for(let j=0;j<6;j++)block(side*(.25+.23*j),y+1.38,7,.05,.05,1.35,'#d2aa64');
+        for(let j=0;j<3;j++)block(side*5.47,y+1.61+j*.57,6.51,3.05,.16,.19,j===1?'#836745':'#994830');
+      }
       badge({at},signs,y+4.05,6.84,4.9,.85,labels.get(temple));
     }
     mesh.finish();
@@ -331,14 +358,12 @@ window.HKHungModels=(()=>{
     mesh.finish();
   }
   function modern(b,group,near,props,signs){
-    const isShip=b.id===ship;
     const p=b.p,c=centre(p),mesh=shell(labels.get(b.id)[0],group,'rooms');
     const y=b.basePD,h=b.h;
-    const profile=isShip?[[0,.79],[.32,1],[.38,.99],[.39,.80],[.61,.79],[.63,.68],[.82,.65],[.84,.48],[.96,.46]]:
-      [[0,.99],[.13,1],[.21,.985],[.74,.978],[.75,.94],[.9,.94],[.91,.86],[1,.854]];
+    const profile=[[0,.99],[.13,1],[.21,.985],[.74,.978],[.75,.94],[.9,.94],[.91,.86],[1,.854]];
     const r=(t,s)=>ring(p,c,y+t*h,s);
     for(let j=1;j<profile.length;j++){
-      const [t,s]=profile[j],[t0,s0]=profile[j-1],glass=isShip?[4,6,8].includes(j):(t-t0)>.04;
+      const [t,s]=profile[j],[t0,s0]=profile[j-1],glass=(t-t0)>.04;
       const lo=r(t0,s0),hi=r(t,s);
       if(near&&glass){
         for(let i=0;i<p.length;i++){
@@ -349,34 +374,30 @@ window.HKHungModels=(()=>{
             mesh.quad(mix(lo[i],lo[j],u),mix(lo[i],lo[j],m),mix(hi[i],hi[j],m),mix(hi[i],hi[j],u),'#a8b8b5');
             const tint=(i*3+k)%7;
             mesh.quad(mix(lo[i],lo[j],m),mix(lo[i],lo[j],v),mix(hi[i],hi[j],v),mix(hi[i],hi[j],m),
-                isShip?'#567482':['#879f9e','#708d90','#839d9d'][tint%3],uv);
+                ['#879f9e','#708d90','#839d9d'][tint%3],uv);
           }
         }
-      }else jacket(mesh,lo,hi,isShip?(j===1?'#253a4b':glass?'#6c8992':'#eadfca'):'#799b9f',glass);
+      }else jacket(mesh,lo,hi,'#799b9f',glass);
       if(near&&glass){
         const count=Math.max(1,Math.round((t-t0)*h/3.2));
         for(let k=1;k<=count;k++){
           const u=k/count,q=t0+(t-t0)*u,v=s0+(s-s0)*u;
-          jacket(mesh,r(q-.009,v+.0018),r(q,v+.0018),isShip?'#e1d7c2':'#c4c6b4');
+          jacket(mesh,r(q-.009,v+.0018),r(q,v+.0018),'#c4c6b4');
         }
       }
     }
-    const [tt,ss]=profile.at(-1);cap(mesh,r(tt,ss),isShip?'#d5c9b0':'#aeb4a6');
+    const [tt,ss]=profile.at(-1);cap(mesh,r(tt,ss),'#aeb4a6');
     mesh.finish();
     if(!near)return;
-    const signScale=isShip?.79+(.24/.32)*.21:.99+(.1/.13)*.01;
+    const signScale=.99+(.1/.13)*.01;
     const front=faces(ring(p,c,0,signScale).map(([x,,z])=>[x,z])).sort((a,b)=>b.w-a.w)[0];
-    if(isShip){const [[x,z],[u,v]]=p;const yaw=-Math.atan2(v-z,u-x);
-      props.add('tank',c[0],y+h+1.2,c[1],2,3.3,1.6,'#b86a49',yaw);
-      props.add('pole',c[0],y+h+4.7,c[1]+5,.12,7.5,.12,'#c4b9a5');
-    }
     if(b.id===kerry){
       // Planting sits inside the actual setbacks of the harbour-facing podium.
       for(const f of faces(p).filter(f=>f.w>12)){
         const q=f.at(0,b.top+.24,-1.15);props.add('box',c[0]+(q[0]-c[0])*.84,q[1],c[1]+(q[2]-c[1])*.84,f.w*.6,.46,.68,'#637d59',f.angle);
       }
     }
-    badge(front,signs,y+h*(isShip?.24:.10),.11,Math.min(front.w*.68,13),1.2,labels.get(b.id));
+    badge(front,signs,y+h*.10,.11,Math.min(front.w*.68,13),1.2,labels.get(b.id));
   }
   function buildShell(b,group,near,props,signs,height){
     if(b.id===innovation&&owner.get(b.id)!==b)return;

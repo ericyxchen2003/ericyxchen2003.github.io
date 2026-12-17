@@ -334,7 +334,7 @@ window.HKCockpit = (() => {
       }
     }
 
-    function update(car,state,cam,dt,glance,snap,uploading) {
+    function update(car,state,cam,dt,glance,snap,busy,pressure) {
       cabin.position.copy(car.position);cabin.quaternion.copy(car.quaternion);cabin.updateMatrixWorld();
       const desired=clamp(glance,-1,1)*.94;
       headYaw=snap?0:T.MathUtils.lerp(headYaw,desired,1-Math.exp(-dt*12));
@@ -365,9 +365,15 @@ window.HKCockpit = (() => {
       const viewYaw=state.yaw-headYaw,delta=viewYaw-lastViewYaw;
       const turning=dt>0&&Math.abs(Math.atan2(Math.sin(delta),Math.cos(delta)))>.32*dt;
       lastViewYaw=viewYaw;
-      const refresh=HKScenery.compact ? .26 : .135;
-      // Leave a busy frame to the windscreen, but keep mirrors live on long bends.
-      if(next&&(snap||mirrorAge>=refresh+((turning||uploading) ? .12 : 0))){
+      const cadence=HKScenery.graphics.refresh;
+      const normal=HKScenery.compact ? .26 : .135;
+      // One visible mirror per pass. Wait for a quiet frame, but cap
+      // the delay on long bends and keep the normal cadence in reverse.
+      const reversing=state.speed<0;
+      const refresh=normal*(cadence==='fast'?.65:cadence==='slow'&&!reversing?1.5:1);
+      const interval=refresh+(reversing?0:turning?.12:pressure?.055:0);
+      const maxWait=refresh+(reversing?.055:.16);
+      if(next&&(snap||mirrorAge>=maxWait||(!busy&&mirrorAge>=interval))){
         const side=next.side;rear.aspect=side?(hybridActive?.194/.106:1.65):3.2;rear.fov=side?(hybridActive?34:42):31;rear.updateProjectionMatrix();
         if(side)rear.position.setFromMatrixPosition(next.face.matrixWorld);
         else rear.position.set(0,1.28,1.13).applyMatrix4(cabin.matrixWorld);
@@ -389,8 +395,9 @@ window.HKCockpit = (() => {
           renderer.setRenderTarget(previous);mirrorTerrain?.(null);
           car.visible=wasVisible;renderer.shadowMap.needsUpdate=needsShadow;cabin.visible=true;
         }
-        next.age=0;mirrorAge=0;
+        next.age=0;mirrorAge=0;return true;
       }
+      return false;
     }
     return {cabin,update,setVehicle,resizeMirrors};
   }

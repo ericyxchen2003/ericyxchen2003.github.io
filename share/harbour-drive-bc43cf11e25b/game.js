@@ -35,8 +35,9 @@
       motionButton.querySelector('use').setAttribute('href',enabled?'#i-pause':'#i-play');
       if(menu.hidden||menu.inert||document.hidden||!enabled){
         film.pause();
-        // A manually enabled movie need not keep decoded frames throughout the drive.
-        if(menu.hidden&&HKScenery.compact&&film.hasAttribute('src')){
+        // Keep the packed movie available for the menu, release decoded
+        // frames and the media pipeline before building the driving scene.
+        if((menu.hidden||panel==='map')&&film.hasAttribute('src')){
           film.classList.remove('ready');film.removeAttribute('src');film.load();
         }
         return;
@@ -55,16 +56,106 @@
     let dragId=null,dragX=0,dragLook=0;
     const keys={},touch={},held=()=>({throttle:keys.KeyW||keys.ArrowUp||touch.throttle,brake:keys.KeyS||keys.ArrowDown||touch.brake,left:keys.KeyA||keys.ArrowLeft||touch.left,right:keys.KeyD||keys.ArrowRight||touch.right,handbrake:keys.Space});
     let panel='',toastTimer=0,lastCollision=0,arrived=false,uiTimer=0,districtMap=null,lastFocus=null,blockedFrames=0;
-    const qualityControl=$('menuQuality'),menuQuality=qualityControl.querySelector('select');
-    function bindQuality(select){
-      select.value=HKScenery.phoneQuality;
-      select.onchange=()=>{
-        HKScenery.setPhoneQuality(select.value);
-        menuQuality.value=HKScenery.phoneQuality;
-        world?.resize();blockedFrames=0;
-      };
+    function showPixels(){
+      if(panel!=='graphics')return;
+      const canvas=$('world');
+      let w=canvas.clientWidth,h=canvas.clientHeight;
+      if(phone&&w<h)[w,h]=[h,w];
+      const ratio=HKScenery.renderRatio(w,h,{resolution:Number($('gfxScale').value)});
+      $('gfxPixels').textContent='目標 '+Math.floor(w*ratio)+' × '+Math.floor(h*ratio);
     }
-    if(HKScenery.compact){qualityControl.hidden=false;bindQuality(menuQuality);}
+    const menuQuality=$('menuQuality').querySelector('select');
+    function applyGraphics(settings){
+      const saved=HKScenery.setGraphics(settings);
+      menuQuality.value=HKScenery.presetName(HKScenery.graphics);
+      world?.resize();blockedFrames=0;
+      if(!saved)$('menuGraphics').title='瀏覽器未能儲存，畫質設定只在本次遊戲生效。';
+    }
+    menuQuality.value=HKScenery.presetName(HKScenery.graphics);
+    menuQuality.onchange=()=>applyGraphics(HKScenery.preset(menuQuality.value));
+    $('menuGraphics').onclick=openGraphics;
+    function openGraphics(){
+      if(panel&&panel!=='pause')return;
+      showPanel('graphics','GRAPHICS','畫質設定');
+      const body=$('panelBody');
+      body.append($('graphicsPanel').content.cloneNode(true));
+      const controls=body.querySelectorAll('[data-setting]'),modes=body.querySelectorAll('[data-mode]');
+      $('gfxScale').max=HKScenery.maxResolution;
+      $('gfxNote').textContent=HKScenery.compact?'倍率以螢幕尺寸為基準，像素設有上限。':'100% 為原有均衡畫質，只調整 3D 畫面。';
+      let draft;
+      function update(){
+        const mode=HKScenery.presetName(draft);
+        for(const button of modes)button.setAttribute('aria-pressed',String(mode===button.dataset.mode));
+        $('gfxState').textContent=mode==='custom'?'自訂':'';
+        $('gfxPercent').textContent=draft.resolution+'%';
+        $('gfxScale').setAttribute('aria-valuetext',draft.resolution+'%');
+        showPixels();
+      }
+      function load(value){
+        draft={...value};
+        for(const control of controls)control.value=draft[control.dataset.setting];
+        update();
+      }
+      for(const button of modes)button.onclick=()=>load(HKScenery.preset(button.dataset.mode));
+      for(const control of controls)control.oninput=()=>{
+        const key=control.dataset.setting;
+        draft[key]=typeof draft[key]==='number'?Number(control.value):control.value;
+        update();
+      };
+      $('gfxReset').onclick=()=>load(HKScenery.preset('balanced'));
+      $('gfxCancel').onclick=dismissPanel;
+      $('gfxApply').onclick=()=>{applyGraphics(draft);dismissPanel();};
+      load(HKScenery.graphics);
+    }
+    // Fullscreen the document, not the canvas. The rotated map, controls and
+    // native dialogs must stay in the same viewport as the street scene.
+    const root=document.documentElement;
+    const screenElement=()=>document.fullscreenElement||document.webkitFullscreenElement;
+    const canExpand=()=>!!((document.fullscreenEnabled&&root.requestFullscreen)||
+      (document.webkitFullscreenEnabled&&root.webkitRequestFullscreen));
+    const installed=navigator.standalone||matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
+    const appleMobile='standalone' in navigator||/iPhone|iPad|iPod/.test(navigator.userAgent);
+    const menuScreen=$('menuScreen'),pauseScreen=menuScreen.cloneNode(true);
+    pauseScreen.id='pauseScreen';
+    function screenGuide(){
+      if(panel&&panel!=='pause')return;
+      showPanel('screen','HONG KONG TAXI SIMULATOR',appleMobile?'隱藏 Safari 工具列':'全螢幕顯示');
+      if(appleMobile){
+        $('panelBody').append($('safariGuide').content.cloneNode(true));
+      }else{
+        const note=document.createElement('p');
+        note.textContent=screenElement()?'請使用瀏覽器的退出全螢幕功能。':'瀏覽器未允許全螢幕顯示。請用系統瀏覽器開啟遊戲，或從瀏覽器選單加入主畫面。';
+        $('panelBody').append(note);
+      }
+      const back=menu.hidden?'返回暫停選單':'返回主選單';
+      $('closePanel').setAttribute('aria-label',back);
+      addButton(back,'primary',dismissPanel);
+    }
+    function syncScreen(){
+      const active=!!screenElement();
+      for(const button of [menuScreen,pauseScreen]){
+        button.hidden=false;
+        button.querySelector('span').textContent=active?'退出全螢幕':canExpand()?'全螢幕':'全螢幕指南';
+        button.querySelector('use').setAttribute('href',active?'#i-shrink':'#i-expand');
+      }
+    }
+    async function toggleScreen(){
+      if(!screenElement()&&!canExpand()){screenGuide();return;}
+      try{
+        if(screenElement())await (document.exitFullscreen||document.webkitExitFullscreen).call(document);
+        else if(document.fullscreenEnabled&&root.requestFullscreen)await root.requestFullscreen({navigationUI:'hide'});
+        else await root.webkitRequestFullscreen();
+      }catch{screenGuide();}
+    }
+    if(HKScenery.compact&&!installed){
+      $('closePanel').before(pauseScreen);
+      menuScreen.onclick=pauseScreen.onclick=toggleScreen;
+      for(const event of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(event,()=>{
+        clearInputs();syncScreen();syncOrientation();world?.resize();blockedFrames=0;
+      });
+      document.addEventListener('webkitfullscreenerror',screenGuide);
+      syncScreen();
+    }
     const bars=[];for(let i=0;i<18;i++){const bar=document.createElement('i');bars.push(bar);$('meter').append(bar);}
     function toast(msg,seconds=2){$('toast').textContent=msg;$('toast').classList.add('show');toastTimer=seconds;}
     let savedMinute=null;
@@ -77,7 +168,7 @@
       sim.state.vehicle=wallet.vehicle;
       world?.setVehicle(wallet.vehicle.id);
     }
-    function settled(result,fare=0,fareFine=0,redLightFine=0){
+    function settled(result,fare=0,fareFine=0,redLightFine=0,tunnel='隧道'){
       if(!hired()&&sim.state.vehicle.id!==wallet.vehicle.id)applyVehicle();
       if(result.record.minute>dayClock.totalMinutes)dayClock.startAt(result.record.minute);
       showWallet();
@@ -87,7 +178,7 @@
         messages.push('車資入帳 +'+HKWallet.format(fare),'可在地圖上免費傳送至最近的的士站。');
       }
       if(result.transferCents)messages.push('已扣傳送費 '+HKWallet.format(result.transferCents));
-      if(result.tollCents)messages.push('易通行 · 西隧已扣 '+HKWallet.format(result.tollCents));
+      if(result.tollCents)messages.push('易通行 · '+tunnel+'已扣 '+HKWallet.format(result.tollCents));
       if(fareFine)messages.push('車資超出參考價上限，罰款 −'+HKWallet.format(fareFine));
       if(redLightFine)messages.push('衝紅燈，罰款 −'+HKWallet.format(redLightFine));
       if(result.fee)messages.push('已扣日租 · '+HKWallet.describeRent(result.record.lastRent));
@@ -97,8 +188,9 @@
       if(!started||confirmClear.disabled)return;
       const minute=dayClock.totalMinutes;
       savedMinute=Math.floor(minute);
+      const tunnel=service.tollName;
       wallet.settle(minute,fare,fareFine+redLightFine,{checkpointStandId,tollCents}).then(result=>{
-        if(!handleExternalReset(result))settled(result,fare,fareFine,redLightFine);
+        if(!handleExternalReset(result))settled(result,fare,fareFine,redLightFine,tunnel);
       });
     }
     const restDialog=$('restDialog');
@@ -199,7 +291,7 @@
     let guideFromPause=false,garageFromPause=false,garageSaving=false;
     function dismissPanel(){
       if(garageSaving)return;
-      if((panel==='garage'&&garageFromPause)||(panel==='help'&&guideFromPause)){openPause();return;}
+      if((panel==='garage'&&garageFromPause)||(panel==='help'&&guideFromPause)||((panel==='screen'||panel==='graphics')&&menu.hidden)){openPause();return;}
       if(panel==='map'&&!started)setDrivingLayout(false);
       closePanel();
     }
@@ -226,19 +318,18 @@
         toggle.setAttribute('aria-checked',String(taxi.exploring));
         note.textContent=hired()?'載客中，送達後才可開啟。':
           (taxi.phase==='waiting'?'開啟後會取消候客。\n':'')+
-          '不接單、免罰款，可穿過路旁設施。\n車租、西隧費及傳送費照常收取。';
+          '不接單、免罰款，可穿過路旁設施。\n車租、隧道費及傳送費照常收取。';
       }
       showMode();
       const guide=addButton('駕駛操作指南','subbtn',openHelp,actions);
       addButton('街區地圖','subbtn',openMap,actions);
       const garage=addButton('車庫','subbtn',openGarage,actions);
+      const graphics=addButton('畫質設定','subbtn',openGraphics,actions);
       addButton('主選單','subbtn',showMenu,actions);
-      if(HKScenery.compact){
-        const control=qualityControl.cloneNode(true);control.removeAttribute('id');
-        bindQuality(control.querySelector('select'));actions.append(control);
-      }
+      if(previousPanel==='graphics')graphics.focus();
       if(previousPanel==='help')guide.focus({preventScroll:true});
       if(previousPanel==='garage')garage.focus();
+      if(previousPanel==='screen')pauseScreen.focus({preventScroll:true});
     }
     function openGarage(){
       if(panel&&panel!=='pause')return;
@@ -375,6 +466,8 @@
           }else if(!parked)detail='請在 TAXI 候客位停定。';
           else if(guideVehicle&&stand===guideStand)detail='選「換車」以使用 '+guideVehicle.name+'。';
           else if(taxi.exploring)detail='探索中 · 在暫停選單關閉探索模式即可候客。';
+          else if(!service.openForHire(stand,dayClock.minutes))detail=stand.id==='rank-83'?
+            '本站每日 07:00–10:00、16:00–19:00 候客，其他時間可到銅鑼灣道站。':'過海站每日 12:00 至翌日 06:00 候客，可到附近時代廣場站接單。';
         }else{
           title='前往'+stand.name+(guideVehicle?'換車':taxi.exploring?'':'載客或休息');
           const matching=r?.target===stand;
@@ -397,7 +490,8 @@
         if(taxi.luggage)fees.push('行李 '+taxi.luggage+' 件 +'+HKWallet.format(taxi.luggageFee));
         if(taxi.tunnelFee||(!receipt&&taxi.oppositeShore)){
           const expected=taxi.tunnelFee===0;
-          fees.push((expected?'預計西隧費':'西隧費')+' '+HKWallet.format(expected?HKTaxiService.westernToll:taxi.tunnelFee));
+          const tunnel=expected?(HKTaxiService.crossingName(r)||'隧道'):taxi.tunnelName;
+          fees.push((expected?'預計':'')+tunnel+'費'+' '+HKWallet.format(expected?HKTaxiService.harbourToll:taxi.tunnelFee));
           fees.push(taxi.returnFeeWaived?'回程費豁免':(expected?'預計回程費':'回程費')+' '+HKWallet.format(HKTaxiService.returnSurcharge));
         }
         estimate=fees.join(' · ');
@@ -409,7 +503,9 @@
       }
       $('rankActions').hidden=!parked;
       const waitBtn=$('waitBtn');
-      if(waitBtn.hidden!==taxi.exploring)waitBtn.hidden=waitBtn.disabled=taxi.exploring;
+      if(waitBtn.hidden!==taxi.exploring)waitBtn.hidden=taxi.exploring;
+      const disabled=taxi.exploring||!service.openForHire(parked,dayClock.minutes);
+      if(waitBtn.disabled!==disabled)waitBtn.disabled=disabled;
       if(waitBtn.getAttribute('aria-pressed')!==String(waiting)){
         waitBtn.setAttribute('aria-pressed',String(waiting));
         waitBtn.textContent=waiting?'取消候客':'開始候客';
@@ -479,9 +575,9 @@
       districtMap??=HKDistrictMap.create(map,sim,atlas);
       if(!started){
         resumePreparation?.();resumePreparation=null;
-        // The film is paused here. Let the map paint, then use the player's
+        // The movie decoder has been detached. Let the map paint, then use the player's
         // selection time for scene preparation, including the larger batches.
-        if(!HKScenery.compact)requestAnimationFrame(()=>setTimeout(()=>ensureWorld().catch(()=>{}),0));
+        if(!HKScenery.compact)requestAnimationFrame(()=>setTimeout(()=>{if(panel==='map')ensureWorld().catch(()=>{});},0));
         const savedMinuteOnMap=wallet.minute,checkpoint=wallet.checkpointStandId;
         const current=service.stands.find(s=>s.id===checkpoint)||service.nearestStand()?.stand;
         const transfers=service.standTransfers(current);
@@ -558,7 +654,7 @@
       if(!panel&&driveKeys.includes(e.code)){e.preventDefault();keys[e.code]=true;return;}
       if(e.repeat)return;
       if(e.code==='Escape'||e.code==='KeyP'){e.preventDefault();if(panel)dismissPanel();else openPause();return;}
-      if(panel==='garage')return;
+      if(panel==='garage'||panel==='graphics')return;
       if(e.code==='KeyM'){e.preventDefault();if(panel==='map')closePanel();else openMap();return;}
       if(e.code==='KeyH'){if(panel==='help')dismissPanel();else openHelp();return;}
       if(panel)return;
@@ -601,6 +697,13 @@
       const text=String(value);
       if(node.textContent!==text)node.textContent=text;
     }
+    const edgeReturn=$('edgeReturn');
+    edgeReturn.onclick=()=>{
+      if(panel||!sim.atBoundaryReturn())return;
+      if(!sim.returnFromBoundary()){toast('請稍候，西行線有車');return;}
+      clearInputs();world.resetCamera();arrived=false;edgeReturn.hidden=true;
+      toast('已返回東區走廊西行線');
+    };
     function hud(){
       const time=HKDayCycle.format(dayClock.minutes);
       if($('gameTime').textContent!==time)$('gameTime').textContent=time;
@@ -609,14 +712,22 @@
       // Read the map dimensions before changing text that can trigger layout.
       if(panel!=='map')drawMiniMap();
       const s=sim.state,v=Math.round(Math.abs(s.speed)*3.6);
+      const atEdge=sim.atBoundaryReturn();
+      if(edgeReturn.hidden===atEdge)edgeReturn.hidden=!atEdge;
+      if(atEdge){
+        edgeReturn.disabled=Math.abs(s.speed)>.1;
+        hudText(edgeReturn,edgeReturn.disabled?'前方為北角地圖邊界 · 停車可返回西行線':'北角地圖邊界 · 返回西行線');
+      }
       hudText($('speed'),v);hudText($('gear'),s.gear);
       hudText($('streetName'),s.roadName);hudText($('streetEn'),s.roadEn);
       hudText($('odo').firstChild,(s.odometer/1000).toFixed(2)+' ');
       bars.forEach((el,i)=>el.classList.toggle('on',i<Math.ceil(v/120*bars.length)));
-      const inTaiKokTsui=window.HKTaiKokTsui && s.x < (s.z < -2850 ? -565 : -615) && s.z < -2085 && s.z > -3350;
+      const inTaiKokTsui=window.HKTaiKokTsui && window.HKTaiGuide?.contains(s.x,s.z);
       const cultural=window.HKWestKowloon&&s.x< -810&&s.z> -747;
       const westKowloon=window.HKWestKowloon&&s.x< -365&&s.z< -680&&s.z> -1600;
-      const district=s.layer===-7?['西區海底隧道','WESTERN HARBOUR CROSSING']:window.HKKennedyTownGuide?.districtAt(s.x,s.z)??window.HKNgauChiWanGuide?.districtAt(s.x,s.z)??window.HKTszWanShanGuide?.districtAt(s.x,s.z)??window.HKDiamondHillGuide?.districtAt(s.x,s.z)??window.HKSanPoKongGuide?.districtAt(s.x,s.z)??window.HKWongTaiSinGuide?.districtAt(s.x,s.z)??window.HKLokFuGuide?.districtAt(s.x,s.z)??window.HKStonecuttersGuide?.districtAt(s.x,s.z)??window.HKLaiChiKokGuide?.districtAt(s.x,s.z)??window.HKCheungShaWanGuide?.districtAt(s.x,s.z)??window.HKShekKipMeiGuide?.districtAt(s.x,s.z)??window.HKShamShuiPoGuide?.districtAt(s.x,s.z)??window.HKKaiTakGuide?.districtAt(s.x,s.z)??window.HKKowloonTongGuide?.districtAt(s.x,s.z)??window.HKKowloonCityGuide?.districtAt(s.x,s.z)??window.HKHoManTinGuide?.districtAt(s.x,s.z)??window.HKToKwaWanGuide?.districtAt(s.x,s.z)??(window.HKHungGuide?.districtAt(s.x,s.z))??(cultural?['西九文化區','WEST KOWLOON CULTURAL DISTRICT']:westKowloon?['西九龍','WEST KOWLOON']:inTaiKokTsui?['大角咀','TAI KOK TSUI']:s.z>-955?['尖沙咀','TSIM SHA TSUI']:s.z>-1490?['佐敦','JORDAN']:s.z>-2140?['油麻地','YAU MA TEI']:s.z>-2950?['旺角','MONG KOK']:['太子','PRINCE EDWARD']);
+      const district=s.layer===-5?['海底隧道（紅隧）','CROSS-HARBOUR TUNNEL']:
+        s.layer===-12?['中環及灣仔繞道','CENTRAL–WAN CHAI BYPASS']:
+        s.layer===-7?['西區海底隧道','WESTERN HARBOUR CROSSING']:window.HKWTSEightGuide?.districtAt(s.x,s.z)??window.HKKowloonSevenGuide?.districtAt(s.x,s.z)??window.HKKowloonElevenGuide?.districtAt(s.x,s.z)??window.HKSSPSixGuide?.districtAt(s.x,s.z)??window.HKKennedyTownGuide?.districtAt(s.x,s.z)??window.HKKowloonBayGuide?.districtAt(s.x,s.z)??window.HKNgauChiWanGuide?.districtAt(s.x,s.z)??window.HKTszWanShanGuide?.districtAt(s.x,s.z)??window.HKDiamondHillGuide?.districtAt(s.x,s.z)??window.HKSanPoKongGuide?.districtAt(s.x,s.z)??window.HKWongTaiSinGuide?.districtAt(s.x,s.z)??window.HKLokFuGuide?.districtAt(s.x,s.z)??window.HKStonecuttersGuide?.districtAt(s.x,s.z)??window.HKLaiChiKokGuide?.districtAt(s.x,s.z)??window.HKCheungShaWanGuide?.districtAt(s.x,s.z)??window.HKShekKipMeiGuide?.districtAt(s.x,s.z)??window.HKShamShuiPoGuide?.districtAt(s.x,s.z)??window.HKKaiTakGuide?.districtAt(s.x,s.z)??window.HKKowloonTongGuide?.districtAt(s.x,s.z)??window.HKKowloonCityGuide?.districtAt(s.x,s.z)??window.HKYTMGuide?.districtAt(s.x,s.z)??window.HKHoManTinGuide?.districtAt(s.x,s.z)??window.HKToKwaWanGuide?.districtAt(s.x,s.z)??(window.HKTsimGuide?.east(s.x,s.z)?['尖沙咀東','TSIM SHA TSUI EAST']:window.HKHungGuide?.districtAt(s.x,s.z))??(cultural?['西九文化區','WEST KOWLOON CULTURAL DISTRICT']:westKowloon?['西九龍','WEST KOWLOON']:inTaiKokTsui?['大角咀','TAI KOK TSUI']:window.HKYauGuide?.contains(s.x,s.z)?['油麻地','YAU MA TEI']:window.HKJordanGuide?.contains(s.x,s.z)?['佐敦','JORDAN']:s.z>-955?['尖沙咀','TSIM SHA TSUI']:s.z>-1490?['佐敦','JORDAN']:s.z>-2140?['油麻地','YAU MA TEI']:!window.HKMKGuide.prince(s.x,s.z)?['旺角','MONG KOK']:['太子','PRINCE EDWARD']);
       hudText(districtName,district[0]);hudText(districtEn,district[1]);
       const signal=world.currentSignal;
       $('signalHUD').hidden=!signal;
@@ -639,7 +750,7 @@
       if(hired()||receipt)hudText($('referenceValue'),HKWallet.formatRange(taxi.minimumFare,taxi.referenceFare));
 
     }
-    window.addEventListener('resize',()=>{syncOrientation();blockedFrames=0;});
+    window.addEventListener('resize',()=>{syncOrientation();showPixels();blockedFrames=0;});
     function ensureWorld(){
       if(!preparing)preparing=prepareWorld().catch(error=>{preparing=null;throw error;});
       return preparing;
@@ -653,7 +764,9 @@
       world=HKWorld.create(canvas,map,sim,signals,height,initializeDriver);
     }
     showWallet();loading.hidden=true;showMenu();
+    let lastTickMs=0;
     function tick(now){
+      const tickStart=performance.now();
       const elapsed=Math.max(0,(now-prev)/1000),dt=Math.min(.10,elapsed);prev=now;
       const input=held();
       if(!panel){
@@ -662,7 +775,7 @@
         const event=service.step(elapsed,dayClock.minutes);
         maintainRankRoute(elapsed);
         if(event==='pickup'){setGuideStand(null);arrived=false;HKSound.pickup();toast('乘客已上車 · 前往'+taxi.target.name,4);}
-        world.frame(dt,true,input.brake||input.handbrake,(keys.KeyQ?1:0)-(keys.KeyE?1:0)+dragLook);blockedFrames=0;
+        world.frame(dt,true,input.brake||input.handbrake,(keys.KeyQ?1:0)-(keys.KeyE?1:0)+dragLook,elapsed,lastTickMs,tickStart);blockedFrames=0;
         const redLightFine=world.redCrossed?service.fineCents():0;
         if(world.redCrossed&&!taxi.exploring&&!redLightFine)toast('已越過紅燈停止線',2.4);
         const toll=service.tollThisStep;
@@ -678,6 +791,7 @@
         const message={post:'已碰到路旁設施 · 可倒車調整',traffic:'前方有車 · 請煞車',building:'已碰到建築 · 可倒車調整',water:'已到水邊',boundary:'已到地圖邊界',deck:'已到橋面邊緣',barrier:'已到地道護牆',headroom:'橋下空間不足 · 請倒車'};
         toast(message[sim.state.collisionKind]);lastCollision=now;
       }
+      lastTickMs=performance.now()-tickStart;
       frameId=requestAnimationFrame(tick);
     }
   }

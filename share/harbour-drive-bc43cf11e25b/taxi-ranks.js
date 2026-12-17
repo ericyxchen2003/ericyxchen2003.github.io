@@ -3,19 +3,26 @@
 // metres along the segment, boarding side and offset from its centreline.
 window.HKTaxiRankRows=[
   [144,"奧海城二期","櫻桃街近奧海城第二期","Cherry Street near Olympian City Phase II",-820.7,-2391.5,316844039,[7, 24.1, 1, 4.18]],
+  [143,"奧海城二期・櫻桃街","櫻桃街近奧海城二期","Cherry Street near Olympian City Phase II",-823,-2398.8,316844039,[7, 4.1, 1, 4.18],"crossHarbour"],
   [145,"登打士街","登打士街介乎廣華街及花園街","Dundas Street between Kwong Wa Street and Fa Yuen Street",255.6,-2184.3,102640450,[1, 24.1, 1, 4.98]],
   [146,"花園街・奶路臣街","花園街介乎亞皆老街及奶路臣街","Fa Yuen Street between Argyle Street and Nelson Street",131.4,-2536.5,101183519,[3, 48.1, 1, 2.88]],
   [147,"花園街・太子道西","花園街介乎運動場道及太子道西","Fa Yuen Street between Playing Field Road and Prince Edward Road West",5.3,-3195.2,1188528924,[1, 9.1, 1, 5.93]],
   [148,"花園街・亞皆老街","花園街近亞皆老街","Fa Yuen Street near Argyle Street",99.0,-2654.2,101183522,[9, 1.6, -1, 4.43]],
   [149,"港灣豪庭・福利街","褔利街近樂群街","Fuk Lee Street near Lok Kwan St (o/s Metro Harbour View)",-982.1,-3119.1,"w101558292",[2, 16.6, 1, 4.73]],
   [150,"維港灣・海帆道","海帆道, 大角咀（維港灣）","Hoi Fan Road, Tai Kok Tsui (Island Harbourview)",-1205.5,-2516.1,"w1189761532",[1, 124.6, 1, 4.73]],
+  [151,"維港灣・海帆道","大角咀海帆道（維港灣）","Hoi Fan Road, Tai Kok Tsui (Island Harbourview)",-1215.7,-2536.5,"w1189761532",[1, 102, 1, 4.73],"crossHarbour"],
   [152,"海景街","海景街介乎櫻桃街及富貴街","Hoi King Street between Cherry Street and Foo Kwai Street",-913.2,-2540.9,"w151226301",[4, 23.35, 1, 2.88]],
   [153,"富榮花園・海泓道","海泓道南行線（近富榮花園八座）","Hoi Wang Road S/B (near Charming Garden Block 8)",-593.6,-2067.7,255267934,[2, 12.85, 1, 3.33]],
   [155,"埃華街","埃華街介乎大角咀道及大政街","Ivy St. between Tai Kok Tsui Road and Tai Ching Street",-871.8,-2812.3,"wn101558250.0",[1, 21.85, 1, 2.88]],
   [157,"朗豪坊・砵蘭街","砵蘭街介乎奶路臣街及亞皆老街","Portland Street between Nelson Street and Argyle Street",-120.4,-2512.5,"n150792162.0",[1, 12.1, -1, 3.18]],
   [158,"西洋菜南街","西洋菜南街介乎快富街及亞皆老街","Sai Yeung Choi Street South between Fife Street and Argyle Street",-20.6,-2667.3,102554241,[3, 12.1, -1, 5.93]],
   [159,"山東街","山東街與通菜街及花園街交界","Shantung Street between Tung Choi Street and Fa Yuen Street",115.9,-2413.1,102640431,[2, 13.6, 1, 3.33]],
+  [190,"西九龍站 B2 層","高鐵香港西九龍站 B2 層","B2/F of Hong Kong West Kowloon Station",-458,-986.8,"west-b2",[8, 24.6, 1, 3],"crossHarbour"],
   [191,"西九龍站 B2 層","香港西九龍站 B2層","B2/F of Hong Kong West Kowloon Station",-462.4,-985.2,"west-b2",[8, 37.6, 1, 3]],
+  [192,"廣東道・海防道","廣東道近海防道","Canton Road near Haiphong Road",-128.2,-288.2,564217668,[3,48,1,6.1],"crossHarbour"],
+  [195,"帝苑酒店・麼地廣場","麼地廣場帝苑酒店外","Mody Square outside Royal Garden Hotel",750.2,-285.5,1040467348,[13,26,1,4.45],"crossHarbour"],
+  [196,"科學館廣場","科學館廣場","Science Museum Square",915.9,-492.9,152073858,[2,27,-1,4.2],"crossHarbour"],
+  [208,"天文臺道","天文臺道介乎金巴利道及漆咸道南","Observatory Rd bet'n Kimberley Rd and Chatham Rd South",577.2,-560.8,922509614,[2,19,1,4.45],"crossHarbour"],
   [194,"樂道","樂道近北京道","Lock Road near Peking Road",167.7,-89.2,152073842,[3, 42.85, 1, 3.18]],
   [197,"香港童軍中心","柯士甸道香港童軍中心外","Austin Road o/s HK Scout Centre",-23.9,-780.1,454467320,[8, 5.35, 1, 4.98]],
   [198,"寶靈街","寶靈街與彌敦道交界","Bowring St. J/W Nathan Rd.",149.2,-928.8,494487926,[2, 21.1, 1, 3.33]],
@@ -30,7 +37,7 @@ window.HKTaxiRankRows=[
   [210,"碧街","碧街介乎彌敦道及東方街","Pitt Street between Nathan Road and Tung Fong Street",101.0,-1987.1,99517936,[3, 10.6, -1, 3.33]],
   [211,"天星碼頭","天星碼頭","Star Ferry Pier",-88.6,207.5,709674306,[2, 9.85, 1, 4.98]],
   [212,"永星里・鴉打街","永星里介乎鴉打街及彌敦道","Wing Sing Lane between Arthur Street and Nathan Road",83.3,-1651.2,102506135,[8, 24.85, 1, 4.98]],
-  [213,"永星里・石壁道","永星里介乎石壁道及彌敦道","Wing Sing Lane between Cliff Road and Nathan Road",141.4,-1653.1,102506138,[4, 3.1, 1, 4.73]],
+  [213,"永星里・石壁道","永星里介乎石壁道及彌敦道","Wing Sing Lane between Cliff Road and Nathan Road",141.4,-1653.1,102506138,[3, 11.85, -1, 4.73]],
   [214,"吳松街","吳松街與佐敦道交界","Woosung St. J/W Jordan Rd.",19.5,-1068.3,1454667920,[1, 33.1, -1, 3.33]]
 ];
 /* OSM one-way taxi loop off Cherry Street. */
@@ -68,6 +75,27 @@ for(const part of HKMAP.buildings.filter(b=>b.id===279107)){
   const dx=(b[0]-a[0])/len,dz=(b[1]-a[1])/len;
   const corners=[[16,0],[22,4],[36,4],[42,0]];
   part.p.splice(i+1,0,...corners.map(([u,d])=>[a[0]+dx*u+dz*d,a[1]+dz*u-dx*d]));
+}
+// Allow for the taxi's front and rear overhangs on these tight turns.
+// Match identical vertices on the upper slab so its underside stays closed.
+for(const b of HKMAP.buildings){
+  if(b.id===279107){
+    const i=b.p.findIndex(([x])=>x===-1101.62);
+    if(i>=0)b.p.splice(i,7,[-1103,-601.6],[-1100.9,-603],[-1100.8,-604.5],[-1103,-606],[-1109.84,-607.6]);
+    for(const p of b.p){
+      if(p[0]===-1109.66||p[0]===-1099.66)p[1]-=1.25;
+      if(p[0]===-1094.01)p.splice(0,2,-1091.2,-599.4);
+      if(p[0]===-1089.68||p[0]===-1095.52&&p[1]>-600||p[0]===-1096.09)p[1]+=1.55;
+    }
+  }else if(b.id===266051){
+    for(const ring of [b.p,...(b.holes||[])])for(const p of ring){
+      const [x,z]=p;
+      if(x>1966&&x<1979&&z> -637&&z< -624){
+        const r=Math.hypot(x-1970.7,z+631.2);
+        if(r>4){p[0]+=(x-1970.7)*.29;p[1]+=(z+631.2)*.29;}
+      }else if(x>=1936.5&&x<=1940.37&&z<=-647.22&&z>=-648.53)p[1]-=1.4;
+    }
+  }
 }
 if(window.HKKaiTak)HKTaxiRankRows.push(
   [94,'啟德郵輪碼頭','啟德郵輪碼頭地下上落客區','Kai Tak Cruise Terminal',4478,-1111,'kai209720482',[4,13.5,1,2.97]],

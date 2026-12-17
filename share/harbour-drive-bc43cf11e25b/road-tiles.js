@@ -74,7 +74,8 @@ window.HKRoadTiles = (() => {
   // Browsers without gzip streams use the procedural deck builder instead.
   async function readDecks(compressed) {
     if (!compressed || typeof DecompressionStream !== 'function') return null;
-    const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'));
+    const source = compressed instanceof Blob ? compressed : new Blob([compressed]);
+    const stream = source.stream().pipeThrough(new DecompressionStream('gzip'));
     const buffer = await new Response(stream).arrayBuffer();
     let offset = 0;
     function read(Type, n) {
@@ -98,13 +99,18 @@ window.HKRoadTiles = (() => {
     if(!manifest||typeof DecompressionStream!=='function')return null;
     const regions=manifest.map(data=>({...data,distance:Infinity})),resident=new Map();
     let pending=0;
+    const wanted=[];
     async function load(region){
       region.pending=true;pending++;
       try{
-        const url=HKScenery.url(region.file,'application/octet-stream','scenery/'+region.file+'?v='+region.version);
-        const response=await fetch(url);
-        if(!response.ok)throw Error('Missing bridge region');
-        const decks=await readDecks(await response.arrayBuffer());
+        let source=HKScenery.deckFile?.(region.file);
+        if(!source){
+          const url=HKScenery.url(region.file,'application/octet-stream','scenery/'+region.file+'?v='+region.version);
+          const response=await fetch(url);
+          if(!response.ok)throw Error('Missing bridge region');
+          source=await response.blob();
+        }
+        const decks=await readDecks(source);
         if(region.wanted){
           region.decks=decks;
           for(const [id,deck] of decks)resident.set(id,deck);
@@ -115,15 +121,16 @@ window.HKRoadTiles = (() => {
       }finally{region.pending=false;pending--;}
     }
     function update(x,z,dx=0,dz=0,inspectionRadius=0){
-      const wanted=[];
+      wanted.length=0;
       const smooth=HKScenery.smoothDriving&&!inspectionRadius;
       // Prefetch beyond the visible road tiles. Otherwise the far tile runs
       // the procedural builder before its baked road section has been requested.
       const preload=smooth?450:HKScenery.compact?1000:drivingRadius()+200;
       for(const region of regions){
         const [w,n,e,s]=region.bounds;
-        const distance=(a,b)=>Math.hypot(Math.max(w-a,a-e,0),Math.max(n-b,b-s,0));
-        region.distance=Math.min(distance(x,z),distance(x+dx,z+dz)+60);
+        const ax=x+dx,az=z+dz;
+        region.distance=Math.min(Math.hypot(Math.max(w-x,x-e,0),Math.max(n-z,z-s,0)),
+          Math.hypot(Math.max(w-ax,ax-e,0),Math.max(n-az,az-s,0))+60);
         region.wanted=region.distance<Math.max(preload,inspectionRadius)+(region.decks?(smooth?120:400):0);
         if(!region.wanted&&region.decks){
           for(const id of region.decks.keys())resident.delete(id);

@@ -6,6 +6,26 @@ for(const park of [window.HKShekKipMeiParks,window.HKLaiChiKokParks,window.HKLok
     return {sport,length,width,x:(a[0]+d[0])/2,z:(a[1]+d[1])/2,dx:(end[0]-a[0])/length,dz:(end[1]-a[1])/length};
   });
   const corners=park.courts.flatMap(([,ring])=>ring),bounds=corners.length?[Math.min(...corners.map(p=>p[0]))-4,Math.min(...corners.map(p=>p[1]))-4,Math.max(...corners.map(p=>p[0]))+4,Math.max(...corners.map(p=>p[1]))+4]:null;
+  // The survey contains the steep banks around both terraces. Clamp the
+  // vertices of triangles touching a court once, before building the mesh.
+  if(park===window.HKShekKipMeiParks&&bounds)park.levelCourts=(p,cm)=>{
+    const inset=Math.SQRT2*p.step,edge=inset+7;
+    const i0=Math.max(0,Math.floor((bounds[0]-edge-p.x)/p.step)),i1=Math.min(p.nx-1,Math.ceil((bounds[2]+edge-p.x)/p.step));
+    const j0=Math.max(0,Math.floor((bounds[1]-edge-p.z)/p.step)),j1=Math.min(p.nz-1,Math.ceil((bounds[3]+edge-p.z)/p.step));
+    for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
+      const x=p.x+i*p.step,z=p.z+j*p.step,k=j*p.nx+i;
+      let nearest=edge,target=0;
+      for(const c of courts){
+        const u=x-c.x,v=z-c.z;
+        const d=Math.max(Math.abs(u*c.dx+v*c.dz)-c.length/2,Math.abs(v*c.dx-u*c.dz)-c.width/2);
+        if(d<nearest){nearest=d;target=c.sport==='tennis'?6734:3640;}
+      }
+      if(nearest<edge){
+        const t=Math.max(0,(nearest-inset)/(edge-inset));
+        cm[k]=Math.round(target+(cm[k]-target)*t*t*(3-2*t));
+      }
+    }
+  };
   park.onCourt=(x,z)=>{
     if(!bounds||x<bounds[0]||x>bounds[2]||z<bounds[1]||z>bounds[3])return false;
     return courts.some(c=>Math.abs((x-c.x)*c.dx+(z-c.z)*c.dz)<c.length/2+3&&Math.abs((z-c.z)*c.dx-(x-c.x)*c.dz)<c.width/2+3);
@@ -31,6 +51,18 @@ for(const park of [window.HKShekKipMeiParks,window.HKLaiChiKokParks,window.HKLok
           const [x,z]=at(u,v),y=upright(u,v,16,.19,'#747b76');
           props.add('box',x,y,z,2.6,.52,.65,'#82918e',angle);
           heads.push({x,z,y:y-.29,base:y-16,angle,road:null,layer:0,flood:true,aimX:(c.x-x)*.38,aimZ:(c.z-z)*.38});
+        }
+      }else if(sport==='basketball'&&park===window.HKShekKipMeiParks){
+        for(const side of [-1,1]){
+          const top=upright(side*(l+.48),0,3.4,.085,'#335e64');
+          const part=(u,v,h,w,d,b,col)=>{
+            const [x,z]=at(side*(l-u),v);
+            props.add('box',x,top+h,z,w,b,d,col,angle);
+          };
+          part(.36,0,0,.14,1.74,.15,'#335e64');
+          part(1.2,0,.08,1.8,.09,1.05,'#eae8d9');
+          part(1.47,0,-.35,.47,.47,.05,'#b34128');
+          part(1.47,0,-.47,.4,.39,.18,'#dbd9c5');
         }
       }else if(sport==='beachvolleyball'){
         const y1=upright(0,-w-.65,2.43,.06,'#637477'),y2=upright(0,w+.65,2.43,.06,'#637477');

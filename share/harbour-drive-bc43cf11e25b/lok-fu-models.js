@@ -2,7 +2,7 @@
 window.HKLokFuModels=(()=>{
   const {faces,shell,badge}=HKCoastModels.geometry;
   const kinds=new Map(Object.entries(HKLokFuSites.groups).flatMap(([k,ids])=>ids.map(id=>[id,k])));
-  const replaces=b=>!b.foundation&&kinds.has(b.id);
+  const replaces=b=>window.HKLokFuRenew?.replaces(b)??(!b.foundation&&kinds.has(b.id));
   const colors={
     estate:['#ded6be','#ac805c'],wang:['#e4d6bd','#ad7a72'],ka:['#d9ddd2','#83a09a'],fu:['#e7d9c8','#ab8677'],
     tak:['#e6d3c6','#af8d85'],hong:['#d9dad2','#89a29a'],hospital:['#ece2d1','#b99a78'],mall:['#dbc7aa','#a65c42'],

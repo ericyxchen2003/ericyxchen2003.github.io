@@ -46,7 +46,7 @@ window.HKHoManTinModels=(()=>{
   }
   function academic(b,group,signs,ground){
     const spec=campuses.get(b.id),key=spec[0],type=types[key],mesh=shell(spec[1],group),fs=faces(b.p);
-    const front=entrance(fs,spec),{low,count,pitch}=floors(b,type);
+    const front=b.id===282516?fs[12]:entrance(fs,spec),{low,count,pitch}=floors(b,type);
     const rings=[b.p,...(b.holes||[])];
     for(const f of fs){
       const p=f.at(0,0,0),base=(b.base||0)>2?b.basePD:Math.min(b.basePD-1,ground?ground(p[0],p[2])-1:b.basePD-1);
@@ -93,7 +93,23 @@ window.HKHoManTinModels=(()=>{
     const loops=rings.map(r=>r.map(([x,z])=>new THREE.Vector2(x,z))),vertices=rings.flat().map(([x,z])=>[x,b.top,z]);
     for(const [i,j,k] of THREE.ShapeUtils.triangulateShape(loops[0],loops.slice(1)))mesh.tri(vertices[k],vertices[j],vertices[i],'#a5aba1');
     if(front&&signs){
-      const signY=b.basePD+Math.min(5.8,b.h*.55);
+      const [x,,z]=front.at(0,0,.37),floor=ground?ground(x,z):b.basePD;
+      const signY=Math.min(b.top-1.45,Math.max(b.basePD,floor)+Math.min(5.8,b.h*.55));
+      const {block}=HKJordanModels.geometry;
+      const width=Math.min(11.4,front.w*.78);
+      if(width>4.5){
+        for(const side of [-1,1]){
+          block(mesh,front,side*width*.5,floor-1,.41,signY-floor+1.81,.24,.74,type.trim,type.accent);
+          if(front.w>13&&b.top-signY>12){
+            const u=side*(front.w*.5-1.18);
+            block(mesh,front,u,signY+1,.68,b.top-signY-1.45,.22,.55,type.trim,type.accent);
+            panel(mesh.quad,front,u,(b.top+signY+1)/2,.18,b.top-signY-1.72,.79,type.accent);
+          }
+        }
+        panel(mesh.quad,front,0,(floor+signY)/2,width,signY-floor+1,.154,'#284953');
+        for(let i=0;i<7;i++)panel(mesh.quad,front,(i-3)*width/7,(signY+floor-1.3)/2,width/7-.09,signY-floor-1.18,.18,'#50707b');
+        block(mesh,front,0,signY+.79,width+.49,.25,.22,1.06,type.accent,type.trim);
+      }
       panel(mesh.quad,front,0,signY-1.95,Math.min(10,front.w*.68),2.8,.13,type.glass);
       const span=Math.min(6.5,front.w*.39),y=signY-.91;
       mesh.quad(front.at(-span,y,.16),front.at(span,y,.16),front.at(span,y,1.35),front.at(-span,y,1.35),type.trim);
@@ -101,7 +117,7 @@ window.HKHoManTinModels=(()=>{
       if((b.id===282516||b.id===260753)&&front.w>10){
         badge(front,signs,b.top-2.28,.27,Math.min(11,front.w*.75),1.65,[spec[1],spec[2],key==='twc'?'#754c3e':'#346560']);
       }
-      badge(front,signs,signY,.23,Math.min(16,front.w*.85),1.55,[spec[1],spec[2],key==='twc'||key==='annex'?'#88583f':'#356b65']);
+      badge(front,signs,signY,.23,Math.min(width-.57,front.w*.78),1.58,[spec[1],spec[2],key==='twc'||key==='annex'?'#88583f':'#356b65']);
     }
     mesh.finish();
   }

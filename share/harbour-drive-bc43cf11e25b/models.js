@@ -60,13 +60,57 @@
     return colors.get(value);
   };
 
+  // Reuse bounded construction buffers while baking one landmark after
+  // another. Keep doubles up to the same conversion point as vehicle builds.
+  const spare=[],chunkSize=12288;
+  class Triples {
+    constructor(){this.blocks=[];this.length=0;}
+    push(x,y,z){
+      const offset=this.length%chunkSize;
+      if(!offset)this.blocks.push(spare.pop()||new Float64Array(chunkSize));
+      const block=this.blocks[this.blocks.length-1];
+      block[offset]=x;block[offset+1]=y;block[offset+2]=z;
+      this.length+=3;
+    }
+    finish(Type,scale=0,roundToFloat=false){
+      const data=new Type(this.length);
+      let offset=0;
+      for(const block of this.blocks){
+        const n=Math.min(chunkSize,this.length-offset);
+        if(scale)for(let j=0;j<n;j++){
+          const value=roundToFloat?Math.fround(block[j]):block[j];
+          data[offset+j]=Math.round(value*scale);
+        }
+        else data.set(block.subarray(0,n),offset);
+        offset+=n;
+        if(spare.length<48)spare.push(block);
+      }
+      this.blocks.length=0;
+      return new T.BufferAttribute(data,3,!!scale);
+    }
+    unitRange(roundToFloat){
+      let left=this.length;
+      for(const block of this.blocks){
+        const count=Math.min(left,chunkSize);
+        for(let j=0;j<count;j++){
+          const value=roundToFloat?Math.fround(block[j]):block[j];
+          if(!(value>=0&&value<=1))return false;
+        }
+        left-=chunkSize;
+      }
+      return true;
+    }
+  }
   // Bake individual parts into a single static, vertex-coloured draw per model.
   class Parts {
-    constructor() { this.p = []; this.n = []; this.c = []; }
-    get lights(){return this.nightParts??=new Parts();}
+    constructor(staged=false) {
+      this.staged=staged;
+      this.p=staged?new Triples():[];this.n=staged?new Triples():[];this.c=staged?new Triples():[];
+    }
+    get lights(){return this.nightParts??=new Parts(this.staged);}
     shopWindow(f,l,r,lo,hi,depth,tint,hours){
       if(r<=l||hi<=lo)return;
-      if(!this.shopParts){this.shopParts=new Parts();this.shopParts.hours=[];}
+      if(!this.shopParts){this.shopParts=new Parts(this.staged);this.shopParts.hours=[];}
       const [x,,z]=f.at((l+r)/2,0);
       hours??=HKShopLights.hours(x,z);
       tile(this.shopParts,f,l,r,lo,hi,depth,tint);
@@ -136,19 +180,32 @@
     }
     finish(name) {
       const geometry=new T.BufferGeometry();
-      geometry.setAttribute('position',new T.Float32BufferAttribute(this.p,3));
-      if(window.HKScenery?.compact){
-        // Keep positions in metres. Unit normals and linear colours need less
-        // storage, even on the landmarks that stay in the scene between districts.
-        geometry.setAttribute('normal',new T.BufferAttribute(Int8Array.from(this.n,v=>Math.round(v*127)),3,true));
-        const color=this.c.every(v=>v>=0&&v<=1)
-          ?new T.BufferAttribute(Uint16Array.from(this.c,v=>Math.round(v*65535)),3,true)
-          :new T.Float32BufferAttribute(this.c,3);
-        geometry.setAttribute('color',color);
+      if(this.staged){
+        const compact=window.HKScenery?.compact;
+        geometry.setAttribute('position',this.p.finish(Float32Array));
+        // Match packStatic's Float32 rounding and vertex threshold without
+        // allocating full Float32 intermediates for both packed attributes.
+        const pack=compact||this.p.length>=128*3;
+        const normal=compact?this.n.finish(Int8Array,127):
+          pack?this.n.finish(Int16Array,32767,true):this.n.finish(Float32Array);
+        geometry.setAttribute('normal',normal);
+        geometry.setAttribute('color',pack&&this.c.unitRange(!compact)?
+          this.c.finish(Uint16Array,65535,!compact):this.c.finish(Float32Array));
       }else{
-        geometry.setAttribute('normal',new T.Float32BufferAttribute(this.n,3));
-        geometry.setAttribute('color',new T.Float32BufferAttribute(this.c,3));
-        window.HKScenery?.packStatic?.(geometry);
+        geometry.setAttribute('position',new T.Float32BufferAttribute(this.p,3));
+        if(window.HKScenery?.compact){
+          // Keep positions in metres. Unit normals and linear colours need less
+          // storage, even on the landmarks that stay in the scene between districts.
+          geometry.setAttribute('normal',new T.BufferAttribute(Int8Array.from(this.n,v=>Math.round(v*127)),3,true));
+          const color=this.c.every(v=>v>=0&&v<=1)
+            ?new T.BufferAttribute(Uint16Array.from(this.c,v=>Math.round(v*65535)),3,true)
+            :new T.Float32BufferAttribute(this.c,3);
+          geometry.setAttribute('color',color);
+        }else{
+          geometry.setAttribute('normal',new T.Float32BufferAttribute(this.n,3));
+          geometry.setAttribute('color',new T.Float32BufferAttribute(this.c,3));
+          window.HKScenery?.packStatic?.(geometry);
+        }
       }
       geometry.computeBoundingSphere();
       const mesh=new T.Mesh(geometry,material);mesh.name=name;mesh.castShadow=true;mesh.receiveShadow=true;
@@ -166,17 +223,12 @@
   }
 
   const dark='#232f34', rubber='#232729', glass='#314c57', blueGlass='#526d75', aluminium='#b9c4bf';
+  // Traffic wheels are baked into the body. Keep faces rotationally symmetric.
   function wheel(b,side,z,radius) {
     const x = side * (radius>.45 ? 1.15 : .78);
     b.cylinder(x,radius,z,radius,radius,.24,rubber,14,0,0,Math.PI/2);
     b.cylinder(x+side*.125,radius,z,radius*.64,radius*.64,.025,'#bfc1b2',12,0,0,Math.PI/2);
     b.cylinder(x+side*.142,radius,z,radius*.31,radius*.31,.027,'#606664',10,0,0,Math.PI/2);
-    // Dark punched vents in the wheel disc, batched into the same mesh.
-    const rim=(a,r)=>[x+side*.139,radius*(1+Math.cos(a)*r),z+Math.sin(a)*radius*r];
-    for(let i=0;i<8;i++){
-      const a=i*TAU/8;
-      b.quad(rim(a-.16,.39),rim(a+.16,.39),rim(a+.22,.556),rim(a-.22,.556),'#373e42');
-    }
   }
   function cabinRing(y,halfWidth,front,rear,cut=.14) {
     return [[-halfWidth+cut,y,front],[halfWidth-cut,y,front],[halfWidth,y,front+cut],
@@ -405,6 +457,22 @@
         fac(0,y+.02,3.66,.13,3.07,.045,stone);
         fac(0,y+1,3.66,1.34,.12,.045,stone);
       }
+      // Dressed reveals, granite sills and the splayed lintel catch side light.
+      for(const y of [8,15.4,22.3]){
+        fac(0,y-1.79,3.63,2.16,.17,.29,ivory);
+        fac(0,y-1.97,3.54,1.92,.17,.21,'#a6977e');
+        fac(0,y+1.78,3.61,2,.19,.28,stone);
+        fac(0,y+1.82,3.71,.39,.44,.22,ivory);
+        for(const u of [-.82,.82])fac(u,y,3.61,.15,3.48,.21,stone);
+        for(let k=-1;k<=1;k++)fac(0,y+k*.54-.3,3.65,1.32,.044,.04,'#93846f');
+      }
+      for(const dir of [-1,1]){
+        fac(dir*2.53,14.5,3.517,.14,19.5,.08,'#843f34');
+        for(let row=0;row<24;row++)fac(dir*2.75,3.3+row*1.11,3.57,.48,.5,.09,stone);
+      }
+      for(const v of [2.86,5.69,24.76,29.54,32.01])fac(0,v,3.59,7.24,.10,.16,'#936952');
+      const wash=(u,y)=>[si*3.54+co*u,y,co*3.54-si*u];
+      b.wash(wash(-2.54,2.65),wash(2.54,2.65),wash(2.54,24.18),wash(-2.54,24.18),'#df7043',[.54,.54,.17,.17]);
       const clockY=27.55;
       for(const [r,d,col] of [[1.87,3.51,stone],[1.70,3.56,'#374346'],[1.53,3.60,ivory]]){
         const center=[si*d,clockY,co*d];
@@ -416,7 +484,12 @@
         b.beam(point(inner),point(r),width,col);
       };
       for(let k=0;k<12;k++)hand(k*TAU/12,1.41,3.67,.052,'#404443',1.19);
-      for(const u of [-1.48,0,1.48])fac(u,31.05,3.51,1.05,1.80,.14,shadow);
+      for(let k=0;k<60;k++)if(k%5)hand(k*TAU/60,1.43,3.66,.022,'#615442',1.35);
+      for(const u of [-1.48,0,1.48]){
+        fac(u,31.05,3.51,1.05,1.80,.14,shadow);
+        for(const sign of [-1,1])fac(u+sign*.53,31.11,3.57,.15,1.77,.22,stone);
+        for(let v=30.54;v<31.87;v+=.23)fac(u,v,3.6,.96,.072,.09,'#8b7763');
+      }
     }
     for(const [y,w,h] of [[2.42,7.35,.48],[5.4,7.2,.35],[24.4,7.22,.30],[29.93,7.45,.54],[32.5,7.82,.72]]){
       b.box(0,y,0,w,h,w,stone);
@@ -426,7 +499,12 @@
     b.cylinder(0,36.7,0,2.35,2.35,4.25,shadow,8,0,Math.PI/8);
     for(let i=0;i<8;i++){
       const a=(i+.5)*TAU/8;
-      b.cylinder(2.95*Math.sin(a),36.73,2.95*Math.cos(a),.29,.31,4.31,stone,8);
+      const x=2.95*Math.sin(a),z=2.95*Math.cos(a);
+      b.cylinder(x,36.73,z,.29,.31,4.31,stone,8);
+      for(const v of [34.87,38.6])b.cylinder(x,v,z,.41,.42,.3,ivory,8);
+      b.lights.cylinder(x,35.25,z,.32,.32,.15,'#ffc576',8);
+      const arc=t=>[3.37*Math.sin(a+t*TAU/8),37.65+1.01*Math.sin(t*Math.PI),3.37*Math.cos(a+t*TAU/8)];
+      for(let k=0;k<6;k++)b.beam(arc(k/6),arc((k+1)/6),.18,stone);
     }
     b.cylinder(0,39.15,0,3.47,3.68,.88,stone,8,0,Math.PI/8);
     b.dome(0,39.52,0,3.36,4.16,3.36,'#b6bbb0',Math.PI/8,16);
@@ -505,6 +583,27 @@
         for(const [start,end,insideA,insideC] of [[a.a,c.a,a.b,c.b],[a.b,c.b,a.a,c.a]]){
           const out=(p,inside,y)=>{const dx=p[0]-inside[0],dz=p[2]-inside[2],len=Math.hypot(dx,dz)||1;
             return [p[0]+dx*.045/len,y,p[2]+dz*.045/len];};
+          // Shallow expansion joints, continuing around both ends of the saddle.
+          for(let y=7.6;y<Math.min(start[1],end[1]);y+=2.55){
+            const pt=(p,q,v)=>out(p,q,v);
+            b.quad(pt(start,insideA,y),pt(end,insideC,y),pt(end,insideC,y+.049),pt(start,insideA,y+.049),'#b68e7f');
+          }
+          if(start===a.a){
+            const P=(u,y,d)=>{
+              const x=start[0]+u*(end[0]-start[0]),z=start[2]+u*(end[2]-start[2]);
+              const dx=x-insideA[0]-u*(insideC[0]-insideA[0]),dz=z-insideA[2]-u*(insideC[2]-insideA[2]),len=Math.hypot(dx,dz);
+              return [x+d*dx/len,y,z+d*dz/len];
+            };
+            b.quad(P(0,.18,.07),P(1,.18,.07),P(1,5.87,.07),P(0,5.87,.07),j%3?'#536466':'#495e60');
+            for(const v of [1.24,4.15,5.66])b.beam(P(0,v,.1),P(1,v,.1),.12,'#b3a895');
+            b.quad(P(0,5.88,0),P(1,5.88,0),P(1,5.88,2.5),P(0,5.88,2.5),'#946b56');
+            b.quad(P(0,6.58,0),P(1,6.58,0),P(1,6.58,2.5),P(0,6.58,2.5),'#bf9180');
+            b.quad(P(0,5.88,2.5),P(1,5.88,2.5),P(1,6.58,2.5),P(0,6.58,2.5),'#deb49d');
+            b.lights.beam(P(0,5.86,2.5),P(1,5.86,2.5),.09,'#ffce80');
+            b.beam(P(0,.15,.14),P(0,5.9,.14),.14,'#a99d8b');
+            if(j%2===1)b.beam(P(0,.1,1.7),P(0,5.82,1.7),.54,'#dcb5a2');
+            b.beam(P(0,start[1]-.52,.11),P(1,end[1]-.52,.11),.2,'#bc8e79');
+          }
           const taper=k=>.23+.59*(.5+.5*Math.cos(k*Math.PI/3))**2;
           b.wash(out(start,insideA,.3),out(end,insideC,.3),out(end,insideC,end[1]-.3),out(start,insideA,start[1]-.3),
             '#c68e64',[taper(j),taper(j+1),.045,.045]);
@@ -520,6 +619,15 @@
       const before=section(.99),outside=(p,ref,y)=>{const dx=p[0]-ref[0],dz=p[2]-ref[2],len=Math.hypot(dx,dz)||1;return [p[0]+.055*dx/len,y,p[2]+.055*dz/len];};
       b.wash(outside(end.a,before.a,.12),outside(end.b,before.b,.12),outside(end.b,before.b,end.b[1]-.2),outside(end.a,before.a,end.a[1]-.2),
         '#bb8767',[.54,.40,.04,.07]);
+      const side=(u,y)=>{
+        const p=outside(end.a,before.a,y),q=outside(end.b,before.b,y);
+        return [p[0]+u*(q[0]-p[0]),y,p[2]+u*(q[2]-p[2])];
+      };
+      for(let y=0;y<end.a[1]-.8;y+=2.55){
+        b.quad(side(0,y),side(1,y),side(1,y+.071),side(0,y+.071),'#aa8578');
+      }
+      for(let k=1;k<9;k++)b.beam(side(k/9,.12),side(k/9,end.a[1]-.26),.081,'#b48b7e');
+      b.beam(end.a,end.b,.39,'#e7c0aa');
       if(wing.rise>25){
         // A restrained transverse maintenance strip on the gallery roof.
         for(const t of [.69,.705,.72]){
@@ -701,6 +809,35 @@
       b.lights.cylinder(...F(u,4.15,6.9),.283,.233,.40,'#ffe6a8',10);
       b.cylinder(...F(u,4.8,6.9),.027,.027,.86,'#675f50',8);
     }
+    // Recessed lobby doors and grille under the porte-cochère.
+    b.box(...F(0,2.32,.59),11.3,4.27,.28,'#243933',angle);
+    for(let i=-3;i<=3;i++){
+      b.box(...F(i*1.51,2.28,.76),1.39,3.97,.07,i%2?'#35514d':'#5f6b59',angle);
+      for(const h of [1.18,3.35])b.box(...F(i*1.51,h,.83),1.46,.072,.09,'#c39f60',angle);
+      b.box(...F(i*1.51-.73,2.27,.84),.081,4.08,.1,'#e0c78e',angle);
+    }
+    b.box(...F(0,.252,5.2),5.32,.07,9.12,'#873d35',angle);
+    for(const dir of [-1,1]){
+      b.box(...F(2.51*dir,.297,5.2),.083,.02,9.12,'#cdab66',angle);
+      for(let j=0;j<6;j++)b.box(...F(dir*(6.9+j*.88),.31,16.8),.075,.055,16.7,'#d4c6a6',angle);
+    }
+    b.box(...F(0,5.69,9.98),17.9,.89,.33,'#2a4039',angle);
+    for(const y of [5.24,6.15]){
+      b.box(...F(0,y,10.13),18.2,.097,.18,'#dcb777',angle);
+      b.lights.box(...F(0,y,10.23),18.14,.046,.03,'#ffcf80',angle);
+    }
+    for(let j=-5;j<=5;j++)for(const d of [2,5,8.61]){
+      b.lights.box(...F(j*1.29,5.4,d),.22,.066,.22,'#ffe7bb',angle);
+    }
+    for(const dir of [-1,1])for(const d of [4.5,11.8,18.7]){
+      b.box(...F(dir*16.18,.55,d),1.51,.67,5.45,'#dbceb0',angle);
+      b.box(...F(dir*16.18,1.14,d),1.35,.61,5.27,'#445e36',angle);
+      const u=dir*15.37;
+      b.cylinder(...F(u,2.07,d),.056,.102,3.73,'#394038',7);
+      b.cylinder(...F(u,4.02,d),.26,.16,.56,'#eace98',6);
+      b.lights.cylinder(...F(u,4.02,d),.265,.166,.56,'#ffda8d',6);
+      b.cylinder(...F(u,4.46,d),.028,.35,.34,'#324740',6);
+    }
     // Fountain island and recirculating front drive, visible from the street.
     const pool=(r,h,y,col)=>b.cylinder(...F(0,y,19.7),r,r,h,col,44);
     pool(3.15,.34,.34,'#d3c5a8');pool(2.8,.16,.50,'#8caea3');
@@ -854,11 +991,22 @@
       const centre=p.reduce((sum,q)=>[sum[0]+q[0]/4,sum[1]+q[1]/4],[0,0]);
       const outline=p.map(q=>[centre[0]+(q[0]-centre[0])*1.075,centre[1]+(q[1]-centre[1])*1.11]);
       b.prism(outline,.04,.33,'#d7cdb8');
-      b.prism(p,.331,.36,'#74aaa1');
+      b.prism(p,.331,.36,'#508d91');
+      for(let i=0;i<4;i++){
+        const end=p[(i+1)%4];
+        b.beam(at(p[i],.41),at(end,.41),.17,'#dcd3bc');
+        b.lights.beam(at(p[i],.395),at(end,.395),.174,'#35535e');
+      }
+      for(let j=0;j<31;j++){
+        const a=lerp2(p[0],p[1],(j+.4)/31),c=lerp2(p[3],p[2],(j+.4)/31);
+        const t=.36+.26*Math.sin(j*12.33);
+        b.beam(at(lerp2(a,c,t),.377),at(lerp2(a,c,t+.17+.11*Math.sin(j)),.377),.038,j%3?'#7faeb0':'#a8c9bc');
+      }
     }
     for(let j=0;j<8;j++){
       const t=j/7;
       palm(b,-36+t*52,267+t*46,8.6+.4*Math.cos(j),j*.8);
+      palm(b,-45+t*48,278.8+t*42,8.3+.51*Math.sin(j),j*.92);
     }
   }
 
@@ -1023,6 +1171,7 @@
     }else if(land.id==='peninsula'){
       const p=records(270451),f=facadeFrame(p[3],p[4]),s=f.length/2;
       const letters=textPlane('T H E   P E N I N S U L A',...f.at(s,9.16,.42),16.4,1.3,f.angle,'#ffffff','bold 84px Georgia, serif');
+      textPlane('THE PENINSULA',...f.at(s,5.7,10.19),8.8,.64,f.angle,'#f4d697','bold 83px Georgia, serif');
       const brass=color('#58462a'),gold=color('#ffe0a4');
       return (_minutes,lamps)=>letters.material.color.copy(brass).lerp(gold,lamps);
     }else if(['d1','d2','n5'].includes(land.id)){
@@ -1054,7 +1203,7 @@
   // Preserve complete primitives. Sorting the vertex streams once lets all
   // views use the same buffers: walls first, then trims, then small fittings.
   class LandmarkParts extends Parts {
-    constructor(){super();this.parts=[];}
+    constructor(){super(true);this.parts=[];}
     mesh(geo,tint,x,y,z,w=1,h=1,d=1,rx=0,ry=0,rz=0){
       const start=this.p.length;
       super.mesh(geo,tint,x,y,z,w,h,d,rx,ry,rz);
@@ -1113,7 +1262,9 @@
     const park=new LandmarkParts();pools(park);
     const gardens=park.finish('Clock Tower reflecting pools and palms');
     gardens.position.y=groundHeight(-14,292);scene.add(gardens);
-    return placed.concat(window.HKDetails?.build(scene,groundHeight,{Parts:LandmarkParts,facadeFrame,tile,nightWindows,backlitSign,eachEdge,lerp2}) || []);
+    const all=placed.concat(window.HKDetails?.build(scene,groundHeight,{Parts:LandmarkParts,facadeFrame,tile,nightWindows,backlitSign,eachEdge,lerp2}) || []);
+    spare.length=0;
+    return all;
   }
   window.HKModels={createVehicle,createPlayerTaxi:id=>(id==='mifa7'?HKMifa7:id==='hybrid'?HKComfortHybrid:HKCrownComfort).create(Parts),addLandmarks,isReplacedBuilding,setNightLighting,dimmable,roomMask,nightMaterial};
 }());
