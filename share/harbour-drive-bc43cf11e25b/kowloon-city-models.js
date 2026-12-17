@@ -1,17 +1,15 @@
 // Architectural elevations use the surveyed outlines and absolute roof levels.
 window.HKKowloonCityModels=(()=>{
   const {faces,shell,badge}=HKCoastModels.geometry;
-  const mall=1030225, market=285292, school=1075581, studio=1107627, temple=1090940, yamen=1113204;
+  const school=1075581, studio=1107627, temple=1090940, yamen=1113204;
   const roofs=HKKowloonGarden.roofs, campus=new Set([school,studio]);
   const signs=new Map([
-    [mall,['九龍城廣場','KCP  ·  KOWLOON CITY PLAZA','#31765b']],
-    [market,['九龍城街市及熟食中心','KOWLOON CITY MARKET','#246961']],
     [school,['香港兆基創意書院','HKICC LEE SHAU KEE SCHOOL OF CREATIVITY','#984a43']],
     [temple,['侯王古廟','HAU WONG TEMPLE','#7e322c']],
     [yamen,['九龍寨城公園 · 衙府','KOWLOON WALLED CITY PARK','#725039']]
   ]);
-  const publicFace=new Map([[mall,[1855,-3836]],[market,[1934,-3712]],[school,[1764,-4222]],[temple,[1776,-4074]],[yamen,[2115,-3972]]]);
-  const special=b=>!b.foundation&&(b.id===mall||b.id===market||campus.has(b.id)||!!roofs[b.id]);
+  const publicFace=new Map([[school,[1764,-4222]],[temple,[1776,-4074]],[yamen,[2115,-3972]]]);
+  const special=b=>!b.foundation&&(campus.has(b.id)||!!roofs[b.id]);
   function panel(m,f,u,y,w,h,d,col){
     m.quad(f.at(u-w/2,y-h/2,d),f.at(u+w/2,y-h/2,d),f.at(u+w/2,y+h/2,d),f.at(u-w/2,y+h/2,d),col);
   }
@@ -29,7 +27,6 @@ window.HKKowloonCityModels=(()=>{
   }
   function facade(b,m,f,lit){
     const base=b.basePD,top=b.top,h=top-base,schoolBlock=campus.has(b.id);
-    const hall=b.id===market,plaza=b.id===mall;
     const paint=(u,y,w,dh,depth,color)=>{if(m)panel(m,f,u,y,w,dh,depth,color)};
     const lamp=(u,y,w,dh,d,color)=>lit?.litPanel(f.at,u,y,d,w,dh,color);
     if(roofs[b.id]){
@@ -38,36 +35,39 @@ window.HKKowloonCityModels=(()=>{
       paint(0,eave-.22,f.w,.45,.065,'#574e43');
       for(let u=-f.w/2+1.7;u<f.w/2-1;u+=3.3){
         paint(u,base+(eave-base)*.43,1.18,(eave-base)*.64,.08,isTemple?'#813526':'#55483b');
+        if(f.w>3.4){
+          paint(u,base+(eave-base)*.71,1.49,.18,.12,'#563b32');
+          paint(u,base+(eave-base)*.48,.085,(eave-base)*.47,.13,'#9c7050');
+          paint(u+.84,base+(eave-base)*.46,.14,(eave-base)*.88,.12,'#903b29');
+          if(isTemple||b.id===yamen){
+            paint(u-.89,eave-.87,.39,.57,.18,'#b62f24');
+            paint(u-.89,eave-1.29,.05,.29,.19,'#ce9141');
+            lamp(u-.89,eave-.85,.26,.38,.2,'#ff9753');
+          }
+        }
         lamp(u,base+(eave-base)*.55,.75,.7,.11,'#eec084');
       }
       return;
     }
-    paint(0,base+h/2-1.2,f.w,h+2.4,0,plaza?'#deded7':hall?'#dbcdc0':'#e0e0d9');
+    paint(0,base+h/2-1.2,f.w,h+2.4,0,'#e0e0d9');
     if(f.w<2)return;
     // Lower loggia, concourse glazing or retail arcade set between columns.
-    const bays=Math.max(1,Math.floor(f.w/(hall?4.4:5.4))),pitch=f.w/bays;
+    const bays=Math.max(1,Math.floor(f.w/5.4)),pitch=f.w/bays;
     for(let j=0;j<bays;j++){
       const u=(j+.5-bays/2)*pitch;
-      paint(u,base+2.25,pitch*.84,4.2,.045,plaza?'#507771':hall?'#58615c':'#67848a');
-      if(j%3!==1)lamp(u,base+2.8,pitch*.64,1.64,.09,plaza?'#f2dbab':'#dbc9a7');
+      paint(u,base+2.25,pitch*.84,4.2,.045,'#67848a');
+      if(j%3!==1)lamp(u,base+2.8,pitch*.64,1.64,.09,'#dbc9a7');
     }
     const floors=Math.max(1,Math.floor((h-4)/3.5)),step=(h-4)/floors;
     for(let k=0;k<floors;k++){
       const y=base+4+(k+.47)*step;
-      if(plaza){
-        const tone=k%3===1?'#688f80':'#bbc4bb';
-        paint(0,y,f.w,step*.39,.07,tone);
-        if(k===0||k===floors-1)lamp(0,y+.07,f.w*.98,.11,.1,'#b3d8b9');
-      }else{
-        for(let j=0;j<bays;j++){
-          const u=(j+.5-bays/2)*pitch,colour=hall?'#677b70':'#5c737a';
-          paint(u,y,pitch*(hall?.68:.91),step*.56,.065,colour);
-          if((j*5+k*3+b.id)%9<3)lamp(u,y,pitch*.58,step*.41,.10,schoolBlock?'#dae1d9':'#e9ce99');
-        }
-        paint(0,y-step*.32,f.w,hall?.39:.55,.12,hall?'#af8776':'#eeebe1');
+      for(let j=0;j<bays;j++){
+        const u=(j+.5-bays/2)*pitch;
+        paint(u,y,pitch*.91,step*.56,.065,'#5c737a');
+        if((j*5+k*3+b.id)%9<3)lamp(u,y,pitch*.58,step*.41,.10,'#dae1d9');
       }
+      paint(0,y-step*.32,f.w,.55,.12,'#eeebe1');
     }
-    if(hall)paint(0,base+4.55,f.w,.58,.15,'#477e70');
     if(schoolBlock&&f.w>17){
       const u=-f.w*.30;
       paint(u,base+h*.5,Math.min(2.2,f.w*.06),h*.87,.16,'#a44b40');
@@ -80,7 +80,23 @@ window.HKKowloonCityModels=(()=>{
     for(const hole of b.holes||[])for(const f of faces(hole))if(m)panel(m,f,0,b.basePD+b.h/2,f.w,b.h,0,'#cecec4');
     if(m&&roofs[b.id]){
       const rise=Math.min(1.9,b.h*.28);
-      for(const tri of roofs[b.id])m.tri(...tri.map(([x,z,t])=>[x,b.top-rise+rise*t,z]),b.id===temple?'#57705c':'#65665d');
+      const eave=b.top-rise,edges=new Map();
+      for(const tri of roofs[b.id]){
+        const nodes=tri.map(([x,z,t])=>[x,eave+rise*t,z]);
+        m.tri(...nodes,b.id===temple?'#57705c':'#65665d');
+        for(let i=0;i<3;i++){
+          const a=nodes[i],c=nodes[(i+1)%3],key=[a.join(','),c.join(',')].sort().join('/');
+          if(edges.has(key))edges.delete(key);else edges.set(key,[a,c]);
+        }
+      }
+      // Roof ridges end on the gable edge. Close the outline back down to
+      // the cornice, including intermediate vertices on the sloping sides.
+      for(const [a,c] of edges.values()){
+        const p=[a[0],eave,a[2]],q=[c[0],eave,c[2]],wall=b.id===temple?'#b77460':'#ded6c2';
+        if(a[1]>eave)m.tri(p,a,c,wall);
+        if(c[1]>eave)m.tri(c,q,p,wall);
+        m.quad(a,c,[c[0],c[1]+.14,c[2]],[a[0],a[1]+.14,a[2]],'#474e47');
+      }
       if(b.id===temple){
         // The ceramic ridge is confined to the surveyed temple roof.
         for(const tri of roofs[b.id]){
@@ -90,20 +106,48 @@ window.HKKowloonCityModels=(()=>{
       }
     }else if(m)flatRoof(m,b);
     if(signs.has(b.id)){
-      const f=mainFace(b,fs),h=roofs[b.id]?Math.min(3.1,b.h*.53):4.95,w=Math.min(b.id===mall?21:15,f.w*.88);
-      if(labels)badge(f,labels,b.basePD+h,.24,w,Math.min(1.38,w*.16),signs.get(b.id));
-      if(lit)lit.litPanel(f.at,0,b.basePD+h+.80,.24,w,.10,'#f2d094');
-      if(m&&b.id===mall&&f.w>21){
-        const palette=['#548c81','#b67659','#977ca1'];
-        palette.forEach((col,i)=>{const u=(i-1)*f.w*.245;panel(m,f,u,b.basePD+12,f.w*.22,8,.14,col);
-          panel(m,f,u,b.basePD+14.2,f.w*.16,.42,.16,'#e9daba');});
+      const f=mainFace(b,fs),h=roofs[b.id]?Math.min(3.1,b.h*.53):4.95,w=Math.min(15,f.w*.88);
+      if(roofs[b.id]&&m){
+        const w0=f.w,base=b.basePD,upper=b.top-Math.min(1.9,b.h*.28);
+        const depth=b.id===yamen?1.37:.76;
+        const e=(side,v,d)=>f.at(side*w0*.5,v,d);
+        m.quad(e(-1,upper,.01),e(1,upper,.01),e(1,upper-.39,depth),e(-1,upper-.39,depth),'#526256');
+        panel(m,f,0,upper-.47,w0,.18,depth,'#713927');
+        for(let j=0;j<=4;j++){
+          const u=(j/4-.5)*(w0-.58);
+          panel(m,f,u,(base+upper)/2-.3,.26,upper-base+.19,depth-.15,'#883b25');
+          panel(m,f,u,base+.25,.42,.87,depth-.1,'#827f74');
+          panel(m,f,u,upper-.67,.53,.23,depth-.11,'#ae7847');
+        }
+        panel(m,f,0,base+1.53,1.86,3.2,.16,'#45332c');
+        for(let j=-4;j<=4;j++)panel(m,f,j*.19,base+1.93,.068,1.75,.2,'#99724b');
+        panel(m,f,0,base+1.06,1.86,.21,.21,'#865a38');
       }
+      if(m&&b.id===yamen){
+        // Low granite stoop, recessed threshold and three shallow risers.
+        for(let i=0;i<3;i++){
+          const v=b.basePD+.67-i*.14,a=1.11+i*.47,c=a+.47,w0=3.2+i*.18;
+          m.quad(f.at(-w0,v,a),f.at(w0,v,a),f.at(w0,v,c),f.at(-w0,v,c),'#ada894');
+          m.quad(f.at(-w0,v,c),f.at(w0,v,c),f.at(w0,v-.59,c),f.at(-w0,v-.59,c),'#8b8273');
+        }
+      }
+      if(labels)badge(f,labels,b.basePD+(roofs[b.id]?h+.51:h),roofs[b.id]?1.43:.24,roofs[b.id]?w*.62:w,Math.min(1.38,w*.16),signs.get(b.id));
+      if(lit)lit.litPanel(f.at,0,b.basePD+h+.80,roofs[b.id]?1.45:.24,roofs[b.id]?w*.62:w,.10,'#f2d094');
     }
   }
   function garden(mesh,lit,height){
     for(const feature of HKKowloonGarden.features){
       const {kind,p,y}=feature;
-      if(kind==='pond')continue;
+      if(kind==='pond'){
+        if(mesh){
+          const ring=p.map(([x,z])=>new THREE.Vector2(x,z));
+          // Keep the pond on its surveyed terrace. Stone edges hide the terrain seam.
+          for(const tri of THREE.ShapeUtils.triangulateShape(ring,[]))
+            mesh.tri(...tri.map(i=>[ring[i].x,y+.08,ring[i].y]),'#437d76');
+          for(const f of faces(p))panel(mesh,f,0,y+.08,f.w,.38,.01,'#948673');
+        }
+        continue;
+      }
       if(kind==='remains'){
         if(mesh)for(const f of faces(p)){
           const a=f.at(-f.w/2,0,0),b=f.at(f.w/2,0,0);
@@ -121,6 +165,11 @@ window.HKKowloonCityModels=(()=>{
           mesh.quad(a,b,c,d,'#657267');mesh.tri(c,d,[cx,eave+(tall?3.3:1.9),cz],'#53665d');
           const post=f.at(-f.w/2,0,-.4),h=height(post[0],post[2]);
           for(const [dx,dz] of [[.14,0],[0,.14]])mesh.quad([post[0]-dx,h,post[2]-dz],[post[0]+dx,h,post[2]+dz],[post[0]+dx,eave,post[2]+dz],[post[0]-dx,eave,post[2]-dz],'#865349');
+          panel(mesh,f,0,eave-.2,f.w,.24,-.12,'#87432d');
+          if(f.w>2&&!tall){
+            for(const v of [.32,.84])panel(mesh,f,0,y+v,f.w*.88,.1,-.33,'#805543');
+            for(let q=1;q<7;q++)panel(mesh,f,(q/7-.5)*f.w,y+.58,.07,.51,-.33,'#794635');
+          }
           if(tall){panel(mesh,f,0,y+2.7,f.w*.94,4.9,-.2,'#dbd1b7');panel(mesh,f,0,y+3,f.w*.58,2.35,-.15,'#766450');}
         }
         if(lit&&f.w>2.5)lit.litPanel(f.at,0,eave-.15,-.16,Math.min(f.w*.6,2.8),.13,'#e9bf82');

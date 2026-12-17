@@ -11,6 +11,15 @@
   // The two traced Waterloo flyover axes share a reversible carriageway.
   // Match the adjoining two running lanes in each direction for fixed game traffic.
   for(const r of [...map.roads,...north.roads]){
+    // End of the covered access off Fa Po Street. No room to reverse a route inside the bore.
+    // Neither the sheet cut at Beacon Hill Road nor the narrow blind end
+    // of Kent Road can accommodate the U-turn suggested by the graph.
+    // The blind stub south of Prince Edward Road West is 6.9 m across.
+    // Keep access to La Salle Road, but do not send through traffic to U-turn there.
+    if(r.id===34360955)r.noTurnaround=true;
+    if(r.id==='kt665307364'||r.id==='kt39568388'||r.id==='kt146245869')r.noTurnaround=true;
+    // Chuk Yuen Road south approach to the Lung Cheung Road westbound slip.
+    if(r.id==='kt44805587')r.turnIn={from:[1475.9,-5194.9],via:[[1476.6,-5197.2],[1475.9,-5199],[1473,-5202]],turn:'left',reach:10};
     if(r.id===767525155||r.id===767525161){r.w=6.3;r.lanes=2;}
   }
   for(const d of [...map.terrain.relief.decks,...north.decks]){

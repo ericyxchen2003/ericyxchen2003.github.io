@@ -19,8 +19,8 @@ window.HKGreenIsland=(()=>{
     }
     function mesh(compact){
       const positions=[],indices=[],colours=[];
-      const rock=new THREE.Color('#938d7b'),woods=new THREE.Color('#506844');
-      const bush=new THREE.Color('#7a8253'),tint=new THREE.Color();
+      const rock=new THREE.Color('#938d7b'),woods=new THREE.Color('#304f39');
+      const bush=new THREE.Color('#748847'),tint=new THREE.Color();
       for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){
         const k=j*nx+i,y=levels[k]*.01,x=i*step,z=j*step;
         positions.push(west+x,y,north+z);
@@ -29,11 +29,30 @@ window.HKGreenIsland=(()=>{
         const patches=.5+.19*Math.sin(x*.043+z*.037)+.16*Math.cos(z*.089-x*.031)+.13*Math.sin(x*.19+z*.14);
         const grass=THREE.MathUtils.smoothstep(y,1.5,13)*(1-THREE.MathUtils.smoothstep(slope,.65,1.45));
         tint.copy(woods).lerp(bush,patches).lerp(rock,1-grass);
+        tint.multiplyScalar(.62+.38*THREE.MathUtils.smoothstep(y,0,5)+.09*Math.cos(x*.61+z*.14));
         colours.push(tint.r,tint.g,tint.b);
         if(i+1===nx||j+1===nz)continue;
         // Fully submerged cells have no visible surface.
         if(Math.max(levels[k],levels[k+1],levels[k+nx])>-65)indices.push(k,k+nx,k+1);
         if(Math.max(levels[k+1],levels[k+nx],levels[k+nx+1])>-65)indices.push(k+1,k+nx,k+nx+1);
+      }
+      // Crags share the terrain buffer. Sample the existing land mask so the
+      // channel and waterline stay open at both resolutions.
+      for(let j=1;j<nz-1;j++)for(let i=1;i<nx-1;i++){
+        const k=j*nx+i,y=levels[k]*.01;
+        if(y<1.35||y>11||compact&&k%2)continue;
+        const x=west+(i+.21*Math.sin(k*37))*step,z=north+(j+.22*Math.cos(k*29))*step;
+        const h=.98+.89*Math.cos(k*41),a=positions.length/3;
+        positions.push(x+.6,heightAt(x,z)+h,z-.3);
+        tint.copy(rock).multiplyScalar(.95+.17*Math.sin(k*11));
+        colours.push(tint.r,tint.g,tint.b);
+        for(let l=0;l<6;l++){
+          const theta=k+Math.PI*l/3;
+          const u=x+Math.cos(theta)*step*.59,v=z+Math.sin(theta)*step*.37;
+          positions.push(u,Math.min(y-.1,heightAt(u,v)-.25),v);
+          colours.push(.108,.109,.091);
+          indices.push(a,a+1+(l+1)%6,a+1+l);
+        }
       }
       const g=new THREE.BufferGeometry();
       g.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));

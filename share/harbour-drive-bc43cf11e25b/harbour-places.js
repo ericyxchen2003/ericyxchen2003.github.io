@@ -316,11 +316,28 @@ window.HKHarbourPlaces=(()=>{
     function signalhill(){
       const key=133366,p=ring(key),lo=low(key),hi=top(key),cx=483.1,cz=-24.5;
       shell(key,'#a7604c','#ae7960',lo-.1,hi-1.85);
-      edges(p,(a,c)=>{const f=frame(a,c),L=f.length;if(L<2.1)return;
-        const u=L*.5;
+      // Granite quoins wrap the chamfered corners between the brick bays.
+      edges(p,(a,c,index)=>{const f=frame(a,c),L=f.length;
+        const u=L*.5,entryFace=index===5;
+        if(L<2.1){
+          const n=36,step=(hi-lo-1.88)/n;
+          for(let j=0;j<n;j++)box(f,u,lo+(j+.5)*step,.076,L+(j%2?.38:.04),step-.027,.16,j%2?'#b4a996':'#d8cbae');
+          return;
+        }
+        for(let j=1;j<54;j++){
+          const v=lo+j*.29;
+          face(f,0,L,v,v+.017,.012,'#bb8267');
+        }
+        for(const y of [lo+3.5,lo+9.17]){
+          for(let j=-4;j<=4;j++){
+            const x=u+j*.229;
+            box(f,x,y+.14,.137,.218,j===0?.52:.29,.23,j===0?'#e9ddc3':'#cabda1');
+          }
+        }
+        if(entryFace)sign(f,u,lo+4.32,.20,2.17,.53,'訊號塔','SIGNAL TOWER','#4a5351');
         for(const y of [lo+.28,lo+5.17,lo+10.6,hi-4.2,hi-2.08])
           box(f,u,y,.13,L+.19,.27,.50,'#d0c2a7');
-        for(const [y,h,w] of [[lo+.35,3.15,1.67],[lo+6.1,3.07,1.48],[lo+11.1,1.89,1.31]]){
+        for(const [y,h,w] of [entryFace?[lo+.35,3.15,1.67]:[lo+1.17,2.33,1.48],[lo+6.1,3.07,1.48],[lo+11.1,1.89,1.31]]){
           face(f,u-w*.58,u+w*.58,y,y+h,.10,'#d1bfa0');
           face(f,u-w*.47,u+w*.47,y+.07,y+h-.13,.145,'#524d40');
           if(y>lo+1){tile(b.lights,f,u-w*.44,u+w*.44,y+.11,y+h-.17,.15,'#b19570');box(f,u,y+h*.48,.16,.062,h-.16,.07,'#997e5f');box(f,u,y+h*.66,.16,w*.90,.068,.07,'#997e5f');}
@@ -336,10 +353,39 @@ window.HKHarbourPlaces=(()=>{
         for(let j=0;j<12;j++){const arc=k=>f.at(u+(k/12-.5)*2.34,hi-1.91+.39*Math.sin(k*Math.PI/12),.15);
           b.beam(arc(j),arc(j+1),.125,'#d3c4a7');}
       });
-      const ridge=p.map(([x,z])=>[cx+(x-cx)*.66,cz+(z-cz)*.66]);
-      edges(p,(a,c,i)=>{const j=(i+1)%p.length;b.quad([a[0],hi-1.83,a[1]],[c[0],hi-1.83,c[1]],[ridge[j][0],hi-.1,ridge[j][1]],[ridge[i][0],hi-.1,ridge[i][1]],'#79978b');});
-      b.prism(ridge,hi-.14,hi,'#8ba598');
-      for(let j=0;j<4;j++){const a=j*Math.PI/2+.18; bench(cx+Math.cos(a)*6.0,cz+Math.sin(a)*6.0,ground(cx+Math.cos(a)*6,cz+Math.sin(a)*6),-a,1.9);}
+      b.prism(p,hi-1.89,hi-1.68,'#bba98e','#88958a');
+      b.dome(cx,hi-1.68,cz,2.47,1.67,2.47,'#789587',0,24);
+      for(let i=0;i<8;i++){
+        const a=Math.PI*i/4+.19;
+        const rib=j=>[cx+Math.cos(a)*2.48*Math.cos(j*Math.PI/20),hi-1.68+1.68*Math.sin(j*Math.PI/20),cz+Math.sin(a)*2.48*Math.cos(j*Math.PI/20)];
+        for(let j=0;j<10;j++)b.beam(rib(j),rib(j+1),.035,'#95afa4');
+      }
+      const level=lo+.048,iron='#374f4a',entry=.86;
+      const radial=(a,r,y)=>[cx+Math.cos(a)*r,y,cz+Math.sin(a)*r];
+      b.cylinder(cx,level-3.6,cz,7.55,7.85,7.2,'#958a77',48);
+      b.cylinder(cx,level-.09,cz,7.62,7.62,.20,'#d0c2ab',48);
+      for(let j=0;j<4;j++){
+        const a=j*Math.PI/2+.18;
+        bench(cx+Math.cos(a)*6,cz+Math.sin(a)*6,level,-a,1.9);
+      }
+      const rail=(i,h)=>radial(entry+.164+i*(Math.PI*2-.328)/44,7.33,level+h);
+      for(let i=0;i<=44;i++){
+        b.beam(rail(i,0),rail(i,1.02),.046,iron);
+        if(i<44)for(const h of [.46,.96])b.beam(rail(i,h),rail(i+1,h),.042,iron);
+        if(i%11===0){
+          const [x,,z]=rail(i,0);
+          b.cylinder(x,level+1.21,z,.046,.075,2.42,iron,8);
+          b.cylinder(x,level+2.56,z,.16,.116,.36,'#efdfbb',8);
+          b.lights.cylinder(x,level+2.56,z,.164,.12,.36,'#f3ca88',8);
+          b.cylinder(x,level+2.83,z,.04,.205,.2,iron,8);
+        }
+      }
+      const [sx,,sz]=radial(entry,12.8,0),fall=Math.max(.3,level-ground(sx,sz));
+      const steps=Math.max(16,Math.ceil(fall/.22));
+      for(let i=0;i<steps;i++){
+        const [x,y,z]=radial(entry,7.54+5.26*i/steps,level-(i+1)*fall/steps);
+        b.box(x,y-1.35,z,5.26/steps+.035,2.7,2.23,'#bbad98',-entry);
+      }
     }
     function stables(){
       const key=211592,p=ring(key),lo=low(key),hi=top(key);shell(key,'#e3dfcc','#8b8b7a',lo,hi-1.25);

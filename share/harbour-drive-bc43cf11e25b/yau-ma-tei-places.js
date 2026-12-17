@@ -438,6 +438,15 @@ window.HKYauPlaces=(()=>{
         if(central){
           // Projecting eaves, two raised drum terraces and painted brackets shelter the entrance.
           const porchRoof=eave-.24;
+          const mid=w/2;
+          for(let k=0;k<3;k++)box(f,mid,y+.055+k*.115,1.29-k*.37,3.82,.116,1.01,'#afa58d');
+          for(const a of [-1,1]){
+            const u=mid+a*.56;
+            box(f,u,floor+1.18,-.95,1.1,2.36,.075,'#65362c');
+            for(let k=0;k<6;k++)box(f,u+(k-2.5)*.165,floor+1.62,-.89,.044,1.17,.055,'#aa5b38');
+            for(const p of [.24,.92,2.23])box(f,u,floor+p,-.87,1.08,.076,.07,'#be965d');
+            box(f,u-a*.34,floor+.87,-.83,.092,.32,.055,'#e6b753');
+          }
           b.quad(f.at(.32,porchRoof+.18,-.85),f.at(w-.32,porchRoof+.18,-.85),f.at(w-.32,porchRoof-.40,1.46),f.at(.32,porchRoof-.40,1.46),'#647f70');
           for(let col=0;col<31;col++)bar(f,.35+col*(w-.7)/30,porchRoof+.22,-.86,.35+col*(w-.7)/30,porchRoof-.35,1.48,.062,'#819886');
           for(const s of [-1,1]){
@@ -450,10 +459,18 @@ window.HKYauPlaces=(()=>{
             }
             b.cylinder(...f.at(u,floor+1.57,.65),.17,.20,3.15,'#aeaba0',10);
             const v=1.1;b.cylinder(...f.at(u+s*.64,floor+2.05,v),.34,.33,.55,'#bd4838',10);
+            b.lights.cylinder(...f.at(u+s*.64,floor+2.05,v),.343,.335,.535,'#f06439',10);
+            for(const t of [1.78,2.32])b.cylinder(...f.at(u+s*.64,floor+t,v),.26,.26,.075,'#d7ac56',10);
             bar(f,u+s*.64,floor+1.52,v,u+s*.64,floor+1.8,v,.045,'#dfb558');
+            bar(f,u+s*.64,floor+2.32,v,u+s*.64,porchRoof-.18,v,.018,'#956341');
           }
           box(f,w/2,floor+3.29,.42,7.12,.24,1.5,'#8c5841');
           const v=2.4; b.cylinder(...f.at(w/2,floor+.57,v),.63,.4,.8,'#8b7960',14);
+          b.cylinder(...f.at(mid,floor+.96,v),.675,.66,.078,'#b7985c',16);
+          for(const a of [-1,1]){
+            bar(f,mid+a*.46,floor+.6,v,mid+a*.85,floor+.83,v,.049,'#8f784e');
+            bar(f,mid+a*.85,floor+.83,v,mid+a*.8,floor+1.05,v,.049,'#b7985c');
+          }
           for(let k=0;k<9;k++)bar(f,w/2-.29+.069*k,floor+.95,v,w/2-.33+.075*k,floor+1.28+.05*(k%3),v,.012,'#af7051');
         }
       }

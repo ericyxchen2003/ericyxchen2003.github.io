@@ -34,7 +34,13 @@ window.HKCentralModels=(()=>{
       const [l,s]=levels[i-1],[u,t]=levels[i],a=ring(s,base+h*l),c=ring(t,base+h*u);
       for(let j=0;j<a.length;j++){
         const k=(j+1)%a.length;mesh.quad(a[j],a[k],c[k],c[j],['#668b9b','#7595a2','#557989'][j%3]);
-        if(Math.hypot(a[j][0]-a[k][0],a[j][2]-a[k][2])>2.8)beam(mesh,a[j],c[j],.23,silver);
+        const bays=Math.ceil(Math.hypot(a[j][0]-a[k][0],a[j][2]-a[k][2])/3.25);
+        const point=(p,q,t)=>p.map((n,d)=>n+t*(q[d]-n));
+        for(let b=0;b<bays;b++){
+          const from=point(a[j],a[k],b/bays),to=point(c[j],c[k],b/bays);
+          if(i===5)to[1]+=1.4+2.3*Math.abs((j%8)-4)/4;
+          beam(mesh,from,to,i===5?.34:.17,i>3?'#d4dedd':'#a3b9c1');
+        }
       }
       if(i===levels.length-1)cap(mesh,c,silver);
     }
@@ -57,6 +63,17 @@ window.HKCentralModels=(()=>{
       const j=(i+1)%4,lo=base+h*tips[i],hi=base+h*tips[j],ridge=Math.max(lo,hi);
       const a=corner(i,base),c=corner(j,base),d=corner(j,hi),e=corner(i,lo),o=f.at(0,ridge,0);
       mesh.quad(a,c,d,e,['#42697c','#637f91','#426178','#7491a0'][i]);
+      // Clip horizontal spandrels at the sloping roof, including the
+      // low side of the fourth facet. No pane projects past a diagonal.
+      const edge=(y,t)=>{
+        const p=corner(i,y),q=corner(j,y),centre=f.at(0,y,0);
+        return p.map((v,k)=>centre[k]+(v+(q[k]-v)*t-centre[k])*1.0035);
+      };
+      for(let y=base+6;y<ridge-1;y+=4){
+        const t=Math.min(1,Math.max(0,(y-lo)/(hi-lo)));
+        const left=lo<hi?t:0,right=lo<hi?1:t;
+        mesh.quad(edge(y,left),edge(y,right),edge(y+.52,right),edge(y+.52,left),'#7793a3');
+      }
       mesh.tri(e,d,o,'#93abb6');mesh.tri(e,o,f.at(0,lo,0),'#507384');
       beam(mesh,e,d,.58,trim);beam(mesh,e,o,.54,trim);beam(mesh,a,e,.6,trim);
       const n=Math.max(2,Math.round((Math.min(hi,lo)-base)/46));
@@ -70,11 +87,42 @@ window.HKCentralModels=(()=>{
   }
   function hsbc(mesh,b,f){
     const low=b.basePD,h=b.top-low;
+    // Public undercroft, two inclined glazed escalators and a ribbed soffit.
+    const at=(u,y,v)=>f.at(u,low+y,v);
+    box(mesh,at,0,.01,0,f.w*.85,.13,f.d*.91,'#b1aba0');
+    for(let j=-6;j<=6;j++){
+      box(mesh,at,j*.06*f.w,10.23,0,.35,.77,f.d*.87,silver);
+      box(mesh,at,0,10.44,j*.07*f.d,f.w*.82,.54,.29,deep);
+    }
+    for(const side of [-1,1]){
+      const u=side*3.55,v=side*10.2;
+      for(let i=0;i<24;i++)box(mesh,at,u,.18+i*.427,v*(1-i/12),2.64,.45,.9,'#536672');
+      for(const k of [-1,1]){
+        const x=u+k*1.38;
+        mesh.quad(at(x,.2,v),at(x,10.55,-v),at(x,11.6,-v),at(x,1.29,v),'#6f979a');
+        for(const y of [.2,1.29])beam(mesh,at(x,y,v),at(x,y+10.35,-v),.11,silver);
+      }
+      const x=side*f.w*.276,z=f.d*.44;
+      box(mesh,at,x,.13,z,1.63,.84,2.57,stone);
+      box(mesh,at,x,.97,z,1.7,.14,2.63,'#675d53');
+      const bronze='#68513c';
+      for(const [dy,offset,rx,ry,rz] of [[1.1,-.24,.56,.84,.97],[1.58,.35,.51,.83,.51],[1.88,.78,.34,.27,.33]])
+        dome(mesh,{at:(a,y,c)=>at(x+a,y,z+offset+c)},dy,rx,ry,rz,bronze);
+      for(const a of [-.35,.35])beam(mesh,at(x+a,1.14,z+.89),at(x+a,1.68,z+.45),.17,bronze);
+    }
     for(let j=-1;j<=1;j++){
       const top=b.top-(j+1)*h*.09;
       box(mesh,f.at,0,low+11,j*f.d*.29,f.w*.82,top-low-11,f.d*.29,'#728a91');
       for(let y=low+16;y<top-1;y+=4.1)
         for(const side of [-1,1])box(mesh,f.at,0,y,j*f.d*.29+side*f.d*.143,f.w*.83,.43,.25,'#bcc6c4');
+    }
+    for(const side of [-1,1]){
+      const v=side*f.d*.44;
+      for(let i=-6;i<=6;i++)beam(mesh,at(i*f.w*.061,11,v),at(i*f.w*.061,h*(side>0?.815:.98),v),.127,silver);
+      for(const l of [.14,.36,.57,.79]){
+        box(mesh,at,0,l*h-5.34,v,f.w*.84,.6,1.68,'#c4c7bf');
+        box(mesh,at,0,l*h-5.73,v,f.w*.84,.36,1.67,deep);
+      }
     }
     for(const side of [-1,1])for(const u of [-.42,-.15,.15,.42]){
       for(const v of [-.012,.012])beam(mesh,f.at(f.w*(u+v),low,side*f.d*.446),f.at(f.w*(u+v),b.top-2,side*f.d*.446),.79,silver);
@@ -141,6 +189,20 @@ window.HKCentralModels=(()=>{
     beam(mesh,sculpture(.1,1.6),sculpture(.73,1.25),.12,stone);
     beam(mesh,sculpture(-1.3,1.7),sculpture(-.48,1.7),.06,stone);
     dome(mesh,f,y+13.8,8.6,7.1,8.6,'#768784');
+    for(let k=0;k<12;k++){
+      const a=k*Math.PI/6;
+      const p=t=>f.at(8.68*Math.cos(a)*Math.cos(t),y+13.81+7.16*Math.sin(t),8.68*Math.sin(a)*Math.cos(t));
+      for(let j=0;j<6;j++)beam(mesh,p(j*Math.PI/12),p((j+1)*Math.PI/12),.12,'#b3b9a6');
+    }
+    for(const side of [-1,1]){
+      const v=side*f.d*.456;
+      box(mesh,f.at,0,y+10.58,v,f.w*.96,.38,2.26,'#dfd4bc');
+      for(const end of [-1,1]){
+        beam(mesh,f.at(0,y+15.5,v),f.at(end*f.w*.23,y+10.96,v),.29,'#e1d2bc');
+        for(let i=0;i<11;i++)box(mesh,f.at,end*f.w*(.247+.019*i),y+11,v,.27,1.04,.38,stone);
+        box(mesh,f.at,end*f.w*.342,y+12,v,.216*f.w,.23,.54,stone);
+      }
+    }
     box(mesh,f.at,0,y+20.4,0,2.4,2.1,2.4,stone);beam(mesh,f.at(0,y+22.5,0),f.at(0,y+24,0),.18,'#66675c');
   }
   function jardine(mesh,b,far){
@@ -172,22 +234,59 @@ window.HKCentralModels=(()=>{
       const roof=(u,v)=>f.at(u,base+h*(1-.25*Math.abs(v)),v*f.d*.47);
       mesh.quad(roof(-f.w*.48,0),roof(f.w*.48,0),roof(f.w*.48,side),roof(-f.w*.48,side),star?'#537965':'#8e9d99');
     }
+    // The gabled end faces the public approach. Carry the green ferry
+    // stripe and double-height glazed bays around the short elevations.
+    if(offshore)for(const sign of [-1,1]){
+      const end=(u,y,d)=>f.at(sign*(f.w*.46+d),base+y,-sign*u);
+      for(let i=-3;i<=3;i++){
+        const u=i*f.d*.092;
+        for(const level of [.12,.47]){
+          box(mesh,end,u,h*level,0,f.d*.079,h*.174,.21,star?'#365e54':'#48676d');
+          box(mesh,end,u,h*level,.13,.09,h*.174,.04,'#c6d5c8');
+        }
+      }
+      box(mesh,end,0,h*.377,.13,f.d*.72,.44,.37,star?'#35624c':'#738d9a');
+      box(mesh,end,0,h*.345,.5,f.d*.73,.15,1.12,stone);
+    }
     if(star){
       const x=-914,z=1019,at=(u,y,v)=>[x+u,y,z+v];
-      box(mesh,at,0,base+7,0,5.2,10.2,5.2,'#e6ddbf');
-      for(const side of [-1,1]){
-        const p=k=>at(1.63*Math.cos(k*Math.PI/12),base+14+1.63*Math.sin(k*Math.PI/12),side*2.62);
+      box(mesh,at,0,base,0,5.2,17.2,5.2,'#e6ddbf');
+      for(const y of [10.7,11.45,16.35,17])box(mesh,at,0,base+y,0,5.92,.24,5.92,'#f8eed6');
+      for(const a of [-2.35,2.35])for(const k of [-2.35,2.35])
+        box(mesh,at,a,base, k,.75,16.4,.75,'#f3ead4');
+      for(let face=0;face<4;face++){
+        const angle=face*Math.PI/2;
+        const clock=(u,y,d)=>at(u*Math.cos(angle)-d*Math.sin(angle),y,u*Math.sin(angle)+d*Math.cos(angle));
+        const p=k=>clock(1.63*Math.cos(k*Math.PI/12),base+14+1.63*Math.sin(k*Math.PI/12),2.62);
         for(let i=1;i<23;i++)mesh.tri(p(0),p(i),p(i+1),'#f3efda');
-        beam(mesh,at(0,base+14,side*2.66),at(.7,base+14.9,side*2.66),.09,deep);
+        const hand=(k,r)=>clock(r*Math.cos(k*Math.PI/6),base+14+r*Math.sin(k*Math.PI/6),2.68);
+        for(let k=0;k<12;k++){
+          beam(mesh,hand(k,1.27),hand(k,1.48),.072,deep);
+          beam(mesh,p(k*2),p(k*2+1),.107,deep);
+          beam(mesh,p(k*2+1),p(k*2+2),.107,deep);
+        }
+        beam(mesh,hand(0,0),hand(1,1.25),.072,deep);
+        beam(mesh,hand(0,0),hand(5,.94),.1,deep);
       }
       for(let i=0;i<4;i++){const p=j=>at((j===0||j===3?-1:1)*3,base+17.2,(j<2?-1:1)*3);mesh.tri(p(i),p((i+1)%4),at(0,base+21.4,0),'#527761');}
     }
   }
   function market(mesh,b){
     const y=b.basePD,h=b.top-y,outer=faces(b.p);
-    envelope(mesh,b.p,y,b.top,'#e3dac3');
+    envelope(mesh,b.p,y,b.top,'#ede4d2');
+    const roof=frame(b.p),len=roof.w*.64,width=roof.d*.38;
+    box(mesh,roof.at,0,b.top,0,len,.61,width,'#537679');
+    for(let i=-9;i<=9;i++)box(mesh,roof.at,i*len/18,b.top+.61,0,.2,.16,width,stone);
+    for(let i=-2;i<=2;i++)box(mesh,roof.at,0,b.top+.61,i*width/4,len,.17,.22,stone);
+    const {block}=HKJordanModels.geometry,{rect}=HKTsimModels.geometry;
     for(const f of outer.filter(f=>f.w>3)){
       const bays=Math.max(1,Math.round(f.w/4.9));
+      block(mesh,f,0,b.top-.6,f.w,.63,.04,.63,'#f2e7ce',stone);
+      for(const sign of [-1,1]){
+        const x=sign*Math.min(f.w*.31,12.1);
+        block(mesh,f,x,y+.18,2,5.85,.04,.38,'#a44130','#7f332a');
+        for(let j=-2;j<=2;j++)rect(mesh,f,x+j*.35,y+5.05,.15,.63,.44,'#e8c69e');
+      }
       const at=f.at;
       for(let level=0;level<3;level++){
         const sill=y+level*h/3+(level?1.35:.22),head=y+(level+1)*h/3-.85;
@@ -195,6 +294,14 @@ window.HKCentralModels=(()=>{
           const l=f.w*(i/bays-.5)+.30,r=f.w*((i+1)/bays-.5)-.30;
           mesh.quad(at(l,sill,.08),at(r,sill,.08),at(r,head,.08),at(l,head,.08),level?'#6c8984':'#465c59');
           const u=(l+r)/2;
+          if(level){
+            for(let k=-1;k<=1;k++)rect(mesh,f,u+k*(r-l)*.25,sill,.065,head-sill,.18,'#d9d8c6');
+            for(let k=0;k<3;k++)rect(mesh,f,u,head-.32*k-.24,r-l,.106,.191,'#eee5ce');
+            block(mesh,f,u,sill-.12,r-l+.27,.17,.05,.31,'#f0e3c8','#9b9277');
+          }else{
+            rect(mesh,f,u,sill+2.72,r-l,.2,.16,stone);
+            if(Math.abs(u)>8)block(mesh,f,u,sill+3.1,r-l+.32,.27,.06,.77,'#436556',deep);
+          }
           mesh.quad(at(u-.07,sill,.13),at(u+.07,sill,.13),at(u+.07,head,.13),at(u-.07,head,.13),'#c1c8b9');
         }
         if(level===0&&f.w>18){
@@ -216,7 +323,13 @@ window.HKCentralModels=(()=>{
     }
   }
   function exchange(mesh,b){
-    envelope(mesh,b.p,b.basePD,b.top,'#71919b');
+    envelope(mesh,b.p,b.basePD,b.top,'#587985');
+    const {rect}=HKTsimModels.geometry;
+    for(const f of faces(b.p).filter(f=>f.w>2)){
+      const count=Math.max(1,Math.round(f.w/2.8));
+      for(let i=0;i<count;i++)rect(mesh,f,(i/count-.5)*f.w,b.basePD,.28,b.top-b.basePD,.09,'#c5a999');
+      for(let y=b.basePD+6;y<b.top-1;y+=25.55)rect(mesh,f,0,y,f.w,1.18,.11,'#c0a593');
+    }
     for(const f of faces(b.p)){
       if(f.w<1.2)continue;
       for(let y=b.basePD+3.1;y<b.top-1;y+=3.65){
@@ -272,6 +385,40 @@ window.HKCentralModels=(()=>{
       }
     }
   }
+  function steps(props,group,height){
+    const mesh=shell('都爹利街石階及煤氣路燈',group);
+    const at=(u,y,d)=>[-1350+.607*u-.795*d,y,1799.2+.795*u+.607*d];
+    const floor=d=>{const [x,,z]=at(0,0,d);return height(x,z);};
+    const n=24,start=3.6,run=14,base=floor(start)+.12,rise=floor(start+run)-base+.18;
+    const h=t=>base+t*rise;
+    for(let i=0;i<n;i++)box(mesh,at,0,h((i+1)/n)-.55,start+run*(i+.5)/n,5.28,.55,run/n+.008,i%2?'#cabdaa':'#d6cbbc');
+    for(const side of [-1,1]){
+      const u=side*2.48;
+      beam(mesh,at(u,base+.91,start),at(u,h(1)+.91,start+run),.16,stone);
+      for(let j=0;j<=n;j++){
+        const y=h(j/n),v=start+j*run/n;
+        box(mesh,at,u,y-.65,v,.41,.86,.59,'#a49585');
+        box(mesh,at,u,y+.21,v,.14,.63,.14,stone);
+        box(mesh,at,u,y+.28,v,.21,.17,.21,stone);
+      }
+      for(const t of [0,1]){
+        const v=start+run*t,y=h(t),iron='#304440';
+        box(mesh,at,u,y-.48,v,.64,1.6,.64,stone);
+        box(mesh,at,u,y+1.12,v,.78,.14,.78,'#efe2ca');
+        beam(mesh,at(u,y+1.21,v),at(u,y+2.52,v),.105,iron);
+        for(const a of [-1,1]){
+          const x=u+a*.215;
+          beam(mesh,at(u,y+2.38,v),at(x,y+2.65,v),.05,iron);
+          box(mesh,at,x,y+2.63,v,.29,.36,.29,'#e6ce9d');
+          box(mesh,at,x,y+2.99,v,.4,.09,.4,iron);
+          for(const s of [-1,1])props.litPanel(at,x,y+2.81,v+s*.15,.25,.33,'#ffda88');
+        }
+        beam(mesh,at(u-.43,y+3.08,v),at(u+.43,y+3.08,v),.071,iron);
+        dome(mesh,{at:(x,a,b)=>at(u+x,a,v+b)},y+3.09,.39,.21,.29,iron);
+      }
+    }
+    mesh.finish();
+  }
   function square(cell,props,signs,height,group){
     for(const ring of cell.centralPools||[]){
       const mesh=shell('廣場水池',group),base=Math.min(...ring.map(p=>height(...p)))+.16;
@@ -315,73 +462,7 @@ window.HKCentralModels=(()=>{
     }
     for(let i=0;i<18;i++)box(mesh,f.at,0,base+h*(.29+i*.037),0,f.w*.976,.62,f.d*.976,'#505c5a');
   }
-  function lippo(mesh,b){
-    const y=b.basePD,h=b.top-y;
-    envelope(mesh,b.p,y,b.top,'#406780');
-    faces(b.p).forEach((face,i)=>{
-      const w=face.w;
-      for(let row=1;row<39;row++){
-        const sill=y+h*row/40;
-        mesh.quad(face.at(-w/2,sill,.05),face.at(w/2,sill,.05),
-          face.at(w/2,sill+.42,.05),face.at(-w/2,sill+.42,.05),'#8ca5ad');
-      }
-      // The blue projecting volumes alternate around the two octagonal towers.
-      for(let tier=0;tier<4;tier++){
-        if((i+tier+b.id)%3===0)continue;
-        const lo=y+h*(.14+tier*.20),hi=lo+h*.13,hw=w*.43;
-        const ring=(at,offset)=>[face.at(-hw,at,0),face.at(-hw*.73,at,offset),
-          face.at(hw*.73,at,offset),face.at(hw,at,0)];
-        const lower=ring(lo,.12),shoulder=ring(lo+2.4,1.85),upper=ring(hi,1.85);
-        for(let k=0;k<3;k++){
-          mesh.quad(lower[k],lower[k+1],shoulder[k+1],shoulder[k],'#849aa3');
-          mesh.quad(shoulder[k],shoulder[k+1],upper[k+1],upper[k],k===1?'#365b78':'#567f94');
-        }
-        mesh.quad(...upper,'#afbdbe');
-      }
-    });
-  }
-  function glassBands(mesh,b,glass,trim,spacing){
-    envelope(mesh,b.p,b.basePD,b.top,glass);
-    for(const f of faces(b.p).filter(f=>f.w>1)){
-      for(let y=b.basePD+spacing;y<b.top-.7;y+=spacing)
-        mesh.quad(f.at(-f.w/2,y,.055),f.at(f.w/2,y,.055),f.at(f.w/2,y+.55,.055),f.at(-f.w/2,y+.55,.055),trim);
-    }
-  }
-  function tamar(mesh,b,f){
-    const y=b.basePD,h=b.top-y;
-    for(const side of [-1,1]){
-      const x=side*f.w*.335;
-      box(mesh,f.at,x,y,0,f.w*.30,h,f.d*.65,'#7d9ba5');
-      for(let level=1;level<26;level++){
-        const v=y+h*level/26;
-        box(mesh,f.at,x,v,0,f.w*.304,.52,f.d*.656,'#bac6c7');
-      }
-    }
-    box(mesh,f.at,0,y+h*.76,0,f.w*.38,h*.24,f.d*.65,'#99adb0');
-    for(let j=-4;j<=4;j++)for(const side of [-1,1])
-      box(mesh,f.at,j*f.w*.042,y+h*.76,side*f.d*.328,.46,h*.24,.36,'#d0d7d3');
-  }
-  function council(mesh,b,f){
-    const y=b.basePD,h=b.top-y;
-    envelope(mesh,b.p,y,y+h*.35,'#abbcbc');
-    // The low rounded chamber faces the harbour. The taller office wing stands inland.
-    const side=f.at(f.w*.24,0,0)[2]>f.at(-f.w*.24,0,0)[2]?1:-1;
-    box(mesh,f.at,side*f.w*.24,y+h*.35,0,f.w*.44,h*.65,f.d*.78,'#738d99');
-    for(let j=1;j<14;j++)box(mesh,f.at,side*f.w*.24,y+h*(.35+j*.045),0,f.w*.444,.55,f.d*.786,'#bfccca');
-    const chamber={at:(x,up,z)=>f.at(x-side*f.w*.25,up,z)};
-    dome(mesh,chamber,y+h*.35,f.w*.19,5.4,f.d*.35,'#9da9a7');
-  }
-  function conservatory(mesh,b,f){
-    const y=b.basePD,h=b.top-y,eave=y+h*.49;
-    envelope(mesh,b.p,y,eave,'#95aca3');
-    const p=(u,i)=>f.at(u,eave+h*.5*Math.sin(Math.PI*i/10),f.d*.46*Math.cos(Math.PI*i/10));
-    for(let i=0;i<10;i++)mesh.quad(p(-f.w*.46,i),p(f.w*.46,i),p(f.w*.46,i+1),p(-f.w*.46,i+1),'#94b4b3');
-    for(let k=-4;k<=4;k++)for(let i=0;i<10;i++)
-      beam(mesh,p(f.w*k*.115,i),p(f.w*k*.115,i+1),.14,'#dae1d7');
-  }
-  const renderers={admLippo:lippo,admTamar:tamar,admCouncil:council,admGlasshouse:conservatory,
-    admGold:(m,b)=>glassBands(m,b,'#ae8846','#d1b477',3.7),
-    admCourt:(m,b)=>glassBands(m,b,'#d9d6c8','#738384',3.85),centralHarbourTower:harbourTower,centralMarket:market,centralExchange:exchange,centralStepped:stepped,centralIFC:ifc,centralHSBC:hsbc,centralBOC:bankOfChina,centralCourt:court,centralPier:pier};
+  const renderers={centralHarbourTower:harbourTower,centralMarket:market,centralExchange:exchange,centralStepped:stepped,centralIFC:ifc,centralHSBC:hsbc,centralBOC:bankOfChina,centralCourt:court,centralPier:pier};
   function draw(b,kind,group,signs,lights,height,far,frontIndex){
     const wall=faces(b.p),front=wall[frontIndex]||wall[0];if(!front)return;
     if(group){
@@ -392,21 +473,26 @@ window.HKCentralModels=(()=>{
       mesh.finish();
     }
     if(!far&&signs&&kind==='centralMarket'){
-      // The street-end entrances are set into the two short elevations.
-      for(const end of wall.filter(f=>f.w>25&&f.w<50))
-        badge(end,signs,b.basePD+3.7,.28,8.2,1.1,['中環街市','CENTRAL MARKET','#38625d']);
+      const {label}=HKTsimModels.geometry;
+      for(const end of wall.filter(f=>f.w>25)){
+        for(const side of [-1,1]){
+          const x=side*Math.min(end.w*.31,12.1);
+          for(let j=0;j<4;j++)label(signs,end,x,b.basePD+4.44-j*1.1,.47,1.06,1.06,'中環街市'[j],'','#a44130','#fff1d9');
+        }
+        if(end.w<50){
+          label(signs,end,-4,b.basePD+3.97,.29,5.82,1.28,'中環街市','','#376458');
+          label(signs,end,4,b.basePD+3.97,.29,5.82,1.28,'CENTRAL MARKET','','#376458');
+        }else badge(end,signs,b.basePD+3.94,.28,8.3,1.31,['中環街市','CENTRAL MARKET','#38625d']);
+      }
+    }else if(!far&&signs&&kind==='centralHSBC'){
+      const f=frame(b.p);
+      for(const side of [-1,1]){
+        const face={at:(u,y,d)=>f.at(side*u,y,side*(f.d*.452+d))};
+        badge(face,signs,b.basePD+12.35,.05,10.6,1.95,['香港上海滙豐銀行','HSBC','#a32428']);
+      }
     }else if(!far&&signs&&front.w>4)badge(front,signs,b.basePD+3.7,.2,Math.min(11,front.w*.8),.88,[b.n,b.en,'#394e53']);
     if(!lights||far)return;
-    if(kind==='admTamar'){
-      const f=frame(b.p),h=b.top-b.basePD;
-      for(const side of [-1,1])for(const face of [-1,1])for(let row=2;row<24;row+=2)
-        lights.litPanel(f.at,side*f.w*.335,b.basePD+h*row/26,face*f.d*.330,f.w*.21,.52,'#ddd1ac');
-    }else if(['admGold','admLippo','admCourt'].includes(kind)){
-      for(const face of wall.filter(f=>f.w>3))for(let row=2;row<19;row+=2){
-        const y=b.basePD+(b.top-b.basePD)*row/20;
-        lights.litPanel(face.at,0,y,.09,face.w*.63,.60,kind==='admGold'?'#f0cf91':'#d2ddcf');
-      }
-    }else if(kind==='centralHSBC'){
+    if(kind==='centralHSBC'){
       const f=frame(b.p),h=b.top-b.basePD;
       for(const side of [-1,1])for(let row=1;row<31;row++){
         const y=b.basePD+12+row*h*.023;
@@ -451,6 +537,13 @@ window.HKCentralModels=(()=>{
         }
         lights.litPanel(f.at,0,y+9.15,side*(f.d*.45+.93),f.w*.91,.12,'#e6cb9a');
       }
+    }else if(kind==='centralPier'&&b.id===14284821){
+      for(let i=0;i<4;i++){
+        const a=i*Math.PI/2;
+        const p=(u,v)=>[-914+u*Math.cos(a)-2.645*Math.sin(a),b.basePD+14+v,1019+u*Math.sin(a)+2.645*Math.cos(a)];
+        const edge=k=>p(1.52*Math.cos(k*Math.PI/12),1.52*Math.sin(k*Math.PI/12));
+        for(let k=0;k<12;k++)lights.litQuad(p(0,0),edge(2*k),edge(2*k+1),edge(2*k+2),'#ead3a6');
+      }
     }else if(kind==='centralExchange'||kind==='centralMarket'){
       for(const f of wall.filter(v=>v.w>4)){
         if(kind==='centralMarket'&&f.w>18){
@@ -478,6 +571,21 @@ window.HKCentralModels=(()=>{
       for(let i=0;i<48;i++){beam(mesh,rim(i,v),rim(i+1,v),.27,stone);if(i%2===0)beam(mesh,at(0,cy,v),rim(i,v),.09,silver);}
       for(const side of [-1,1])beam(mesh,at(side*10,.4,v*4),at(0,cy,v),.8,stone);
     }
+    for(let i=0;i<48;i++){
+      beam(mesh,rim(i,-1.6),rim(i+1,1.6),.112,silver);
+      for(const s of [-1,1]){
+        const disc=(j,r)=>at(r*Math.cos(j*Math.PI/24),cy+r*Math.sin(j*Math.PI/24),s*2.23);
+        mesh.tri(at(0,cy,s*2.23),disc(i,3),disc(i+1,3),'#b52941');
+        beam(mesh,disc(i,3),disc(i+1,3),.13,'#f4e2cf');
+        if(i%4===0)beam(mesh,disc(i,2.32),disc(i,1.55),.11,'#f4e2cf');
+      }
+    }
+    box(mesh,at,0,.06,0,22,.84,10,stone);
+    for(const s of [-1,1]){
+      box(mesh,at,0,3.83,s*4.5,22,.24,2.15,silver);
+      for(let j=-5;j<=5;j++)box(mesh,at,j*2,.9,s*5,.16,2.93,.16,deep);
+      props.litPanel(at,0,3.91,s*5.6,21,.09,'#fff0c9');
+    }
     for(let i=0;i<42;i++){
       const a=2*Math.PI*i/42,u=r*Math.cos(a),h=cy+r*Math.sin(a)-1.2;
       box(mesh,at,u,h-1,0,1.95,1.85,2.25,'#a83e42');box(mesh,at,u,h-.55,0,2.01,.94,2.31,'#536e76');
@@ -490,5 +598,5 @@ window.HKCentralModels=(()=>{
     }
     mesh.finish();
   }
-  return {draw,wheel,square,owns:kind=>kind==='centralJardine'||Object.hasOwn(renderers,kind)};
+  return {draw,wheel,square,steps,owns:kind=>kind==='centralJardine'||Object.hasOwn(renderers,kind)};
 })();

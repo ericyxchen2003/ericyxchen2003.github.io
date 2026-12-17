@@ -51,11 +51,16 @@ window.HKTaxiStands=(()=>{
       g.textAlign='left';g.fillStyle='#fff9e9';g.font='bold 51px sans-serif';g.fillText('市區的士　↑ 出口',180,82);
       g.font='30px Arial';g.fillText('Urban taxis     ·     Way out',183,135);
     });
-    const sign=texture(256,320,(g,w,h)=>{
-      g.fillStyle='#fcf9ed';g.fillRect(0,0,w,h);g.fillStyle='#22578b';g.fillRect(8,8,w-16,h-16);
+    // Two faces on one atlas keep the same draw count for both queues.
+    const sign=texture(512,320,(g,width,h)=>{
+      const w=width/2;
+      for(const cross of [false,true]){
+      g.fillStyle='#fcf9ed';g.fillRect(0,0,w,h);g.fillStyle=cross?'#006d78':'#22578b';g.fillRect(8,8,w-16,h-16);
       g.textAlign='center';g.fillStyle='#ffffff';g.font='bold 69px sans-serif';g.fillText('的士',128,107);
       g.font='bold 68px Arial';g.fillText('TAXI',128,183);
-      g.fillRect(36,209,184,4);g.font='bold 38px sans-serif';g.fillText('候車處',128,272);
+      g.fillRect(36,209,184,4);g.font='bold 38px sans-serif';g.fillText(cross?'過海站':'候車處',128,272);
+      g.translate(w,0);
+      }
     });
     const stencil=texture(256,512,(g,w,h)=>{
       g.strokeStyle='#f5e7a6';g.lineWidth=6;g.setLineDash([31,24]);g.strokeRect(6,6,w-12,h-12);
@@ -69,7 +74,8 @@ window.HKTaxiStands=(()=>{
       const surface=(x,z)=>height.surface(x,z,layer,a.road.id);
       const y=surface(px,pz);
       props.add('pole',px,y+1.53,pz,.085,3.06,.085,'#7c8685');
-      if(a.road.platformWidth){
+      // Both queues share one B2 platform and concourse sign.
+      if(a.road.platformWidth&&!rank.crossHarbour){
         const platform=(across,along,up,w,d,h,color)=>{
           const x=a.x+nx*across+fx*along,z=a.z+nz*across+fz*along;
           props.add('box',x,y+up,z,w,h,d,color,-rank.yaw);
@@ -88,7 +94,9 @@ window.HKTaxiStands=(()=>{
         }
       }
       const face=(across,up)=>[px-fz*across,y+2.73+up,pz+fx*across];
+      const start=plateUV.length;
       quad(plateVerts,plateUV,face(-.31,-.4),face(.31,-.4),face(.31,.4),face(-.31,.4));
+      for(let i=start;i<plateUV.length;i+=2)plateUV[i]=(plateUV[i]+Number(rank.crossHarbour))*.5;
       const floor=(across,forward)=>{
         const x=rank.x-fz*across+fx*forward,z=rank.z+fx*across+fz*forward;
         return [x,surface(x,z)+.062,z];

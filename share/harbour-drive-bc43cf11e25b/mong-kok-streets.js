@@ -1,6 +1,24 @@
 /* Original street elevations, displays and bridge sections, in local survey metres. */
 window.HKMongKokStreets=(()=>{
   const data=window.HKMongKokPlaces;
+  {
+    // The two walkways are the pavements of the reservoir road bridge.
+    // Set both on the abutments. Do not grow synthetic stairs over the cutting.
+    const fit=window.HKFootbridgeFit;
+    // Tai Hang's regraded fork also raised the foot of its west stair.
+    const west=fit?.access.find(a=>a.id==='779615184:access:0');
+    if(west&&window.HKKennedyTown?.terrain.taiHangFork)
+      west.levels[1]=HKKennedyTown.terrain.taiHangFork(...west.p[1],14.309)+.04;
+    if(fit&&window.HKKennedyTown)for(const b of data.bridges){
+      const side=b.id==='1008851819'?-1:b.id==='1008851820'?1:0;
+      if(!side)continue;
+      fit.access=fit.access.filter(a=>!a.id.startsWith(b.id+':'));
+      b.w=1.84;
+      b.p=b.p.map(([x])=>[x,4306.9+.0792*(x-2390.1)+side*4.94]);
+      b.levels=b.p.map(([x,z])=>203.55+.00803*(x-2395.1)-.09968*(z-4307.3));
+      fit.ways[b.id]={posts:[],levels:b.levels};
+    }
+  }
   const catalogs={
     sspPC:[['電腦硬件','PC HARDWARE'],['主機板・記憶體','COMPONENTS']],
     sspParts:[['音響維修','HI-FI REPAIR'],['電子零件','RADIO PARTS'],['二手唱片','RECORDS']],
@@ -21,12 +39,12 @@ window.HKMongKokStreets=(()=>{
     exchange:[['外幣找換','MONEY EXCHANGE'],['外匯找換','EXCHANGE']],
     herbs:[['參茸藥材','GINSENG & HERBS'],['南北藥行','CHINESE HERBS'],['海味乾貨','DRIED SEAFOOD']],
     nightlife:[['酒廊','COCKTAIL BAR'],['音樂吧','LIVE MUSIC'],['小餐館','BISTRO']],
+    tktFood:[['糖水','SWEET SOUP'],['粥粉麵飯','NOODLES'],['冰室','CAFE'],['海味辦館','DRIED SEAFOOD'],['蛋撻西餅','BAKERY']],
+    tktTools:[['五金批發','HARDWARE'],['船舶電器','MARINE ELECTRIC'],['電工材料','ELECTRICAL'],['機械工具','TOOLS']],
     local:[['涼茶','HERBAL TEA'],['士多','PROVISIONS'],['麵包西餅','BAKERY']],
     nathan:[['金銀珠寶','JEWELLERY'],['鐘錶行','WATCHES'],['冰室','BING SUTT'],['書報雜誌','BOOKS']]
   };
   const palette=['#b84636','#19675d','#305778','#946039','#706188','#303b46','#a85161'];
-  const ids={83539:'langhamTower',79195:'langhamMall',224041:'langhamBase',62095:'cordis',266496:'moko',263749:'mokoTower',263750:'mokoTower',225903:'computer',166495:'sino',251328:'sinoTower',228870:'pioneer',208493:'pioneerTower',174821:'allied'};
-  const names={langhamMall:['朗豪坊','LANGHAM PLACE'],langhamBase:['朗豪坊','LANGHAM PLACE'],cordis:['康得思酒店','CORDIS'],moko:['新世紀廣場','MOKO'],computer:['旺角電腦中心','MONG KOK COMPUTER CENTRE'],sino:['信和中心','SINO CENTRE'],pioneer:['始創中心','PIONEER CENTRE'],allied:['聯合廣場','ALLIED PLAZA']};
   const axes=(x,z,a)=>(u,y,v)=>[x+Math.cos(a)*u-Math.sin(a)*v,y,z+Math.sin(a)*u+Math.cos(a)*v];
   let atlas,labels;
   function label(pair,bg){
@@ -46,30 +64,41 @@ window.HKMongKokStreets=(()=>{
     sspPC:'tech',sspParts:['tech','tech','books'],sspCafe:['cafe','books','market'],sspFood:'cafe',
     fabric:'fashion',sspFabric:'tailor',thai:['cafe','market','bakery','cafe'],kcFood:'cafe',food:'cafe',
     sport:'shoes',electronics:['tech','tech','fashion','cafe'],ladies:'fashion',
-    nightlife:'cafe',seafood:'seafood',antiques:'books',exchange:'exchange',herbs:'market',local:['cafe','market','bakery'],nathan:['jewels','watch','cafe','books']
+    nightlife:'cafe',seafood:'seafood',antiques:'books',exchange:'exchange',herbs:'market',tktFood:['cafe','cafe','cafe','seafood','bakery'],tktTools:'tech',local:['cafe','market','bakery'],nathan:['jewels','watch','cafe','books']
   };
   function storefront(r,props,signs,height,interiors){
-    const [x,z,a,width,kind,id]=r,at=axes(x,z,a),y=height(x,z),w=Math.min(width,10);
+    const [x,z,a,width,original]=r;
+    const kind=original==='local'&&x> -1080&&z< -2450&&window.HKTaiGuide?.contains(x,z)
+      ?(x> -743&&z< -2840?'tktTools':'tktFood'):original;
+    const at=axes(x,z,a),y=height(x,z),w=Math.min(width,10);
     const put=(u,h,v,ww,hh,d,col)=>props.add('box',...at(u,y+h,v),ww,hh,d,col,-a);
-    if(['sypMtr','swMtr','hkMtr','cenMtr','admMtr'].includes(kind)){
+    if(['sypMtr','swMtr','hkMtr','cenMtr','admMtr','wcMtr','exMtr','epMtr','thMtr'].includes(kind)){
       put(0,1.53,.08,w,3.06,.18,'#455451');
       put(0,1.45,.19,w-.60,2.72,.08,'#263536');
       for(const side of [-1,1])put(side*(w/2-.13),1.55,.26,.22,3.10,.28,'#c0c7c3');
       put(0,3.21,.37,w,.18,.83,'#b6bebb');
       put(0,2.95,.32,w,.45,.33,'#354746');
-      const station={sypMtr:['西營盤','Sai Ying Pun'],swMtr:['上環','Sheung Wan'],hkMtr:['香港','Hong Kong'],cenMtr:['中環','Central'],admMtr:['金鐘','Admiralty']}[kind];
+      if(kind==='swMtr'||kind==='cenMtr'||kind==='hkMtr'){
+        for(let i=0;i<5;i++)put(0,.09+i*.12,.28-i*.012,(w-.7)*(1-i*.075),.052,.045,'#9ca198');
+        for(const side of [-1,1])put(side*(w/2-.31),1.49,.30,.12,2.53,.12,'#8e322d');
+      }
+      const station={sypMtr:['西營盤','Sai Ying Pun'],swMtr:['上環','Sheung Wan'],hkMtr:['香港','Hong Kong'],cenMtr:['中環','Central'],admMtr:['金鐘','Admiralty'],thMtr:['天后','Tin Hau'],epMtr:['銅鑼灣','Causeway Bay'],wcMtr:['灣仔','Wan Chai'],exMtr:['會展','Exhibition Centre']}[kind];
       const tag=HKRailMarks.header(...station,r[6],w-.25,.54);
       face(signs,at,tag,y+2.95,w-.25,.54,.50);
       for(const u of [-.24,.24])put(u*w,.68,.23,.075,1.29,.22,'#b9c5c2');
       props.litPanel(at,0,y+2.64,.38,w-.50,.065,'#d0e3de');
       return;
     }
-    const seed=Math.abs(Math.round(x*17+z*31)),brand=catalogs[kind][seed%catalogs[kind].length],tint=palette[seed%palette.length];
+    const seed=Math.abs(Math.round(x*17+z*31));
+    const local=window.HKCentralRenew?.trade(kind,x,z,seed)||window.HKSheungWan?.trade(kind,x,z,seed)||(kind==='fabric'?window.HKCheungShaWanModels?.trade(x,z,seed):kind.startsWith('ssp')&&window.HKSSPModels?.trade(kind,x,z,a,seed));
+    const brand=local?.brand||catalogs[kind][seed%catalogs[kind].length],tint=local?.tint||palette[seed%palette.length];
     put(0,1.56,.06,w,3.12,.14,'#263a3f');
     put(-w*.2,1.32,.15,w*.55,2.38,.12,kind==='fish'?'#428d89':'#526e70');
     const hours=HKShopLights.hours(x,z);
     const kinds=interiorKinds[kind],trade=Array.isArray(kinds)?kinds[seed%catalogs[kind].length]:kinds;
-    if(trade){
+    const display=local?.art||window.HKMKModels?.display(kind,x,z,seed);
+    if(display)face(signs,at,display,y+1.38,w*.53,2.16,.23,-w*.2,hours);
+    else if(trade){
       const tag={mat:interiors.material,uv:interiors.uv[trade+(seed%2)]};
       face(signs,at,tag,y+1.38,w*.53,2.16,.216,-w*.2,hours);
     }else props.shopPanel(at,-w*.2,y+1.38,.218,w*.53,2.16,kind==='fish'?'#749fa4':'#cbb89a',hours);
@@ -83,7 +112,10 @@ window.HKMongKokStreets=(()=>{
     put(0,2.99,.27,w,.12,.57,'#c1b6a4');put(0,3.52,.13,w,1.03,.25,tint);
     face(signs,at,HKDetails.shopBoard(...brand,tint,'#fff4d9',w*.97,.95,trade),y+3.54,w*.97,.95,.29,0,hours);
     props.shopShutter(at,0,y+1.34,.48,w-.18,2.70,hours);
-    if(kind==='food'||kind==='thai'||kind==='kcFood'||kind==='sspFood'||kind==='sspCafe'){
+    if(local){
+      put(-w*.2,.29,.26,w*.55,.1,.26,'#a59076');
+      put(-w*.2,2.49,.26,w*.55,.08,.18,'#ebe6c8');
+    }else if(kind==='food'||kind==='thai'||kind==='kcFood'||kind==='sspFood'||kind==='sspCafe'){
       put(-w*.20,1.02,.27,w*.52,.13,.4,'#c0b5a3');
       for(let i=0;i<3;i++)put(w*(-.37+i*.16),1.84,.25,w*.13,.44,.035,i%2?'#b99571':'#e2cf99');
       put(w*.34,1.61,.25,.31,.5,.04,'#e3c891');
@@ -92,6 +124,18 @@ window.HKMongKokStreets=(()=>{
         const u=w*(-.39+i*.12),h=.83+row*.61;
         put(u,h,.30,w*.10,.40,.20,row?'#bda97b':'#805e42');
         put(u,h+.22,.30,w*.11,.06,.22,'#8f4838');
+      }
+    }else if(display){
+      // The stock is baked into the window instead of being instanced per item.
+      put(-w*.2,.25,.23,w*.55,.14,.35,'#393936');
+      put(-w*.2,2.52,.23,w*.55,.06,.35,'#d4c596');
+      if(kind==='flower'){
+        for(let i=0;i<3;i++){
+          const u=w*(-.41+i*.19);
+          put(u,.3,.38,.34,.56,.46,'#92573d');
+          props.add('leaf',...at(u,y+.7,.42),.31,.47,.31,'#488053');
+          props.add('crown',...at(u+.03,y+.94,.43),.23,.24,.24,['#ecad55','#d75a72','#ce92cb'][i]);
+        }
       }
     }else if(kind==='sport'){
       for(let row=0;row<3;row++){
@@ -116,7 +160,17 @@ window.HKMongKokStreets=(()=>{
         props.add('crown',...at(u+.04,y+1.04,.32),.19,.18,.19,['#e7c27c','#d98d92','#e1c5da'][i%3]);
       }
     }
-    if(seed%9===1&&w>3.5&&!names[ids[id]]){
+    if(display&&w>3.5&&seed%4===1){
+      // A projecting, double-sided shop sign is visible when driving along the row.
+      const letters=local?.letters||{fish:'水族',flower:'花藝',sport:'波鞋',electronics:'影音',ladies:'手袋'}[kind];
+      const u=w*.33;
+      for(const h of [4.39,6.27])put(u,h,.66,.1,.1,1.26,'#475a57');
+      put(u,5.33,1.04,.18,2.1,1.09,tint);
+      for(const dir of [-1,1]){
+        const side=(x,h,v)=>at(u+dir*v,h,1.04-dir*x);
+        for(let i=0;i<2;i++)face(signs,side,HKMKModels.tile(letters[i],local?.style||kind),y+5.83-i,1.02,.98,.12,0,hours);
+      }
+    }else if(seed%9===1&&w>3.5){
       const bx=at(-w*.37,y+5.25,.56);
       put(-w*.37,5.94,.50,.09,.10,1,'#5b605c');
       props.add('box',...bx,.16,1.25,.92,tint,-a);
@@ -146,10 +200,23 @@ window.HKMongKokStreets=(()=>{
     const hours=HKShopLights.hours(x,z);
     props.shopPanel(at,0,y+2.03,.56,.86,.085,'#ffe3ac',hours);
     if(i%3===0)for(let j=-2;j<=2;j++)put(j*.55,2.31,0,.17,.025,1.58,'#e5d6b9');
-    if(i%4===0){
+    if(i%4===0&&!(r[4]==='parts'&&window.HKSSPModels)){
       const sign=label(r[4]==='parts'?['二手影音','AUDIO & RADIO']:i%8===0?['手袋・皮具','HANDBAGS']:['時裝・精品','FASHION'],cloth);
       face(signs,at,sign,y+1.94,1.3,.40,.79,0,hours);
-    }put(0,2.06,.76,2.82,.34,.055,cloth);
+    }
+    if(r[4]==='parts'&&window.HKSSPModels){
+      const art=HKSSPModels.display(i%3?'radio':'pc',i);
+      for(const dir of [-1,1])face(signs,(u,h,v)=>at(dir*u,h,v),art,y+1.51,2.49,1.07,-.41+dir*.014,0,hours);
+      for(const u of [-1.26,1.26])put(u,1.53,-.41,.07,1.13,.09,'#abbbb6');
+      face(signs,at,label([['零件・工具','PARTS'],['黑膠唱片','VINYL'],['二手音響','STEREO']][i%3],cloth),y+2.045,1.78,.3,.808,0,hours);
+    }
+    const market=window.HKMKModels?.display('ladies',x,z,i);
+    if(market&&r[4]!=='parts'){
+      face(signs,at,market,y+1.47,2.47,1.08,-.35,0,hours);
+      for(const u of [-1.07,1.07])put(u,1.52,.13,.066,1.13,.95,'#b1a790');
+      if(i%3!==0)face(signs,at,label(i%2?['女裝・童裝','LADIES’ MARKET']:['旅行用品','BAGS • CASES'],cloth),y+2.045,2,.29,.804,0,hours);
+    }
+    put(0,2.06,.76,2.82,.34,.055,cloth);
     put(0,.83,0,2.54,.11,1.18,'#b39b7b');put(0,.44,-.04,2.45,.66,1.01,'#655d52');
     for(let j=0;j<5;j++){
       const u=-1.02+j*.50,c=palette[(i+j)%7];
@@ -157,87 +224,6 @@ window.HKMongKokStreets=(()=>{
       else if(i%2){put(u,1.48,-.44,.35,.56,.10,c);put(u,1.65,-.44,.47,.14,.12,c);put(u,1.84,-.44,.15,.12,.07,'#ccb58c');}
       else {put(u,1.03,.17,.36,.27,.28,c);put(u,1.22,.17,.15,.09,.07,'#ab9878');}
     }
-  }
-  const style=k=>k==='moko'?12:k==='langhamMall'?5:['langhamTower','mokoTower','cordis','pioneerTower'].includes(k)?6:k==='sinoTower'?7:undefined;
-  function building(b,props,signs,height){
-    const kind=ids[b.id];if(!kind||b.foundation)return;
-    const poly=b.p,xx=poly.map(p=>p[0]),zz=poly.map(p=>p[1]),cx=(Math.min(...xx)+Math.max(...xx))/2,cz=(Math.min(...zz)+Math.max(...zz))/2;
-    const area=Math.abs(poly.reduce((sum,p,i)=>{const q=poly[(i+1)%poly.length];return sum+p[0]*q[1]-p[1]*q[0];},0)/2);
-    if(area<45)return;
-    const low=b.basePD,top=b.top;
-    const edges=poly.map((p,i)=>{const q=poly[(i+1)%poly.length],dx=q[0]-p[0],dz=q[1]-p[1],x=(p[0]+q[0])/2,z=(p[1]+q[1])/2;let a=Math.atan2(dz,dx);
-      if(-Math.sin(a)*(x-cx)+Math.cos(a)*(z-cz)<0)a+=Math.PI;
-      return {x,z,a,len:Math.hypot(dx,dz),at:axes(x,z,a)};
-    });
-    for(const f of edges){
-      if(f.len<2.1)continue;
-      const put=(u,y,v,w,h,d,c)=>props.add('box',...f.at(u,y,v),w,h,d,c,-f.a);
-      if(kind==='langhamTower'||kind==='mokoTower'||kind==='cordis'){
-        const h=Math.min(top-low,kind==='langhamTower'?122:48);
-        for(let u=-f.len*.5+1.8;u<f.len*.5;u+=4.1)put(u,top-h/2,.10,.15,h,.22,'#bdc7c1');
-        for(let y=top-1;y>top-h;y-=kind==='langhamTower'?18:8.2)put(0,y,.14,f.len,.27,.33,'#b5c5c6');
-      }else if(kind==='moko'||kind==='langhamMall'){
-        for(let y=low+6.4;y<top;y+=6.3)put(0,y,.14,f.len,.37,.32,kind==='moko'?'#c3c0ad':'#b8c7c8');
-      }else if(kind==='sino'||kind==='computer'){
-        put(0,low+4.65,.18,f.len,.42,.42,kind==='sino'?'#c8ae86':'#7a939d');
-      }
-    }
-    if(kind==='langhamMall'&&area>1800){
-      // Translucent barrel-vault ribs over the atrium, set inside the surveyed roof.
-      const edge=edges.slice().sort((a,b)=>b.len-a.len)[0],at=axes(cx,cz,edge.a);
-      for(let i=0;i<13;i++){
-        const x=-12+i*2,y=top+.42+4.7*Math.sqrt(Math.max(0,1-x*x/169));
-        props.add('box',...at(x,y,0),1.92,.28,13,'#8eafb4',-edge.a);
-        if(i%3!==0){
-          const skylight=(u,across,offset)=>at(u,y+.149+offset,across);
-          props.litPanel(skylight,x,0,0,1.66,12.7,'#a4bdb3');
-        }
-        props.add('box',...at(x,y+.18,0),.13,.19,13.4,'#d5d8cc',-edge.a);
-      }
-    }
-    if(kind==='langhamTower'&&area>500){
-      // The measured roof is the shoulder of the crown. Its architectural
-      // top is around 255 m above street level (HK Institution of Engineers).
-      const rx=Math.min(21,(Math.max(...xx)-Math.min(...xx))*.39),rz=Math.min(22,(Math.max(...zz)-Math.min(...zz))*.34);
-      const capH=Math.max(12,low+255-top);
-      props.add('dome',cx,top-.15,cz,rx,capH,rz,'#83aebb');
-      for(let band=1;band<6;band++){
-        const phi=band*Math.PI/12,xx=rx*Math.cos(phi),zz=rz*Math.cos(phi);
-        const y=top+capH*Math.sin(phi)-.15;
-        props.add('ring',cx,y,cz,xx,.44,zz,'#d4dfda');
-        if(band===2||band===4)for(let k=0;k<36;k++){
-          const a=k*Math.PI/18,c=(k+1)*Math.PI/18;
-          const at=(u,h,v)=>[cx+(xx+.065)*((1-u)*Math.sin(a)+u*Math.sin(c)),h,cz+(zz+.065)*((1-u)*Math.cos(a)+u*Math.cos(c))];
-          props.litPanel(at,.5,y,0,1,.25,'#c5d9cb');
-        }
-      }
-    }
-    if(kind==='moko'&&area>5000){
-      // External garden terraces are visible from the flyover and footbridge.
-      const west=edges.filter(f=>Math.sin(f.a)>.70&&f.len>14).sort((a,b)=>b.len-a.len).slice(0,4);
-      for(const f of west){
-        for(let j=-f.len*.44;j<f.len*.46;j+=3.2){
-          const v=f.at(j,top-.1,-1.9);
-          props.add('box',...v,2.8,.65,1.65,'#a2907c',-f.a);
-          props.add('leaf',v[0],top+.52,v[2],1.44,.74,.83,'#74905d',-f.a);
-        }
-        props.add('box',...f.at(0,low+11.8,.12),f.len,.85,.32,'#938176',-f.a);
-      }
-    }
-    if(!names[kind])return;
-    const target={computer:[110,-2497],sino:[-10,-2234],moko:[195,-2913],langhamBase:[-155,-2468],langhamMall:[-145,-2465],pioneer:[-134,-3050],allied:[-170,-3100]}[kind]||[cx,cz+90];
-    const f=edges.filter(e=>e.len>3.4).sort((a,b)=>Math.hypot(a.x-target[0],a.z-target[1])-Math.hypot(b.x-target[0],b.z-target[1]))[0];
-    if(!f)return;
-    const y=kind==='moko'?height(f.x,f.z)+12:Math.max(height(f.x,f.z)+4.8,low+3.1),w=Math.min(f.len-.25,kind==='moko'?20:13);
-    const panel=kind==='computer'?'#283d5c':kind==='sino'?'#864838':kind==='moko'?'#343c39':'#3d5361';
-    props.add('box',...f.at(0,y,.28),w,1.75,.52,panel,-f.a);
-    face(signs,f.at,label(names[kind],panel),y,w*.98,1.66,.56);
-    props.litPanel(f.at,0,y-.84,.55,w*.95,.085,'#f1c38b');
-    if(kind==='moko'&&w>7){
-      props.add('box',...f.at(0,y-1.32,.61),w,.20,1.31,'#cbd1cb',-f.a);
-      for(let u=-w*.42;u<w*.49;u+=2.3)props.add('box',...f.at(u,y-1.18,.51),.13,.13,1.28,'#9faead',-f.a);
-    }
-    if(kind==='computer'){props.add('box',...f.at(0,y+1.84,.22),Math.min(w,5.5),1.5,.33,'#202b38',-f.a);face(signs,f.at,label(['數碼廣場','DIGITAL • IT'],'#315882'),y+1.84,Math.min(w*.95,5.2),1.2,.40);}
   }
   function bridges(scene,height,kit,props){
     const {Batch,flatBatch,color}=kit;
@@ -447,5 +433,5 @@ window.HKMongKokStreets=(()=>{
     const entry=label(['港鐵 '+ref,'MTR'],'#9f2637');
     for(const a of [0,Math.PI])face(signs,axes(x,z,a),entry,y,.93,.78,.12);
   }
-  return {owners:new Set(data.facades.map(r=>r[5])),entrance,data,bridges,building,storefront,stall,ids,style};
+  return {owners:new Set(data.facades.map(r=>r[5])),entrance,data,bridges,storefront,stall};
 })();

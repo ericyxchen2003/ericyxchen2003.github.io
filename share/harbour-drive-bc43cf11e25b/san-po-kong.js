@@ -11,7 +11,15 @@
   north.decks.find(d=>d.id===seam.road).p=seam.profile;
   north.land=data.land;
   HKMAP.terrain.sanPoKongGrade=data.grade;
-  const names=new Map([[3310646,['Mikiki','Mikiki']],[10045510,['采頤花園商場','Rhythm Garden Shopping Centre']],[10228766,['越秀廣場','Yue Xiu Plaza']]]);
+  const names=new Map([
+    [10312588,['日新舍啟德','Sunny House Kai Tak']],[10312589,['日新舍啟德','Sunny House Kai Tak']],
+    [10318774,['東華三院東蒲','TWGHs TungPo']],[8227919,['新蒲崗廣場','San Po Kong Plaza']],
+    [10138384,['東啟德體育館','Kai Tak East Sports Centre']],[10110741,['萬廸廣場','Maxgrand Plaza']],
+    [10138844,['保良局陳南昌夫人小學','PLK Mrs Chan Nam Chong Memorial Primary School']],
+    [10250251,['Port 33','Port 33']],[3310646,['Mikiki','Mikiki']],[10045510,['采頤花園商場','Rhythm Garden Shopping Centre']],[10228766,['越秀廣場','Yue Xiu Plaza']]]);
+  // Keep the San Po Kong campus distinct from the authority's other offices.
+  for(const id of [8077557,8112890,8112891,8136727,8138858,8139294,8227569])
+    names.set(id,['考評局新蒲崗辦事處','HKEAA San Po Kong Office']);
   for(const b of north.buildings)if(names.has(b.id))[b.n,b.en]=names.get(b.id);
   data.contains=(ring,x,z)=>{
     let odd=false;

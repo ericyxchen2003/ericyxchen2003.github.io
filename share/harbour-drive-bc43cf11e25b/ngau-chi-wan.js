@@ -2,6 +2,9 @@
 (() => {
   const data=HKNgauChiWan, map=HKMAP, north=HKNorth;
   const [left,top,right,bottom]=data.bounds;
+  // Both ends of the service road are too narrow to turn. Never route through a
+  // dead-end U-turn to get around the restriction at Ngan Ho Path.
+  for(const r of data.roads)if(r.en==='Ngan Ho Path')r.noTurnaround=true;
   const replaced=new Set(data.seamBuildingIds);
   const keep=b=>!replaced.has(b.id);
   map.buildings=map.buildings.filter(keep);

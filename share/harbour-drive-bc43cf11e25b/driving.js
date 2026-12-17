@@ -76,7 +76,7 @@
   const locations = [
     ...(window.HKHungGuide?.places||[]),
     ...(window.HKKennedyTownGuide?.places||[]),
-    ...(window.HKNgauChiWanGuide?.places||[]),
+    ...(window.HKKowloonBayGuide?.places||[]),...(window.HKWTSEightGuide?.places||[]),...(window.HKNgauChiWanGuide?.places||[]),
     ...(window.HKTszWanShanGuide?.places||[]),
     ...(window.HKDiamondHillGuide?.places||[]),
     ...(window.HKSanPoKongGuide?.places||[]),
@@ -86,8 +86,13 @@
     ...(window.HKLaiChiKokGuide?.places||[]),
     ...(window.HKCheungShaWanGuide?.places||[]),
     ...(window.HKShekKipMeiGuide?.places||[]),
+    ...(window.HKYauYatGuide?.places||[]),
+    ...(window.HKTaiWoPingGuide?.places||[]),
     ...(window.HKShamShuiPoGuide?.places||[]),
+    ...(window.HKSSPSixGuide?.places||[]),
     ...(window.HKKaiTakGuide?.places||[]),
+    ...(window.HKKowloonSevenGuide?.places||[]),
+    ...(window.HKKowloonElevenGuide?.places||[]),
     ...(window.HKKowloonTongGuide?.places||[]),
     ...(window.HKKowloonCityGuide?.places||[]),
     ...(window.HKToKwaWanGuide?.places||[]),
@@ -99,6 +104,12 @@
     ["nathan", "彌敦道", "Nathan Road", 114.17227, 22.29821, "Nathan Road"],
     ["mody", "麼地道", "Mody Road", 114.17641, 22.29764, "Mody Road"],
     ["science", "香港科學館", "Science Museum", 114.178691, 22.301191, "Science Museum Road"],
+    ...(window.HKTsimGuide?.places||[]),
+    ...(window.HKYauGuide?.places||[]),
+    ...(window.HKMKGuide?.places||[]),
+    ...(window.HKTaiGuide?.places||[]),
+    ...(window.HKYTMGuide?.places||[]),
+    ...(window.HKJordanGuide?.places||[]),
     ["jordan","佐敦站","Jordan Station",114.17165,22.30522,"Nathan Road"],
     ["temple","廟街近街市街","Temple Street at Market Street",114.17071,22.30900,"Temple Street"],
     ["theatre","油麻地戲院","Yau Ma Tei Theatre",114.16941,22.31225,"Waterloo Road"],
@@ -130,7 +141,7 @@
       ["oc3","奧海城三期","Olympian City 3",114.164733,22.317286,"Hoi Ting Road"],
       ["metroharbour","港灣豪庭廣場","Metro Harbour Plaza",114.160071,22.324251,"Fuk Lee Street"],
       ["longbeach","浪澄灣","The Long Beach",114.156568,22.319364,"Hoi Fai Road"],
-      ["silversea","一號銀海","One SilverSea",114.156658,22.317492,"Hoi Fai Road"]
+      ["silversea","一號銀海","One SilverSea",114.156674,22.317678,"Hoi Fai Road"]
     ] : []),
     ...(window.HKWestKowloon ? [
       ["palace","香港故宮文化博物館","Hong Kong Palace Museum",114.156187,22.301395,"Museum Drive"],
@@ -145,18 +156,22 @@
     ["gunclub","槍會山軍營（柯士甸道）","Gun Club Hill, Austin Road",114.1759192,22.3034769,"Austin Road"]
   ];
 
+  // The city fits well inside ±32768 cells on either axis. Keep exact
+  // coordinate keys for navigation nodes, numeric keys only for grid cells.
+  const gridKey=(i,j)=>i*65536+j;
+  const emptyCell=Object.freeze([]);
   class Grid {
     constructor() { this.cells = new Map(); }
     insert(object, lowX, lowZ, highX, highZ) {
       for (let x = Math.floor(lowX / CELL); x <= Math.floor(highX / CELL); x++) {
         for (let z = Math.floor(lowZ / CELL); z <= Math.floor(highZ / CELL); z++) {
-          const address = key(x, z);
-          if (!this.cells.has(address)) this.cells.set(address, []);
-          this.cells.get(address).push(object);
+          const address = gridKey(x, z), row = this.cells.get(address);
+          if (row) row.push(object);
+          else this.cells.set(address, [object]);
         }
       }
     }
-    at(x, z) { return this.cells.get(key(Math.floor(x / CELL), Math.floor(z / CELL))) || []; }
+    at(x, z) { return this.cells.get(gridKey(Math.floor(x / CELL), Math.floor(z / CELL))) || emptyCell; }
   }
 
   function inRing(x, z, ring) {
@@ -271,7 +286,7 @@
       const address = key(point[0], point[1]);
       if (!nodeIDs.has(address)) {
         nodeIDs.set(address, nodes.length);
-        nodes.push({ point, edges: [], levels: 0, half: 0 });
+        nodes.push({ point, first: -1, levels: 0, half: 0 });
       }
       return nodeIDs.get(address);
     }
@@ -292,7 +307,6 @@
         function connect(from, to, index) {
           const edge = { id: edges.length, from, to, segment: s, token: rules.token(road, index) };
           edges.push(edge);
-          nodes[from].edges.push(edge);
           return edge;
         }
         if (!(rules.access(road) & 1)) {
@@ -306,6 +320,13 @@
       }
     }
     if (!segments.length) throw Error("Map contains no drivable roads.");
+    // Link outgoing edges in survey order without an expandable array
+    // at each shape point. Preserve tie-breaking and dead-end reversals.
+    const nextEdge=new Int32Array(edges.length);
+    for(let i=edges.length-1;i>=0;i--){
+      const node=nodes[edges[i].from];
+      nextEdge[i]=node.first;node.first=i;
+    }
     nodeIDs.clear(); // Runtime routing already uses numeric node references.
     for (const road of map.roads) {
       const connected = deckConnections.get(road.id);
@@ -329,7 +350,14 @@
     if(map===global.HKMAP&&global.HKMongKokPlaces){
       const rect=(x,z,a,w,d)=>[[-w,-d],[w,-d],[w,d],[-w,d]].map(([u,v])=>[x+u*Math.cos(a)-v*Math.sin(a),z+u*Math.sin(a)+v*Math.cos(a)]);
       for(const [x,z,a] of HKMongKokPlaces.stalls)structures.push({p:rect(x,z,a,1.36,.74),h:2.28});
-      for(const b of HKMongKokPlaces.bridges)for(const [x,z] of b.posts)structures.push({p:rect(x,z,0,.45,.45),h:5.5});
+      // drawWalk uses the surveyed supports. An empty fitted list means the
+      // span is carried by adjoining structures (e.g. the Western Market loop).
+      const fitted=globalThis.HKFootbridgeFit?.ways;
+      const integrated=new Set(globalThis.HKWestKowloon?.elements?.integratedPaths);
+      for(const b of HKMongKokPlaces.bridges){
+        if(integrated.has(String(b.id)))continue;
+        for(const [x,z] of fitted?.[b.id]?.posts??b.posts)structures.push({p:rect(x,z,0,.45,.45),h:5.5});
+      }
       for(const m of HKMongKokPlaces.mouths)structures.push({...m,h:1});
     }
     for(const [x,z,deck,angle,width] of map.terrain?.relief?.piers||[]){
@@ -343,14 +371,15 @@
     function addStructure(b) {
       if (!(b.p && b.p.length >= 3)) return;
       let xmin = Infinity, zmin = Infinity, xmax = -Infinity, zmax = -Infinity;
+      let sumX=0,sumZ=0;
       for (const [x, z] of b.p) {
+        sumX+=x;sumZ+=z;
         xmin = Math.min(xmin, x); xmax = Math.max(xmax, x);
         zmin = Math.min(zmin, z); zmax = Math.max(zmax, z);
       }
       const reach = collisionReach;
       const base=Number(b.base)||0;
-      const center=b.p.reduce((sum,p)=>[sum[0]+p[0],sum[1]+p[1]],[0,0]);
-      const ground=groundHeight?groundHeight(center[0]/b.p.length,center[1]/b.p.length):0;
+      const ground=groundHeight?groundHeight(sumX/b.p.length,sumZ/b.p.length):0;
       const bottom=(groundHeight?(b.basePD??b.modelBasePD):null)??(ground+base);
       const top=(groundHeight?b.top:null)??(bottom+(b.h||10));
       wallsGrid.insert({ b, xmin, zmin, xmax, zmax, bottom, top }, xmin - reach, zmin - reach, xmax + reach, zmax + reach);
@@ -524,8 +553,8 @@
         const cz = z + fz * longitudinal + fx * lateral;
         if (map.bounds && (cx < map.bounds[0] || cz < map.bounds[1] ||
             cx > map.bounds[2] || cz > map.bounds[3])) return "boundary";
-        // The western crossing continues below the water between the two land sheets.
-        if (map.outsideExtension?.(cx,cz) && !(layer===-7 && pavementAt(cx,cz,levelBit(layer)))) return "boundary";
+        // Allow the two harbour bores and Route 4 beyond the shoreline only on their own pavement.
+        if (map.outsideExtension?.(cx,cz) && !((layer===-7||layer===-5||layer===-12||layer>0&&cx>1700&&cz>420&&cz<1350) && pavementAt(cx,cz,levelBit(layer)))) return "boundary";
         if ((layer===0 && levels===1 && global.HKNorthWorks?.blocked(cx,cz)) || groundHeight?.underpass?.blocks(cx,cz,layer)) return "barrier";
         if (layer===0 && cz>700 && cx< -3550 && global.HKKennedyTown?.insideYard(cx,cz)) return "barrier";
         if (keepToRoad) {
@@ -634,7 +663,8 @@
       }
       if (from.along < .001) offer(edges.length + s.start, 0, -1);
       if (s.len - from.along < .001) offer(edges.length + s.end, 0, -1);
-      start(s.forward, s.len - from.along); start(s.reverse, from.along);
+      start(s.forward,s.len-from.along);
+      start(s.reverse,from.along);
       if (s === t && (to.along >= from.along ? s.forward : s.reverse)) {
         best = costOf(Math.abs(to.along - from.along), s); direct = true;
       }
@@ -643,13 +673,14 @@
         if (cost >= best) break;
         if (cost !== costAt.get(key)) continue;
         const id = key % stride, prev = edges[id], node = prev ? prev.to : id - edges.length;
-        const state = Math.floor(key / stride), outgoing = nodes[node].edges;
+        const state = Math.floor(key / stride), first = nodes[node].first;
         if ((node === t.start && to.along < .001) || (node === t.end && t.len - to.along < .001)) {
           best = cost; last = key; tail = null; direct = false; break;
         }
-        for (const edge of outgoing) {
+        for (let i=first;i>=0;i=nextEdge[i]) {
+          const edge=edges[i];
           // Shape vertices are not turning facilities. Allow reversal at a dead end.
-          if (prev && prev.segment === edge.segment && (outgoing.length > 1 || edge.segment.road.noTurnaround)) continue;
+          if (prev && prev.segment === edge.segment && (nextEdge[first] >= 0 || edge.segment.road.noTurnaround)) continue;
           const nextState = rules.advance(state, edge.token, 1);
           if (nextState < 0) continue;
           if (edge.segment === t) {
@@ -665,6 +696,15 @@
       function append(point, segment) {
         const p = points.at(-1);
         if (magnitude(point[0] - p[0], point[1] - p[1]) < .001) return;
+        // Follow the inside of a tight turn only when the approach and exit match.
+        const bend=segment.road.turnIn, prior=points.at(-2);
+        if(bend && prior && p[0]===segment.a[0] && p[1]===segment.a[1] &&
+            prior[0]===bend.from[0] && prior[1]===bend.from[1] &&
+            magnitude(point[0]-p[0],point[1]-p[1])>bend.reach){
+          forkTurns[points.length-1]=bend.turn;
+          points[points.length-1]=bend.via[0].slice();
+          for(const q of bend.via.slice(1)){points.push(q.slice());layers.push(segment.layer);}
+        }
         const fork = segment.road.fork;
         if (fork) {
           const along = q => ((q[0]-segment.a[0])*segment.dx+(q[1]-segment.a[1])*segment.dz)/segment.len;
@@ -699,6 +739,30 @@
     function currentRoadAnchor() {
       return roadAtLevel(state.x,state.z,levelBit(state.layer)) ||
         nearestRoad(state.x,state.z,s=>s.layer===state.layer);
+    }
+    function atBoundaryReturn() {
+      const edge=map.boundaryReturn;
+      if(!edge||state.layer!==edge.layer||Math.hypot(state.x-edge.x,state.z-edge.z)>edge.radius)return false;
+      return edge.approaches.has(currentRoadAnchor()?.road.osm);
+    }
+    function returnFromBoundary() {
+      if(Math.abs(state.speed)>.1||!atBoundaryReturn())return false;
+      const edge=map.boundaryReturn;
+      const anchor=nearestRoad(edge.x,edge.z,s=>s.road.id===edge.road);
+      if(!anchor)return false;
+      const s=anchor.segment,yaw=Math.atan2(s.dx,-s.dz);
+      for(let i=0;i<s.road.lanes;i++){
+        const offset=s.half*(1-(2*i+1)/s.road.lanes);
+        const x=anchor.x+offset*s.dz,z=anchor.z-offset*s.dx;
+        if(obstructed(x,z,yaw,s.layer)||traffic.some(other=>trafficOverlap(x,z,yaw,s.layer,other)))continue;
+        const target=state.taxi?.phase==='hired'?state.taxi.target:route?.target;
+        const odometer=state.odometer;
+        reset({anchor,parking:{x,z,yaw}});
+        state.odometer=odometer;
+        if(target)navigate(target,anchor);
+        return true;
+      }
+      return false;
     }
     function previewRoute(id, startAnchor) {
       const target=typeof id==='object'?id:places.find(p=>p.id===id);
@@ -887,7 +951,7 @@
       return state;
     }
     reset();
-    return { state, places, step, reset, addPost, addStructure, cameraRange, get body() { return playerBody(); }, nearestRoad, currentRoadAnchor, mapPoint, shortestRoadDistance, previewRoute, navigate, routeAhead, trafficOverlap, rules,
+    return { state, places, step, reset, atBoundaryReturn, returnFromBoundary, addPost, addStructure, cameraRange, get body() { return playerBody(); }, nearestRoad, currentRoadAnchor, mapPoint, shortestRoadDistance, previewRoute, navigate, routeAhead, trafficOverlap, rules,
       // Ambient traffic still follows the carriageway through bends and junctions.
       canOccupy(x, z, yaw, layer = 0, onCarriageway = true, vehicle = playerBody()) {
         return !obstructed(x, z, yaw, layer, levelsAt(x,z,layer), onCarriageway || layer !== 0, true, vehicle);

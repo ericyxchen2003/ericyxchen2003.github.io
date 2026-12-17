@@ -119,20 +119,22 @@ window.HKStreetLife=(()=>{
     function clear(x,z,r){
       return !obstacles.any(x,z,r+.7,p=>(p.x-x)**2+(p.z-z)**2<(p.radius+r)**2);
     }
+    // Flat per-cell records avoid retaining a separate array per tree.
+    const treeStride=7;
     function tree(x,y,z,h,tint,a,width){
-      (stream.bucket(x,z).trees??=[]).push([x,y,z,h,Math.floor(tint*shades.length),a,width]);
+      (stream.bucket(x,z).trees??=[]).push(x,y,z,h,Math.floor(tint*shades.length),a,width);
     }
     function build(c,g){
       if(!c.trees?.length)return;
-      const m=new T.InstancedMesh(geo,leaves,c.trees.length);
+      const data=c.trees,m=new T.InstancedMesh(geo,leaves,data.length/treeStride);
       m.name='街樹與林冠';
-      c.trees.forEach(([x,y,z,h,t,a,w],i)=>{
-        const k=h*w;
-        matrix.makeRotationY(a);
+      for(let j=0,i=0;j<data.length;j+=treeStride,i++){
+        const h=data[j+3],k=h*data[j+6];
+        matrix.makeRotationY(data[j+5]);
         const e=matrix.elements;
         e[0]*=k;e[2]*=k;e[5]=h;e[8]*=h;e[10]*=h;
-        m.setMatrixAt(i,matrix.setPosition(x,y,z));m.setColorAt(i,shades[t]);
-      });
+        m.setMatrixAt(i,matrix.setPosition(data[j],data[j+1],data[j+2]));m.setColorAt(i,shades[data[j+4]]);
+      }
       m.castShadow=m.receiveShadow=true;m.computeBoundingSphere();g.add(m);
     }
     // Furniture is built from the same primitive batches as the existing signs.
@@ -308,7 +310,7 @@ window.HKStreetLife=(()=>{
 
   // A single low-detail background pass for the opposite shore. Sample the
   // existing terrain and tower footprints. No second camera or texture atlas.
-  function horizon(scene,map,height,sky,compact){
+  function horizon(scene,map,height,sky,compact,rooms){
     const pos=[],tints=[],idx=[];
     function point(x,y,z,r,g,b){
       pos.push(x,y,z);tints.push(r,g,b);return pos.length/3-1;
@@ -359,7 +361,7 @@ window.HKStreetLife=(()=>{
     geometry.setAttribute('tint',new T.Float32BufferAttribute(tints,3));geometry.setIndex(idx);
     const range={value:0};
     const mat=new T.ShaderMaterial({side:T.DoubleSide,
-      uniforms:{day:sky.day,twilight:sky.twilight,haze:{value:scene.fog.color},range},
+      uniforms:{day:sky.day,twilight:sky.twilight,haze:{value:scene.fog.color},range,rooms:{value:rooms}},
       vertexShader:`
         uniform float range;
         attribute vec3 tint;
@@ -381,13 +383,19 @@ window.HKStreetLife=(()=>{
           if(distanceMetres<range-180.||distanceMetres>6400.){
             gl_Position=vec4(clip.xy,abs(clip.w)+1.,clip.w);return;
           }
-          // Compress distant depth into the last few depth values, behind
-          // all of the playable street geometry. Retain perspective and parallax.
-          clip.z=clip.w*(1.-.000011/(1.+distanceMetres*.00045));
+          // Keep the skyline behind the streets. With logarithmic depth
+          // we can separate tower faces without quantising the entire
+          // harbour to a few dozen depth values.
+          #ifdef USE_LOGDEPTHBUF
+            clip.z=clip.w*(1.-.0014*range/max(distanceMetres,1.));
+          #else
+            clip.z=clip.w*(1.-.000011/(1.+distanceMetres*.00045));
+          #endif
           gl_Position=clip;
         }`,
       fragmentShader:`
         uniform float day,twilight,range;
+        uniform sampler2D rooms;
         uniform vec3 haze;
         varying vec3 kind,world;
         varying float distanceMetres;
@@ -403,9 +411,11 @@ window.HKStreetLife=(()=>{
             glass*=.79+.35*kind.z;
             col=mix(haze,mix(vec3(.011,.023,.052),glass,day),.56-distanceFade*.43);
             if(day<.98){
-              vec2 bay=floor(vec2((world.x+world.z)*.22,world.y*.233));
-              float lit=fract(52.982*fract(dot(bay,vec2(.06711,.00584))));
-              col+=vec3(.48,.344,.187)*step(.82,lit)*(1.-day)*(1.-distanceFade)*.48;
+              // Share the 16-storey mip chain of the nearer shells.
+              // Continuous UVs let subpixel windows average as the eye moves.
+              vec2 uv=vec2((world.x+world.z)*.22,world.y*.233)/16.+kind.yy;
+              float lit=texture2D(rooms,uv).r;
+              col+=vec3(.48,.344,.187)*lit*(1.-day)*(1.-distanceFade)*1.18;
             }
           }
           col=mix(col,haze,.36*(1.-smoothstep(4.,110.,world.y))+.21*twilight);

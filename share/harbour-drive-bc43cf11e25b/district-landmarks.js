@@ -76,23 +76,46 @@ window.HKDetails=(()=>{
   }
 
   // Signs share one canvas atlas, including the plate numbers and names on bus flags.
-  function atlas(scale=1){
+  function atlas(scale=1,rows=16,deferred=false){
     if(window.HKScenery?.compact)scale*=.5;
-    const T=THREE,W=2048,H=2048,cellW=512,cellH=128,slots=64,pages=[];
+    const T=THREE,W=2048,cellW=512,cellH=128,H=rows*cellH,slots=rows*4,pages=[];
+    function draw(page,i,paint,clear=false){
+      const x=i%4*cellW,y=Math.floor(i/4)*cellH,c=page.ctx;
+      if(clear)c.clearRect(x*scale,y*scale,cellW*scale,cellH*scale);
+      c.save();c.scale(scale,scale);c.translate(x+2,y+2);c.beginPath();c.rect(0,0,508,124);c.clip();
+      paint(c,508,124);c.restore();
+    }
     function add(paint,slot){
       let page=slot?.page??pages.at(-1);
-      if(!page||(!slot?.page&&page.n===slots)){const cv=document.createElement('canvas');cv.width=W*scale;cv.height=H*scale;
+      if(!page||(!slot?.page&&page.n===slots)){
+        const cv=document.createElement('canvas');
+        cv.width=deferred?1:W*scale;cv.height=deferred?1:H*scale;
         const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;tex.anisotropy=8;
-        page={n:0,ctx:cv.getContext('2d'),texture:tex,mat:new T.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.1,side:T.DoubleSide,toneMapped:false})};pages.push(page);}
-      const i=slot?.index??page.n++,x=i%4*cellW,y=Math.floor(i/4)*cellH,c=page.ctx;
-      if(slot){
-        if(slot.page)c.clearRect(x*scale,y*scale,cellW*scale,cellH*scale);
-        slot.page=page;slot.index=i;
+        page={n:0,ctx:deferred?null:cv.getContext('2d'),texture:tex,mat:new T.MeshBasicMaterial({map:tex,transparent:true,alphaTest:.1,side:T.DoubleSide,toneMapped:false})};
+        pages.push(page);
+        if(deferred){
+          // Fixed stop labels keep only their small paint recipes when distant.
+          // Texture and material identities stay stable across return visits.
+          const paints=page.paints=[];
+          page.ensure=()=>{
+            if(page.ctx)return;
+            cv.width=W*scale;cv.height=H*scale;page.ctx=cv.getContext('2d');
+            for(let i=0;i<paints.length;i++)draw(page,i,paints[i]);
+            tex.needsUpdate=true;
+          };
+          page.release=()=>{
+            if(!page.ctx)return;
+            tex.dispose();cv.width=cv.height=1;page.ctx=null;
+          };
+        }
       }
-      c.save();c.scale(scale,scale);c.translate(x+2,y+2);c.beginPath();c.rect(0,0,508,124);c.clip();paint(c,508,124);c.restore();page.texture.needsUpdate=true;
+      const i=slot?.index??page.n++,x=i%4*cellW,y=Math.floor(i/4)*cellH;
+      if(deferred)page.paints[i]=paint;
+      if(page.ctx){draw(page,i,paint,!!slot?.page);page.texture.needsUpdate=true;}
+      if(slot){slot.page=page;slot.index=i;}
       return {mat:page.mat,uv:[(x+2)/W,1-(y+126)/H,(x+510)/W,1-(y+2)/H]};
     }
-    return {add};
+    return {add,pages};
   }
   function lettering(c,t,x,y,font,colour,max=480,align='center'){
     c.font=font+' "PingFang HK","Heiti TC",Arial,sans-serif';c.fillStyle=colour;c.textAlign=align;c.textBaseline='middle';c.fillText(t,x,y,max);
@@ -106,7 +129,7 @@ window.HKDetails=(()=>{
   const shopBoards=new Map(),idleBoards=new Map();
   // Leave one page of recent signs warm for U-turns. A longer drive reuses
   // the oldest unreferenced slot before allocating more canvas/GPU storage.
-  function phoneSlot(){
+  function boardSlot(){
     if(idleBoards.size<64)return {};
     const [key,tag]=idleBoards.entries().next().value;
     idleBoards.delete(key);shopBoards.delete(key);
@@ -119,7 +142,7 @@ window.HKDetails=(()=>{
     const key=JSON.stringify([zh,vertical?'':en,bg,ink,vertical,ratioKey,trade,quiet]);
     if(shopBoards.has(key))return shopBoards.get(key);
     shopAtlas??=atlas(.75);
-    const slot=window.HKScenery?.compact?phoneSlot():null;
+    const slot=boardSlot();
     const tag=shopAtlas.add((c,w,h)=>{
       if(vertical){c.translate(w,0);c.rotate(Math.PI/2);[w,h]=[h,w];}
       const H=160,W=H*2**(ratioKey/10);
@@ -192,6 +215,7 @@ window.HKDetails=(()=>{
         geo.setAttribute('uv',new T.Float32BufferAttribute(bin.uv,2));
         if(bin.hours.length)geo.setAttribute('shopHours',new T.Float32BufferAttribute(bin.hours,2));
         if(mat.isMeshLambertMaterial)geo.computeVertexNormals();
+        if(owner)window.HKScenery?.ownGeometry?.(geo);
         const mesh=new T.Mesh(geo,mat);mesh.name='Site lettering';group.add(mesh);
       }
       bins.clear();
@@ -429,6 +453,26 @@ window.HKDetails=(()=>{
         for(let y=10.8;y<split;y+=1.13)strip(f,y,.19,.18,'#d1c9b9');
         if(i===8){
           tile(b,f,0,L*.24,4.3,9.6,.10,'#35474a');tile(b,f,L*.75,L,4.3,9.6,.10,'#35474a');
+          // Shop windows either side of the deep arcade. The interiors and
+          // exchange counters stay visible from the opposite side of Nathan Road.
+          for(const [edge,width] of [[0,L*.235],[L*.764,L*.236]]){
+            const pitch=width/4;
+            for(let j=0;j<4;j++){
+              const start=edge+j*pitch;
+              tile(b,f,start+.06,start+pitch-.06,4.4,7.81,.14,j%2?'#536962':'#2e484b');
+              tile(b,f,start,start+.066,4.42,7.86,.18,'#c8b69b');
+              tile(b,f,start+.04,start+pitch-.04,6.98,7.07,.19,'#b9a883');
+              if(j===2)continue;
+              tile(b,f,start+.11,start+pitch-.13,4.64,5.35,.21,'#a48150');
+              for(let k=0;k<4;k++){
+                const x=start+.18+(pitch-.31)*k/4;
+                tile(b,f,x,x+pitch*.15,5.35,5.86+.24*(k%2),.23,['#e0bc79','#bd7650','#709790','#cccfc2'][k]);
+              }
+              tile(b.lights,f,start+.06,start+pitch-.06,6.9,6.97,.22,'#f5d88d');
+            }
+          }
+          b.box(...f.at(L*.5,8.73,.72),L*.52,.21,1.55,'#5a4435',f.angle);
+          tile(b.lights,f,L*.24,L*.76,8.66,8.73,1.51,'#f7d697');
           for(const u of [.22,.27,.73,.78])tile(b,f,L*u,L*u+.48,4.3,9.65,.15,'#b4a797');
           sign(f,L*.50,10.1,.18,17.7,2.4,'重 慶 大 廈','CHUNGKING MANSIONS','#b9b6a9','#7c2626');
           for(const [pos,col,zh,en] of [[.1,'#902e27','找換','EXCHANGE'],[.88,'#c5a753','商場','ARCADE']])
@@ -494,14 +538,64 @@ window.HKDetails=(()=>{
               tile(b,f,xx,end,cy+.26,cy+1.35+Math.sin(i+j+k)*.42,.26,['#738351','#4f7753','#688254'][(i+j+k)%3]);}
           }
         }
-        if([19,39,59].includes(i)){
-          const cy=y+13.1,w=Math.min(L*.87,17);
-          // A planted panel with three gold monograms distinguishes MUSEA from Art Mall.
-          for(let j=0;j<15;j++)for(let k=0;k<8;k++){
-            const a=(L-w)/2+w*j/15,lo=cy-5.2+k*1.25;
-            tile(b,f,a,a+w/15+.015,lo,lo+1.26,.29+.012*((j+k)%3),['#4b6448','#596f44','#78824d','#58744e','#698450'][(j*7+k*3+Math.floor(j/2))%5]);}
-          const crest=(c,w,h)=>{lettering(c,'K 1 1',w/2,42,'bold 71px','#e6c17c',430);lettering(c,'M U S E A',w/2,99,'bold 34px','#f3d9a2',423);};
-          litSign(f,L*.5,cy,.39,w*.70,5.6,crest);
+        // The west part of edge 39 is a party wall with the Regent.
+        // Follow the exposed Victoria Dockside frontage through the corner.
+        const sea=[39,42,46,48,50,52].includes(i);
+        const start=i===39?32:0,len=L-start;
+        if((sea||i===19||i===59)&&len>5){
+          const bays=Math.max(1,Math.round(len/5.1)),pitch=len/bays;
+          const brass='#b98a51',edge='#debd83',deep='#4d3927';
+          for(let k=0;k<bays;k++){
+            const u=start+(k+.5)*pitch,r=pitch*.5;
+            tile(b,f,u-r,u+r,y+.12,y+5.4,.31,'#3c5654');
+            for(let j=-1;j<=1;j++){
+              const v=u+j*pitch*.31;
+              tile(b,f,v-pitch*.14,v+pitch*.14,y+.25,y+4.47,.35,j===0?'#345054':'#587477');
+              tile(b,f,v-pitch*.14,v+pitch*.14,y+3.63,y+3.72,.4,edge);
+              if(j!==0)tile(b.lights,f,v-pitch*.14,v+pitch*.14,y+.5,y+.62,.39,'#ffdba2');
+            }
+            for(const dir of [-1,1]){
+              const arc=t=>f.at(u+dir*r*Math.cos(t*Math.PI/2),y+2.42+2.78*Math.sin(t*Math.PI/2),.61+.68*t);
+              for(let a=0;a<5;a++)b.beam(arc(a/5),arc((a+1)/5),.18,brass);
+            }
+            b.box(...f.at(u-r,y+1.52,.64),.30,2.94,.35,brass,f.angle);
+            b.box(...f.at(u,y+5.46,.89),pitch,.42,1.85,deep,f.angle);
+            b.lights.box(...f.at(u,y+5.26,1.81),pitch,.066,.06,'#fbb768',f.angle);
+            const drop=.8+.25*Math.cos(k*2+i);
+            b.beam(f.at(u,y+5.3,1.06),f.at(u,y+5.3-drop,1.06),.057,deep);
+            b.cylinder(...f.at(u,y+5.23-drop,1.06),.18,.16,.38,edge,8);
+            b.lights.cylinder(...f.at(u,y+5.23-drop,1.06),.187,.167,.34,'#ffcf8b',8);
+          }
+          for(let j=0;j<6;j++){
+            const cy=y+5.89+j*6,d=.95+.37*Math.cos(j*1.8+i);
+            b.box(...f.at(start+len/2,cy,d*.5),len,.31,d,'#a68d67',f.angle);
+            tile(b,f,start,L,cy,cy+.78,d,'#486451');
+            b.beam(f.at(start,cy+1.14,d),f.at(L,cy+1.14,d),.083,edge);
+            for(let k=0;k<bays;k++){
+              const t=start+k*pitch;
+              b.beam(f.at(t,cy,d),f.at(t,cy+1.12,d),.078,brass);
+              for(let q=0;q<4;q++){
+                const x=t+q*pitch/4;
+                tile(b,f,x,x+pitch/4,cy-.37-.5*Math.sin(x+j*4),cy+.79,d+.05,['#406143','#617439','#77844d','#546e47'][(k+q+j)%4]);
+              }
+            }
+          }
+        }
+        if([19,46,59].includes(i)){
+          const cy=y+14.13,w=Math.min(len*.93,19),x=start+len*.5;
+          b.box(...f.at(x,cy,1.03),w,15.91,1.13,'#374a34',f.angle);
+          for(let j=0;j<20;j++)for(let k=0;k<16;k++){
+            const a=x-w/2+w*j/20,lo=cy-7.88+k*.98;
+            const patch=.5+.24*Math.cos(.74*j+.6*k)+.24*Math.sin(1.19*k-.4*j);
+            tile(b,f,a,a+w/20+.012,lo,lo+.995,1.63+.13*patch,
+              ['#345436','#446342','#59723f','#788049','#899451'][Math.floor(5*patch)]);
+          }
+          for(const d of [-1,1]){
+            b.box(...f.at(x+w*.5*d,cy,1.75),.15,16.1,.23,'#c89c5b',f.angle);
+            b.lights.box(...f.at(x+w*.5*d,cy,1.88),.05,16.1,.06,'#ecb25b',f.angle);
+          }
+          const crest=(c,w,h)=>{lettering(c,'K 1 1',w/2,42,'bold 71px','#efc477',430);lettering(c,'M U S E A',w/2,99,'bold 34px','#f3d9a2',423);};
+          litSign(f,x,cy,1.88,w*.76,5.41,crest);
         }
       });
       const tower=ring(239340),base=low(239340),end=top(239340);shell(239340,'#5c7778','#a4a696');

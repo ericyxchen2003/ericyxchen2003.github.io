@@ -1,15 +1,428 @@
 // Merge the western island shoreline and its cross-harbour road connection.
 (() => {
   const data=HKKennedyTown,north=HKNorth,map=HKMAP;
+  // Chamfer the inside corner of Peel Street / Mosque Street. Keep the
+  // drawn footprint and the swept collision boundary identical on this bend.
+  const kinHing=data.buildings.find(b=>b.id===14065267);
+  if(kinHing?.p.length===5)kinHing.p.splice(1,1,[-1939.1,1718.5],[-1938.2,1721.64],[-1934,1726.5]);
   for(const key of ['roads','buildings','parks','paths','decks','piers','excavations','barriers','water','marks','diagonals','land']){
     north[key].push(...data[key]);
   }
   for(const [key,items] of Object.entries(data.nodes))north.nodes[key].push(...items);
+  // At the Hung Hom portal the approach centrelines are 10 m apart.
+  // Match the island lane widths so the flared northbound mouth and its
+  // jamb leave space for the outside southbound lane.
+  for(const [id,w] of [[45740986,12.4],[45740459,6.3],[247846256,6.3]]){
+    north.roads.find(r=>r.id===id).w=w;
+    north.decks.find(d=>d.id===id).w=w;
+  }
+  // Join the concrete sections across sheet boundaries and changes in lane
+  // count. Only the outside walls continue through an underground fork.
+  const ends=new Map();
+  for(const r of north.roads){
+    if(!r.bore || (r.l!==-5 && r.l!==-12))continue;
+    const p=r.profile;
+    for(const i of [0,p.length-1]){
+      const [x,z]=p[i],step=i?-1:1,[u,v]=p[i+step],length=Math.hypot(u-x,v-z);
+      const key=[r.l,x,z].join();
+      if(!ends.has(key))ends.set(key,[]);
+      ends.get(key).push({r,i,step,nx:(z-v)*step/length,nz:(u-x)*step/length});
+    }
+  }
+  for(const rows of ends.values()){
+    if(rows.length!==2 && !(rows.length===3 && rows.every(e=>e.r.covered)))continue;
+    const [stem,a,b]=rows.sort((a,b)=>b.r.w-a.r.w);
+    const nx=stem.nx+(b?0:a.nx),nz=stem.nz+(b?0:a.nz),len=Math.hypot(nx,nz);
+    if(len<.5)continue;
+    const half=stem.r.w/2+.2;
+    for(const e of rows){
+      const {r,i,step}=e,p=r.profile,[x,z]=p[i];
+      (r.liningEnds??={})[i]=[nx/len,nz/len,half,(e===stem?a:stem).r.id,false];
+      if(e===stem)continue;
+      const peer=b && (e===a?b:a),span=peer?48:14;
+      if(peer){
+        const [u,v]=peer.r.profile[peer.i+peer.step];
+        const side=(u-x)*e.nx+(v-z)*e.nz>0?1:0;
+        // Both centres follow the graph node. The divider begins only
+        // once there is room for the two full half widths between them.
+        const edge=(r.w+peer.r.w)/2+.35;
+        let end=i;
+        for(let j=i+step;j>=0&&j<p.length;j+=step){
+          const [px,pz]=p[j],q=peer.r.profile;
+          if(!q.some(([ax,az],k)=>{
+            if(!k)return false;
+            const dx=q[k-1][0]-ax,dz=q[k-1][1]-az;
+            const t=Math.min(1,Math.max(0,((px-ax)*dx+(pz-az)*dz)/(dx*dx+dz*dz)));
+            return Math.hypot(ax+dx*t-px,az+dz*t-pz)<edge;
+          }))break;
+          end=j;
+        }
+        const reach=Math.hypot(p[end][0]-x,p[end][1]-z);
+        (r.forkWalls??=[]).push({side,peer:peer.r.id,lo:Math.min(i,end),hi:Math.max(i,end),
+          x,z,reach});
+      }
+      if(r.w===stem.r.w)continue;
+      r.liningWidths??=p.map(()=>r.w/2+.2);
+      for(let j=i;j>=0&&j<p.length;j+=step){
+        const t=Math.hypot(p[j][0]-x,p[j][1]-z)/span;
+        if(t>=1)break;
+        r.liningWidths[j]=half-(half-r.w/2-.2)*t;
+      }
+    }
+  }
+  // Central. Fit the driving sampler and the streamed meshes to the same
+  // landing planes. Do not change graph layers where two roads merely cross.
+  function fitCentral(){
+    const deck=id=>data.decks.find(d=>d.id==='kdt'+id);
+    const road=id=>data.roads.find(r=>r.id==='kdt'+id);
+    // Interpolate by distance around the curve rather than blending a
+    // single tangent across both ends of a short ramp.
+    function profile(id,levels){
+      const d=deck(id);
+      let length=0;
+      const chain=d.p.map(([x,z],i)=>i?length+=Math.hypot(x-d.p[i-1][0],z-d.p[i-1][1]):0);
+      d.p.forEach((p,i)=>{
+        const t=chain[i]/length,j=Math.max(1,levels.findIndex(([u])=>u>=t));
+        const [a,lo]=levels[j-1],[b,hi]=levels[j];
+        p[2]=lo+(hi-lo)*(t-a)/(b-a);
+      });
+      delete d.landings;
+      delete d.fans;
+    }
+    function join(ids,...plane){
+      for(const id of ids)(deck(id).fans??=[]).push(plane);
+    }
+    // The two 3 m ramp meshes flare to meet a 6.1 m carriageway. Keep
+    // the flared edges on the surveyed deck instead of ground + 4.4.
+    for(const id of [1536223981,1561367040])deck(id).liningHalfWidth=6;
+    // The Rumsey split flares beyond the narrow ramp's original bounds.
+    // A height query on the shoulder used to fall back to ground + 8.8 m.
+    for(const id of [1121626370,1121626372])deck(id).liningHalfWidth=9;
+    deck(1121626372).landings=[];
+    join([160554420,1121626366,1121626370,1121626372,1121626368,1121626367,1121626369,664762490],
+      -1458,974,12.15,-.090,-.087,16,35);
+    join([1121626372,1121626368,1121626367],
+      -1436.6,974.1,10.23,-.0834,.055,3.5,9);
+    // Keep the main span above the ground slip. Ease its climb over the
+    // entire next block instead of climbing at the edge of the fork.
+    const main=deck(664762490);
+    main.landings=main.landings.slice(0,1);
+    main.fans=[];
+    for(const p of main.p){
+      const t=(p[0]+1441.2)/68.6;
+      p[2]=12.36+.143*t+1.46*Math.sin(Math.PI*t);
+    }
+    join([1121626370,1121626369,664762490],-1441.2,966.4,12.36,.067,-.124,4.8,11);
+    // Separate the decks over Kennedy Road and Tramway Lane.
+    join([31821616,492673700,722645931,28110765,84832500],-1306,2123,65.64,-.065,.016,14,37);
+    profile(42255288,[[0,36.211],[.37,39.98],[.52,40.1],[.83,38.32],[1,38.4]]);
+    profile(494518834,[[0,28.199],[1,38.4]]);
+    profile(495249764,[[0,38.4],[1,40.103]]);
+    join([42255288,494518834,495249764],-1087.7,2040.1,38.4,-.133,-.137,9,18);
+    join([31821617],-1309.6,2121.3,61.542,.01,.067,4,16);
+    deck(31821617).finalTies=[[-1309.6,2121.3,0,0,0,true,2,6]];
+    for(const id of [85392422,156335556])deck(id).finalTies=[[-1698.2,2274.3,0,0,0,true,2.6,10.5]];
+    // Re-seat pier caps on the corrected spans, including the Harcourt merge.
+    const fits=new Map([160554420,664762490,28110765,84832500,722645931,85243294,148784057]
+      .map(id=>[deck(id).id,deck(id).l]));
+    for(const pier of data.piers)if(fits.has(pier[5]))pier[6]=fits.get(pier[5]);
+    for(const id of [148784057,85243299])deck(id).liningHalfWidth=6;
+    profile(148784057,[[0,11.949],[.47,12.1],[.82,9.05],[1,10.267]]);
+    profile(85243299,[[0,5.724],[1,10.267]]);
+    join([148784057,85243299,88822725,85243294],-697,1766,9.74,-.049,.055,10,24);
+    join([25604861,89063267,89063273],-1627.2,2016.8,111.79,-.04,-.028,7,18);
+    join([42257929,31821593],-1156.7,2066,44.68,-.094,.05,8,19);
+    // Two short spans of the open slip road merge with surface traffic.
+    // Ease the pavement up to the bank before the inner barrier terminates.
+    const slip=road(863275810);
+    slip.tunnelPavement=true;
+    slip.sharedWalls=slip.profile.map(([x])=>x> -1239?1:0);
+    deck(863275810).groundRamp=[-1258.4,1008.6,.91,.415,1,31,6.042];
+    // Remove the hump in the covered section directly under Man Po Street.
+    const bore=road(288198074);
+    for(const p of bore.profile){
+      const t=p[0]+1171.1;
+      if(t>0&&t<140)p[2]=Math.min(p[2],Math.max(4.299-.133*t,-2.81));
+    }
+    deck(288198074).p=bore.profile;
+  }
+  fitCentral();
+
+  // Admiralty. The north edge of the Fenwick down ramp runs parallel to
+  // Harcourt Road. Taper its shoulder before the neighbouring lane merges.
+  function fitAdmiralty(){
+    const deck=id=>data.decks.find(d=>d.id==='kdt'+id);
+    const road=id=>data.roads.find(r=>r.id==='kdt'+id);
+    // Keep both two-lane carriageways on separate centrelines. Move
+    // both copies of the intervening node together, retaining connectivity.
+    for(const id of [148784054,1115566107])for(const p of road(id).p){
+      if(p[0]===-289.1)p[1]=1819.2;
+      if(p[0]===-267.7)p[1]=1817;
+    }
+    const ramp=deck(26321402);
+    ramp.p.forEach(([x],i)=>{
+      const t=Math.max(0,Math.min(1,(-x-241)/21));
+      ramp.edges[i][1]=Math.min(ramp.edges[i][1],3.36-.32*t);
+    });
+    road(26321402).thinRailSide=1;
+    // Follow the whole width of the bank at the Pacific Place and
+    // Justice Drive landings, including the triangular end infill.
+    for(const [id,x,z,span] of [[741272370,-402.1,2116,4],[41498855,-410.2,2121.6,3],[26434815,-330.3,1967,3]]){
+      deck(id).finalTies=[[x,z,0,0,0,true,span,9]];
+    }
+    // The two directions meet at a tight bend near the Conrad.
+    road(41499017).thinRailSide=1;
+    // Three lanes taper into two under the northern end of Tamar Park.
+    const mouth=road(142227296);
+    mouth.liningWidths=mouth.profile.map(([x])=>3.25+1.65*Math.max(0,Math.min(1,(-x-423)/19)));
+    deck(142227296).liningHalfWidth=4.91;
+  }
+  fitAdmiralty();
+
+  function fitWanChai(){
+    const deck=id=>data.decks.find(d=>d.id==='kdt'+id);
+    const road=id=>data.roads.find(r=>r.id==='kdt'+id);
+    // Carry the covered bypass below Expo Drive. Both the crown and the
+    // road sampler use this profile. Preserve the two junction elevations.
+    for(const id of [661231106,539181194,661231105]){
+      const r=road(id);
+      for(const p of r.profile){
+        const x=p[0];
+        if(x< -70||x>105&&id===661231106)continue;
+        p[2]=Math.min(p[2],id===661231105?Math.max(-4.18,3.245-.273*(147.4-x)):-4.18);
+      }
+      deck(id).p=r.profile;
+    }
+    // Widen the shared fork before separating the ramp from the surface lane.
+    const slip=road(1224451697);
+    slip.sharedWalls=slip.profile.map(([x])=>x>=201?2:0);
+    // Use a common landing plane through the three diverging edges.
+    for(const id of [87148772,485146377,1194693257,1194693258]){
+      (deck(id).fans??=[]).push([1065.5,1562.3,7.6243,-.0999,-.00438,9,16]);
+      deck(id).liningHalfWidth=10;
+    }
+    // Centre the Arsenal ramp between the adjacent street and the verge.
+    // Keep the deck, graph and lamp placement on the same alignment.
+    const offset=x=>1.27*Math.max(0,Math.min(1,(x-88.1)/38.7,(168.9-x)/19.7));
+    for(const p of [...road(963983493).p,...deck(963983493).p])p[1]+=offset(p[0]);
+    for(const p of data.piers)if(p[5]==='kdt963983493')p[1]+=offset(p[0]);
+    road(963983493).thinRailSide=-1;
+    for(const [i,p] of slip.profile.entries()){
+      if(i>3)break;
+      const target=5.688-(221.3-p[0])*.014;
+      p[2]=Math.max(p[2],target-Math.max(i-2,0)*.18);
+    }
+    deck(1224451697).p=slip.profile;
+  }
+  fitWanChai();
+
+  function fitEastPoint(){
+    const deck=id=>data.decks.find(d=>d.id==='kdt'+id);
+    // The two slip roads share pavement before Gloucester Road widens.
+    for(const id of [1194686500,1194686501,491902600]){
+      const d=deck(id);
+      (d.fans??=[]).push([1226.1,1556.3,7.1038,-.126,-.022,...(id===491902600?[6,15]:[25,31])]);
+      d.liningHalfWidth=10;
+    }
+    // Follow the full width of the approach to the Canal Road flyover.
+    deck(462275984).liningHalfWidth=6;
+    // The final part of the Canal Road East slip lies flush with the street.
+    // Only the raised portion is an overhead obstruction.
+    const slip=deck(1389361406);
+    slip.flushFromZ=1939;
+  }
+  fitEastPoint();
+
+  // Leave space for the swept rear corner on the acute Yik Kwan turn.
+  // Cut the same small bevel in the rendered and collision footprints.
+  const kanHouse=data.buildings.find(b=>b.id===14179752&&!b.foundation);
+  kanHouse.p.splice(0,1,[2471.8,2131.25],[2465.2,2130.24],[2460.5,2128.84]);
+
+  // Set back the joined shophouse corners opposite Brown Street together.
+  for(const id of [14179126,14179127,14179124]){
+    for(const p of data.buildings.find(b=>b.id===id&&!b.foundation).p){
+      if(p[1]===1983.75||p[1]===1981.6){p[0]+=.54;p[1]+=.9;}
+    }
+  }
+  // The narrow Tai Tam Reservoir Road bridge was baked into the ground
+  // survey. Restore the cutting below it, tapering before both abutments.
+  const gapAxis=z=>2396.1+(z-4310.3)*(z<4310.3?5.1/29.3:.7/7.5);
+  // Align six interior columns of the existing 5 m terrain mesh with the
+  // two kerbs and banks. The original spacing spans most of a carriageway.
+  const offsets=[-6.3,-4.45,-3.24,3.12,3.9,6.4];
+  data.terrain.gapVertex=(x,z)=>gapAxis(z)+(offsets[(x-2385)/5]??(x-gapAxis(z)));
+  data.terrain.gapCutting=(x,z,y)=>{
+    const axis=gapAxis(z);
+    const dx=x-axis;
+    const smooth=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
+    const w=smooth((z-4274)/12)*smooth((4336-z)/12)*smooth((dx>0?3.84-dx:4.45+dx)/(dx>0?.7:1.18));
+    return y+(198.34+.012*(z-4307)+.016*dx-y)*w;
+  };
+  // Ease the shallow V at the western approach to Wong Nai Chung Gap Road.
+  // End the blend before the bank of the elevated section.
+  data.terrain.valleyApproach=(x,z,y)=>{
+    const dx=x-1665.5,dz=z-3639.5;
+    const w=Math.max(0,1-dx*dx/100-dz*dz/49);
+    return y+.24*w*w;
+  };
+  // Ka Ning Path lands at ground level. The Tai Hang fork shares a
+  // shallow plane until clear of the road below (Tung Lo Wan Road).
+  const fork=[2065.3,1930.3,15.54,.043,-.034,false,7,11];
+  data.terrain.taiHangFork=(x,z,y)=>{
+    const [ox,oz,h,gx,gz]=fork;
+    const w=Math.max(0,Math.min(1,(x-2045)/11,(2081-x)/10,(z-1920)/6,(1947-z)/10));
+    return y+w*w*(3-2*w)*(h+gx*(x-ox)+gz*(z-oz)-y);
+  };
+  for(const [id,tie] of [[291210204,fork],[182195246,[1918.5,1948.3,0,0,0,true,8,11]]]){
+    data.decks.find(d=>d.id==='kdt'+id).finalTies=[tie];
+    data.roads.find(r=>r.osm===id).surveyMesh=true;
+  }
+
+  // Hing Fat Street passes UNDER the slip. Terrain samples had captured
+  // the upper pavement for both, burying the short covered carriageway.
+  const lowerStreet=data.roads.find(r=>r.osm===1051575046);
+  const slip=data.roads.find(r=>r.osm===1051575043);
+  slip.l=1;
+  slip.surveyMesh=true;
+  const next=data.decks.find(d=>d.id==='kdt46765759');
+  const bridge={id:slip.id,l:1,w:slip.w,bank:[true,false],p:[]};
+  // Ease into the crest from both landings, sampling the vertical curve
+  // between the sparse plan vertices used by the routing graph.
+  function station(x,z){
+    const t=z>1009.4?(z-1009.4)/14.3:(1009.4-z)/21.2;
+    const bank=z>1009.4?9:next.p[0][2];
+    bridge.p.push([x,z,9.86+(bank-9.86)*t*t*(3-2*t)]);
+  }
+  for(let i=1;i<slip.p.length;i++){
+    const [x,z]=slip.p[i-1],[u,v]=slip.p[i],n=Math.ceil((z-v)/1.3);
+    for(let j=0;j<n;j++)station(x+(u-x)*j/n,z+(v-z)*j/n);
+  }
+  station(...slip.p.at(-1));
+  north.decks.push(bridge);
+  data.decks.push(bridge);
+  for(const p of lowerStreet.profile)p[2]=3.65;
+  data.decks.find(d=>d.id===lowerStreet.id).p=lowerStreet.profile;
+  data.terrain.hingFatApproach=(x,z,y)=>{
+    // Follow the street east to the bend. Fade out before the next deck.
+    const axis=x<1964?1008.7-.134*(x-1964):x<1972?1008.7:1008.7+Math.max(0,x-1973)*1.02;
+    const side=Math.max(0,Math.abs(z-axis)-(x<1972?4.7:7.2));
+    const t=Math.max(0,Math.min(1,(x-1933)/14,(2019-x)/21,1-side/8));
+    return y+t*t*(3-2*t)*Math.min(0,3.65+.131*Math.max(0,x-1964)-y);
+  };
+  // The small Yue Wong shrine stands on a raised terrace on Electric Road.
+  const yue=data.buildings.find(b=>b.id===14078934&&!b.foundation);
+  yue.top+=6.4-yue.basePD;
+  yue.basePD=6.4;
+
+  // Smithfield passes beneath Pok Fu Lam Road. The old hillside grid put
+  // the two road surfaces almost level and used older portal elevations for
+  // the concrete. Give the two bores one continuous pavement/lining profile.
+  for(const [id,westY] of [['kdt26723740',85.903],['kdt52138879',85.4084]]){
+    const r=data.roads.find(r=>r.id===id),d=data.decks.find(d=>d.id===id);
+    const p=r.profile[0][0]<r.profile.at(-1)[0]?r.profile:r.profile.slice().reverse();
+    let s=0;
+    const chain=p.map(([x,z],i)=>i?s+=Math.hypot(x-p[i-1][0],z-p[i-1][1]):0);
+    // Hold the grade low beneath the five lanes, then ease onto the climb.
+    const run=t=>t<=22?0:t<42?(t-22)**2/40:t-32;
+    const length=chain.at(-1),rise=(p.at(-1)[2]-westY-.058*length)/run(length);
+    p.forEach((a,i)=>a[2]=westY+.058*chain[i]+rise*run(chain[i]));
+    d.p=r.profile;
+    r.tunnelPavement=true;
+    r.litFixtures=true;
+  }
+  // At the fork each verge meets the bank at a different station.
+  // Continue the deck planes over the splayed ends without lifting Peak Road.
+  data.terrain.kellettLanding=function(x,z,y){
+    function ramp(v){return Math.min(1,Math.max(0,v));}
+    if(z<3240){
+      const d=.336*(x+1835.9)+.942*(z-3229.5);
+      const f=ramp((3236-z)/3)*ramp((z-3226)/3)*ramp((x+1840)/3)*ramp((-1828-x)/3);
+      return y+f*(429.35+.085*Math.max(0,d)-y);
+    }
+    if(z>3253){
+      const d=.227*(x+1841.5)-.974*(z-3271.5);
+      const t=ramp((z-3253)/12);
+      const f=t*t*(3-2*t)*ramp((3276-z)/4)*ramp((x+1853)/9)*ramp((-1841+Math.max(0,z-3261)*.59-x)/1.94);
+      return y+f*(426.94+.223*Math.min(6.7,Math.max(0,d))-y);
+    }
+    return y;
+  };
+  data.terrain.fitSummits=function(values){
+    const {x,z,nx,step}=this;
+    for(const [cx,cz,rise,r] of [[-3474,2639,15,68],[-3597,1791,3,32],[-2529,2211,5,42],[-2205,3800,5,45],[-4652,2109,2,18]]){
+      const m=Math.round((cx-x)/step),n=Math.round((cz-z)/step),w=Math.ceil(r/step);
+      for(let a=m-w;a<=m+w;a++)for(let b=n-w;b<=n+w;b++){
+        const t=Math.hypot(x+a*step-cx,z+b*step-cz)/r;
+        if(t<1)values[a+b*nx]+=Math.round(50*rise*(1+Math.cos(Math.PI*t)));
+      }
+    }
+  };
+  // Level only the footprints of the freestanding viewing structures.
+  data.terrain.fitPavilions=function(values){
+    const {x,z,nx,step}=this;
+    for(const [cx,cz,r,y] of [[-3477,2640,8,493.95],[-1982,2773,8,399.5],[-2744,2435,15,512.5],
+        [-2315,2560,9,432.4],[-2686,2416,5,507],[-2629,2428,5,500.5],[-3517,2010,9,308.3]]){
+      const m=Math.round((cx-x)/step),n=Math.round((cz-z)/step),w=Math.ceil((r+11)/step);
+      for(let a=m-w;a<=m+w;a++)for(let b=n-w;b<=n+w;b++){
+        const i=a+b*nx;
+        const t=Math.min(1,Math.max(0,(Math.hypot(x+a*step-cx,z+b*step-cz)-r)/11));
+        values[i]=Math.round(y*100+(values[i]-y*100)*t*t*(3-2*t));
+      }
+    }
+  };
+  data.terrain.fitCentral=function(values){
+    // The bank of Kennedy Road meets its deck on a skew. Continue the
+    // approach gradient under all four wheels, not only along the axis.
+    const {x,z,nx,step}=this;
+    // Take the
+    // sharp trough out of the short turn off Queensway.
+    for(const [cx,cz,r,y0,gx,gz] of [[441,1714,8,4.98,0,0],[-329,1974,8,7.54,.054,.004]]){
+      const m=Math.round((cx-x)/step),n=Math.round((cz-z)/step),w=Math.ceil(r/step);
+      for(let a=m-w;a<=m+w;a++)for(let b=n-w;b<=n+w;b++){
+        const dx=x+a*step-cx,dz=z+b*step-cz,i=a+b*nx;
+        const u=Math.min(1,Math.max(0,2-2*Math.hypot(dx,dz)/r));
+        values[i]=Math.round(values[i]*(1-u)+100*(y0+dx*gx+dz*gz)*u);
+      }
+    }
+    // Ease the tight hairpin where May Road returns to Old Peak Road.
+    const l=Math.round((-1698-x)/step),r=Math.round((2272-z)/step);
+    for(let a=l-4;a<=l+4;a++)for(let b=r-4;b<=r+4;b++){
+      const dx=x+a*step+1698,dz=z+b*step-2272,k=a+b*nx;
+      const t=Math.min(1,Math.max(0,(10-Math.hypot(dx,dz))/5));
+      values[k]=Math.round(values[k]*(1-t)+(14070-5*dx+5*dz)*t);
+    }
+    const i=Math.round((-1309.6-x)/step),j=Math.round((2121.3-z)/step);
+    for(let a=i-5;a<=i+5;a++)for(let b=j-5;b<=j+5;b++){
+      const dx=x+a*step+1309.6,dz=z+b*step-2121.3,k=a+b*nx;
+      const t=Math.min(1,Math.max(0,(12-Math.hypot(dx,dz))/6));
+      values[k]=Math.round(values[k]*(1-t)+(6154-4*dx-11*dz)*t);
+    }
+  };
+  data.terrain.fitSmithfield=function(values){
+    const {x,z,nx,step}=this;
+    const ramp=t=>Math.max(0,Math.min(1,t));
+    for(let j=Math.ceil((1860-z)/step);z+j*step<1975;j++){
+      const b=z+j*step,along=ramp((b-1860)/38)*ramp((1975-b)/30);
+      for(let i=Math.ceil((-4025-x)/step);x+i*step< -3975;i++){
+        const a=x+i*step,u=a+4006+.123*(b-1915);
+        const t=along*ramp((a+4025)/5)*ramp((34-u)/15);
+        const k=i+j*nx;
+        const desired=9460+4.9*(b-1920);
+        values[k]=Math.round(values[k]+t*Math.max(0,desired-values[k]));
+      }
+    }
+  };
   map.terrain.kennedyTown=data.terrain;
   const previousBottom=north.bounds[3],previousOutside=map.outsideExtension;
   north.bounds=[...north.bounds.slice(0,3),Math.max(previousBottom,data.bounds[3])];
   const [left,top,right,bottom]=data.bounds;
-  data.onIsland=(x,z)=>x>=left&&x<=right&&z>=top&&z<=bottom;
+  data.onIsland=(x,z)=>x>=left&&x<=right&&z>=(x>1900?420:x>40?1000:top)&&z<=bottom;
+  // The eastbound motorway ends beyond the last exit. This player-only
+  // return point is never an edge in the routing or traffic graph.
+  map.boundaryReturn={
+    approaches:new Set([664374785,706932463,909080864,909080872,909080873,909080876,909080890,909080891,909080892]),
+    layer:1, x:2409, z:487, road:'kdt909080889', radius:115
+  };
   const yards=data.restrictedYards.map(ring=>{
     const xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1]);
     return {ring,w:Math.min(...xs),e:Math.max(...xs),n:Math.min(...zs),s:Math.max(...zs)};

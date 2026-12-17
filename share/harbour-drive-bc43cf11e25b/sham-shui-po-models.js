@@ -34,12 +34,15 @@ window.HKShamShuiPoModels=(()=>{
       return distance+(1-facing)*16+Math.max(0,4-f.w)*3;};
     return fs.reduce((best,f)=>score(f)<score(best)?f:best);
   }
+  function mainFace(fs,id){
+    const spec=specs.get(id),minFront=id===4264423?14:spec.kind==='twins'?8:0;
+    const broad=minFront?fs.filter(f=>f.w>minFront):[];
+    return front(broad.length?broad:fs,spec.x,spec.z);
+  }
   function render(b,m,lit,signs,detail){
     const spec=specs.get(b.id),{kind,wall,trim}=spec;
     const p=b.p,lo=b.basePD,hi=b.top,h=hi-lo,fs=faces(p);
-    const minFront=b.id===4264423?14:kind==='twins'?8:0;
-    const broad=minFront?fs.filter(f=>f.w>minFront):[];
-    const main=front(broad.length?broad:fs,spec.x,spec.z);
+    const main=mainFace(fs,b.id);
     const paint=(f,u,y,w,hh,d,col)=>m?.quad(...rect(f,u,y,w,hh,d),col);
     const glow=(f,u,y,w,hh,d,col)=>lit?.litPanel(f.at,u,y,d,w,hh,col);
     function plaque(f,u,y,w,tc,en,bg){
@@ -158,7 +161,7 @@ window.HKShamShuiPoModels=(()=>{
       const towerW=2.8*r,bottom=lo+h*.36;
       paint(main,0,(hi+bottom)/2,towerW,hi-bottom,.17,trim);
       for(const side of [-1,1])paint(main,side*towerW*.49,(hi+bottom)/2,.13,hi-bottom,.18,'#ddbea6');
-      plaque(main,0,y-2.25*r,towerW*.92,'嘉頓','GARDEN','#98372e');
+
       for(let k=0;k<32;k++){
         const a=k*Math.PI/16,c=(k+1)*Math.PI/16;
         const dial=t=>main.at(r*Math.cos(t),y+r*Math.sin(t),.22);
@@ -187,20 +190,7 @@ window.HKShamShuiPoModels=(()=>{
       }
       return;
     }
-    if(kind==='computer'){
-      const upper=front(fs,-865,-4029);
-      for(const [f,y,zh,en,c] of [[main,lo+3.4,spec.tc,spec.en,'#987231'],[upper,lo+5.5,'高登電腦中心','GOLDEN COMPUTER CENTRE','#a84c34']]){
-        if(detail&&f.w>8)for(let u=-f.w*.45;u<f.w*.43;u+=4){
-          paint(f,u,lo+1.46,3.72,2.75,.12,'#35464a');
-          paint(f,u,lo+1.52,3.35,2.02,.14,'#738b8a');
-          for(let j=-1;j<2;j++)paint(f,u+j*.9,lo+1.39,.70,.49,.16,j?'#40515b':'#8eaaa8');
-          paint(f,u,lo+2.97,3.6,.44,.17,'#9d8161');
-        }
-        paint(f,0,lo+1.48,Math.min(6,f.w*.73),2.9,.18,'#35494f');
-        for(const side of [-1,1])paint(f,side*.58,lo+1.50,.08,2.70,.21,'#acbab2');
-        plaque(f,0,y,Math.min(16,f.w*.92),zh,en,c);
-      }return;
-    }
+    if(kind==='computer')return;
     if(kind==='dragon'&&b.id===4264423&&h>20&&Math.max(...fs.map(f=>f.w))>20){
       // The short outer faces trace the bowed glass atrium on Yen Chow Street.
       for(const f of fs){
@@ -242,12 +232,12 @@ window.HKShamShuiPoModels=(()=>{
         }
       }
     }
-    if(spec.tc&&main.w>3&&(kind!=='dragon'||b.id===4264423)&&(!['dragon','jade'].includes(kind)||main.w>12)){
+    if(spec.tc&&!['police','market','court','clinic','bakery'].includes(kind)&&main.w>3&&(kind!=='dragon'||b.id===4264423)&&(!['dragon','jade'].includes(kind)||main.w>12)){
       plaque(main,0,lo+Math.min(h*.65,kind==='bakery'?10:4.6),Math.min(main.w*.84,18),spec.tc,spec.en,trim);
     }
   }
   function model(b,g,signs,detail){const m=shell(specs.get(b.id).tc||'騎樓',g);render(b,m,null,signs,detail);m.finish();}
-  return {replaces,
+  return {replaces,render,mainFace,specs,
     building(b,props,signs,height,g){if(replaces(b)){model(b,g,signs,true);render(b,null,props,null,true);}},
     distant(b,batch,g){if(!replaces(b))return false;model(b,g,null,false);return true;},
     lights(b,lit){if(replaces(b))render(b,null,lit,null,false);}

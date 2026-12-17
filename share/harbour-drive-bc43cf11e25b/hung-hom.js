@@ -21,6 +21,78 @@
       d.westJoin={x:seam,dzDx:(b[1]-a[1])/(b[0]-a[0]),blend:Math.min(8,Math.abs(far[0]-seam)),oldId:peer.id,oldLayer:peer.l};
     }
   }
+  // Preserve the two inside wheel tracks where the median narrows over
+  // Chatham Road North and on Fat Kwong Street Flyover. Both carriageways
+  // have room for these widths without moving the surveyed centrelines.
+  for(const d of east.decks){
+    if(!d.edges)continue;
+    if(d.id==='hh45241820'||d.id==='hh225231463'){
+      for(const e of d.edges)e[0]=Math.max(e[0],3.06);
+    }
+    if(d.id==='hh1518755736'||d.id==='hh1518755737'){
+      for(const e of d.edges)e[1]=Math.max(e[1],1.58);
+    }
+  }
+
+  // Reconcile the 5 m terrain grid with the kerbs at the bridge bearings.
+  // Keep the lower road low enough for traffic under Fat Kwong Street.
+  east.terrain.fitApproaches=values=>{
+    const {x,z,step,nx}=east.terrain;
+    function plane(cx,cz,y,gx,gz,inner,outer,nxAxis=1,nzAxis=0,stretch=1,back=-Infinity){
+      for(let j=Math.floor((cz-outer-z)/step);j<=(cz+outer-z)/step;j++){
+        for(let i=Math.floor((cx-outer-x)/step);i<=(cx+outer-x)/step;i++){
+          const dx=x+i*step-cx,dz=z+j*step-cz,k=j*nx+i;
+          if(dx+dz<back)continue; // Stop at the diagonal grid edge above Chatham Road North.
+          const dist=Math.hypot(dx*nxAxis+dz*nzAxis,(dz*nxAxis-dx*nzAxis)*stretch);
+          const t=Math.max(0,Math.min(1,(outer-dist)/(outer-inner)));
+          values[k]+=Math.round((100*(y+gx*dx+gz*dz)-values[k])*t*t*(3-2*t));
+        }
+      }
+    }
+    plane(1531,-1542,9.81,.02,-.03,10,18);
+    plane(1538,-1534.5,14.46,-.012,-.012,2.85,16,.725,.689,.31,-4);
+    plane(1507.4,-1563.6,19.35,-.098,-.098,6,13);
+    plane(1605,-1464,14.29,-.025,-.065,5,14);
+    plane(1998,-1426,9.4,-.019,.02,4,9,1,0,.61);
+    plane(1689.2,-681.3,7.83,-.069,.093,7,14);
+  };
+  const detailed=new Set();
+  for(const d of east.decks){
+    if(d.l<=0)continue;
+    // Fit the short slip roads to the same plane as the through lanes.
+    // Exclude the lower slip under the junction and the high spans over it.
+    if(d.p.some(([x,z,h])=>h>12&&h<25&&Math.hypot(x-1464,z+688)<54)&&
+       !['hh101558260','hh33613816','hh85404040','hh1384347585'].includes(d.id)){
+      d.landings=[[1464,-688,19.58,.026,.024,26,59,true]];
+    }
+    if(d.id==='hh85404040'||d.id==='hh1384347585'){
+      // Hung Lai Road falls away from the common landing, reaching grade to the north.
+      const start=d.id==='hh85404040'?0:Math.hypot(1467.9-1450.8,725.9-695.1);
+      for(const p of d.p){
+        const s=start+Math.hypot(p[0]-d.p[0][0],p[1]-d.p[0][1]);
+        p[2]=19.0664-.138*Math.max(0,s-6);
+      }
+      d.landings=[[1450.8,-695.1,19.0664,.026,.024,4,11,true]];
+    }
+    if(d.id==='hh1237546163'||d.id==='hh757842002')
+      d.landings=[[1471.2,-856.2,20.062,0,.025,24,43,true]];
+    if(['hh891843005','hh1207652538','hh1384717388'].includes(d.id))
+      d.landings=[[1685.9,-676.2,8.516,-.069,.093,10,26,true]];
+    // Tie each end to the *local* sloping foot of the ramp.
+    if(d.id==='hh45729482')d.landings=[[1538,-1534.5,14.44,-.084,-.084,8,23]];
+    if(d.id==='hh754570575')d.finalTies=[[1989.9,-1208.5,0,0,0,true,2,11]];
+    if(d.id==='hh225231463'){
+      d.landings=[[1594.1,-1643.5,14.31,.061,-.119,34,78]];
+      d.finalTies=[[1594.1,-1643.5,0,0,0,true,0,2.5]];
+    }
+    if(d.finalTies||['hh45729482','hh1518755736','hh1518755737'].includes(d.id))detailed.add(d.id);
+  }
+
+  for(const r of east.roads)if(detailed.has(r.id))r.surveyMesh=true;
+  // Match the bearings to the fitted carriageways, retaining the column centres.
+  const caps=new Map([['1465.83,-684.27',19.72],['1412.71,-683.82',20.97],['1473.13,-834.29',20.61],
+    ['1451.03,-674.93',19.56],['1622.94,-1450.43',16.5]]);
+  for(const p of east.piers)p[2]=caps.get(p[0]+','+p[1])??p[2];
   const replaced=new Set(east.seamBuildingIds);
   map.buildings=map.buildings.filter(b=>!replaced.has(b.id));
   north.buildings=north.buildings.filter(b=>!replaced.has(b.id)).concat(east.buildings);

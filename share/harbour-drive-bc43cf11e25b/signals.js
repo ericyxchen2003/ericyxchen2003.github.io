@@ -7,7 +7,7 @@
   const cell = (x, z) => Math.floor(x / 28) + "/" + Math.floor(z / 28);
   const dot = (a, b) => a.dx * b.dx + a.dz * b.dz;
   const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
-  const reach = 120;
+  const reach = 120, corridorMargin = .65;
   const redAmberSeconds = 1.5, greenSeconds = 18, amberSeconds = 3;
   const greenEnd = redAmberSeconds + greenSeconds, amberEnd = greenEnd + amberSeconds;
 
@@ -131,7 +131,7 @@
           const span = Math.min(along,reach-covered);
           if (span>.06) {
             const a = point(edgeBack,along-span), b = point(edgeBack,along);
-            const half=edgeBack.width/2+.65;
+            const half=edgeBack.width/2+corridorMargin;
             const segment = { a,b,dx:edgeBack.dx,dz:edgeBack.dz,len:span,downstream:covered,half,h };
             for(let x=Math.floor((Math.min(a[0],b[0])-half-1)/28);x<=Math.floor((Math.max(a[0],b[0])+half+1)/28);x++) {
               for(let z=Math.floor((Math.min(a[1],b[1])-half-1)/28);z<=Math.floor((Math.max(a[1],b[1])+half+1)/28);z++) {
@@ -179,7 +179,7 @@
     }
     function approach(x,z,yaw,range=72) {
       const fx=Math.sin(yaw), fz=-Math.cos(yaw);
-      let best=null, score=Infinity;
+      let best=null, score=Infinity, inLane=false;
       for (const s of corridors.get(cell(x,z))||[]) {
         const vx=x-s.a[0], vz=z-s.a[1], heading=fx*s.dx+fz*s.dz;
         if (heading<.68) continue;
@@ -191,7 +191,14 @@
         // extended line far upstream. Check the half-plane only near the line.
         if(distance<14 && (x-h.x)*h.dx+(z-h.z)*h.dz>=0) continue;
         const rank=distance+.22*lateral+2*(1-heading);
-        if(rank<score){best={head:h,distance};score=rank;}
+        // Stop bars can be abreast, e.g. Boundary Street and its left slip.
+        // A nearby slip's tolerance must not override the actual through lane.
+        const inside=lateral<=s.half-corridorMargin;
+        const parallel=best&&h.group===best.head.group&&h.stage===best.head.stage&&
+          dot(h,best.head)>.9&&Math.abs(distance-best.distance)<3;
+        if(parallel&&inside!==inLane ? inside : rank<score){
+          best={head:h,distance};score=rank;inLane=inside;
+        }
       }
       if(best){const [phase,secondsLeft]=timing(best.head);best.phase=phase;best.secondsLeft=secondsLeft;}
       return best;

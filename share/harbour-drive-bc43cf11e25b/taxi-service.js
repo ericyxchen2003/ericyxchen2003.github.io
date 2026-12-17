@@ -4,17 +4,23 @@ window.HKTaxiService=(()=>{
   const stopped=.12;
   const daytime={mean:10,max:20},overnight={mean:20,max:40};
   const luggageRate=600; // HK cents per piece, separate from the meter.
-  const westernToll=2500,returnSurcharge=2500;
+  const harbourToll=2500,returnSurcharge=2500;
   const ordinaryCrossHarbourChance=.10;
-  function westernTollPoints(map){
+  function crossingName(route){
+    const layer=route?.layers.find(l=>l===-5||l===-7);
+    return layer===-5?'紅隧':layer===-7?'西隧':'';
+  }
+  function harbourTollPoints(map){
     const points=[];
-    // Incoming carriageways at the Kowloon (southbound) and Island
-    // (northbound) portals. The signs and the detector share these lines.
-    for(const id of ['k1195057118','kdt1195057157']){
+    // WHC charges on approach. Both CHT readers are on the Hung Hom side,
+    // between the tube and the interchange, one per direction.
+    for(const id of ['k1195057118','kdt1195057157',247846256,45740986]){
       const road=map.roads.find(r=>r.id===id);
       if(!road)continue;
-      const [a,b]=road.p,dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz);
-      points.push({road,x:(a[0]+b[0])/2,z:(a[1]+b[1])/2,dx:dx/length,dz:dz/length});
+      // Keep the whole gantry clear of the roof and the layer transition.
+      const i=road.l===-5?Math.floor((road.p.length-1)/2):0;
+      const a=road.p[i],b=road.p[i+1],dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz);
+      points.push({road,name:road.l===-5?'紅隧':'西隧',x:(a[0]+b[0])/2,z:(a[1]+b[1])/2,dx:dx/length,dz:dz/length});
     }
     return points;
   }
@@ -47,13 +53,21 @@ window.HKTaxiService=(()=>{
         en:en+(crossHarbour?' · Cross-harbour Taxi Stand':' · Taxi Stand'),crossHarbour,x,z,anchor,yaw,side,offset,
         layer:s.layer,parking:{x,z,yaw,layer:s.layer}});
     }
+    // A curated forecourt supersedes the generic nearest ground-floor frontage.
+    const curated=id=>/^(hill-|ml-|soho-|tps-|wc-|ep-|cb-|wx-|th-|hv-|jl-)/.test(id)||id.startsWith('adm-')||id.startsWith('cen-')||id.startsWith('sw-')||id.startsWith('syp-')||id.startsWith('kdt-')||id.startsWith('we-')||id.startsWith('ncw-')||id.startsWith('tws-')||id.startsWith('dh-')||id.startsWith('spk-')||id.startsWith('wts-')||id.startsWith('lf-')||id.startsWith('kh-')||id.startsWith('kw-')||id.startsWith('kai-')||id.startsWith('hmt-')||id.startsWith('tkw-')||id.startsWith('hhr-')||id.startsWith('kc-')||id.startsWith('kt-');
+    for(const p of sim.places||[])if(curated(p.id)){
+      seen.add(p.name);
+      if(p.id==='syp-magistracy')seen.add('西區裁判法院');
+    }
+    const districtDoors={...window.HKKowloonElevenGuide?.arrivals,...window.HKWongTaiSinGuide?.arrivals,...window.HKLokFuGuide?.arrivals};
     for(const b of map.buildings){
       const name=(b.n||b.en||'').trim();
       if(b.foundation||!b.p?.length||!name||seen.has(name)||/^(第?[\dA-Z]+[座號]?|BLOCK\s+[A-Z\d]+)$/i.test(name))continue;
+      if(districtDoors[name.normalize('NFKC').toLowerCase()])continue;
       seen.add(name);buildings.push(b);
     }
     for(const place of sim.places||[]){
-      if(place.id.startsWith('sci-')||place.id.startsWith('lf-')||place.id.startsWith('wts-')||place.id.startsWith('spk-')||place.id.startsWith('dh-')||place.id.startsWith('tws-')||place.id.startsWith('ncw-')||place.id.startsWith('kdt-')||place.id.startsWith('stt-')||place.id.startsWith('syp-')||place.id.startsWith('adm-')||place.id.startsWith('ml-'))buildings.push({p:[[place.x,place.z]],publicStop:place});
+      if(curated(place.id)||place.id.startsWith('six-')||place.id.startsWith('sci-')||place.id.startsWith('kb-')||place.id.startsWith('stt-')||place.id.startsWith('th-')||place.id.startsWith('ep-'))buildings.push({p:[[place.x,place.z]],publicStop:place});
     }
     const onIsland=(x,z)=>window.HKKennedyTown?.onIsland(x,z)??false;
     const pools=[[],[]];
@@ -90,7 +104,7 @@ window.HKTaxiService=(()=>{
       frontages.set(b,best);return best;
     }
     const vacant={phase:'vacant',origin:null,target:null,returnStand:null,wait:0,expectedWaitSeconds:0,fare:0,minimumFare:0,referenceFare:0,fine:0,metres:0,slow:0,fast:0,luggage:0,
-      oppositeShore:false,tunnelFee:0};
+      oppositeShore:false,tunnelFee:0,tunnelName:null};
     // A shift may include rest, transfers or vehicle changes while exploring.
     // Keep the driving mode independent of the current passenger transaction.
     let exploring=false;
@@ -102,17 +116,20 @@ window.HKTaxiService=(()=>{
       get totalFare(){return this.fare+this.luggageFee+this.tunnelFee+this.returnFee;}
     };
     let arrivalFactor=0,lastOdo=0,lastTarget=null,retry=0,receiptAge=0;
-    const tollPoints=westernTollPoints(map);
-    let previousX=NaN,previousZ=NaN,paidPoint=null,tollThisStep=0;
+    const tollPoints=harbourTollPoints(map);
+    let previousX=NaN,previousZ=NaN,previousLayer=0,paidPoint=null,tollThisStep=0;
     function detectToll(){
-      if(car.layer!==-7){previousX=NaN;paidPoint=null;return 0;}
+      if(car.layer!==previousLayer){
+        previousLayer=car.layer;previousX=NaN;paidPoint=null;
+      }
+      if(car.layer!==-7&&car.layer!==-5)return 0;
       const fromX=previousX,fromZ=previousZ;
       previousX=car.x;previousZ=car.z;
       // Driving advances at most 3.4 m per physics frame. A reset or map
       // transfer can jump between approaches without driving under the reader.
       if(!Number.isFinite(fromX)||Math.hypot(car.x-fromX,car.z-fromZ)>12)return 0;
       for(const p of tollPoints){
-        if(p===paidPoint)continue;
+        if(p===paidPoint||car.layer!==p.road.l)continue;
         const before=(fromX-p.x)*p.dx+(fromZ-p.z)*p.dz;
         const after=(car.x-p.x)*p.dx+(car.z-p.z)*p.dz;
         if(before>=0||after<0)continue;
@@ -120,7 +137,7 @@ window.HKTaxiService=(()=>{
         const x=fromX+(car.x-fromX)*t-p.x,z=fromZ+(car.z-fromZ)*t-p.z;
         if(Math.abs(x*p.dz-z*p.dx)>p.road.w/2+1)continue;
         paidPoint=p;
-        return westernToll;
+        return harbourToll;
       }
       return 0;
     }
@@ -223,10 +240,15 @@ window.HKTaxiService=(()=>{
     function fineCents(){
       return exploring?0:drawFineCents(random);
     }
+    // TD rank 79 operates from noon through 05:59 the following morning.
+    function openForHire(rank,minutes){
+      if(rank?.id==='rank-83')return (minutes>=420&&minutes<600)||(minutes>=960&&minutes<1140);
+      return rank?.id!=='rank-79'||minutes<360||minutes>=720;
+    }
     function startWaiting(gameMinutes){
       if(exploring||state.phase!=='vacant')return false;
       const rank=parkedStand();
-      if(!rank)return false;
+      if(!rank||!openForHire(rank,gameMinutes))return false;
       state.origin=rank;
       state.phase='waiting';
       state.expectedWaitSeconds=(gameMinutes<360?overnight:daytime).mean;
@@ -245,7 +267,11 @@ window.HKTaxiService=(()=>{
         clear();
       }
       if(state.phase==='hired'){
-        state.tunnelFee+=tollThisStep;
+        if(tollThisStep){
+          if(!state.tunnelFee)state.tunnelName=paidPoint.name;
+          else if(state.tunnelName!==paidPoint.name)state.tunnelName='隧道';
+          state.tunnelFee+=tollThisStep;
+        }
         const delta=Math.max(0,car.odometer-lastOdo);lastOdo=car.odometer;
         state.metres+=delta;
         if(Math.abs(car.speed)*3.6<12)state.slow+=seconds;
@@ -262,7 +288,7 @@ window.HKTaxiService=(()=>{
       }
       if(exploring||state.phase!=='waiting')return;
       const rank=state.origin;
-      if(Math.abs(car.speed)>stopped||!withinBay(rank)){clear();return;}
+      if(!openForHire(rank,gameMinutes)||Math.abs(car.speed)>stopped||!withinBay(rank)){clear();return;}
       const period=gameMinutes<6*60?overnight:daytime;
       state.expectedWaitSeconds=period.mean;
       const due=period.max*arrivalFactor;
@@ -277,8 +303,8 @@ window.HKTaxiService=(()=>{
         return 'pickup';
       }
     }
-    return {state,stands,tollPoints,get tollThisStep(){return tollThisStep;},
-      step,setExploring,fineCents,startWaiting,parkedStand,withinBay,nearDrop,nearestStand,standTransfers,clear};
+    return {state,stands,tollPoints,get tollThisStep(){return tollThisStep;},get tollName(){return paidPoint?.name;},
+      step,setExploring,fineCents,openForHire,startWaiting,parkedStand,withinBay,nearDrop,nearestStand,standTransfers,clear};
   }
-  return {create,fareCents,drawFineCents,luggageRate,westernToll,returnSurcharge,maxWaitSeconds:daytime.max,meanWaitSeconds:daytime.mean};
+  return {create,crossingName,fareCents,drawFineCents,luggageRate,harbourToll,returnSurcharge,maxWaitSeconds:daytime.max,meanWaitSeconds:daytime.mean};
 })();

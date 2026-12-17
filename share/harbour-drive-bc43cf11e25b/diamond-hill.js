@@ -6,6 +6,16 @@
   const keep=b=>!replaced.has(b.id);
   map.buildings=map.buildings.filter(keep);
   north.buildings=north.buildings.filter(keep).concat(data.buildings);
+  // The Choi Hung Road PTI entrance canopy crosses the San Po Kong sheet
+  // boundary. The survey gives the ground datum of its posts, not the soffit.
+  for(const b of north.buildings){
+    if((b.id===10312599||b.id===11312599)&&b.kind==='Open-sided Structure'){
+      const h=.84;
+      b.base=b.top-h-b.basePD;
+      b.basePD=b.top-h;
+      b.h=h;
+    }
+  }
   for(const k of ['roads','parks','paths','decks','piers','excavations','barriers','water','marks','diagonals'])north[k].push(...data[k]);
   for(const [key,rows] of Object.entries(data.nodes))north.nodes[key].push(...rows);
   map.terrain.diamondHill=data.terrain;

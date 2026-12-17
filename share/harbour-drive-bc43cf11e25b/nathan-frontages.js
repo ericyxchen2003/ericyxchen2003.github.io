@@ -100,7 +100,7 @@ window.HKFrontages=(()=>{
       byId.get(id).find(b=>b.p[0][0]===x&&b.p[0][1]===z));
     const bays=data.bays.map((b,index)=>{
       const building=parts[b.part];
-      if(!building)return null;
+      if(!building||window.HKJordanModels?.replaces(building)||window.HKYauModels?.replaces(building)||window.HKMKModels?.replaces(building)||window.HKTaiWoModels?.replaces(building)||window.HKYauYatModels?.replaces(building)||window.HKSKMModels?.replaces(building)||window.HKSSPModels?.replaces(building)||window.HKYTMModels?.replaces(building)||window.HKTaiModels?.replaces(building))return null;
       const floor=height(b.x,b.z);
       const roof=building.top??floor+building.h;
       const heightM=Math.min(roof-floor-.16,(b.theme==='mall'?4.65:b.theme==='park'?3.75:3.92)+(b.seed%6)*.075);
