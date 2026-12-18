@@ -597,6 +597,7 @@
     const atlas=HKCartography.create(map,sim);
     const drawMiniMap=HKDistrictMap.createMini($('mini'),$('miniPins'),atlas,sim);
     function openMap({changeTo=null}={}){
+      if(started&&HKScenery.compact)world.stream.pauseForMap(sim.state.x,sim.state.z);
       showPanel('map','',started?'街區地圖':'選擇出發的士站');
       $('closePanel').dataset.back=started?'返回駕駛':'返回主選單';
       districtMap??=HKDistrictMap.create(map,sim,atlas);
@@ -809,7 +810,7 @@
         if(event==='complete')saveDriving(taxi.totalFare,taxi.fine,redLightFine,taxi.returnStand?.id,toll);
         else if(toll||redLightFine||Math.floor(dayClock.totalMinutes)!==savedMinute)saveDriving(0,0,redLightFine,undefined,toll);
       }
-      else if(blockedFrames++<2)world.frame(0,false);
+      else if(!(panel==='map'&&HKScenery.compact)&&blockedFrames++<2)world.frame(0,false);
       uiTimer-=dt;if(uiTimer<=0||taxi.phase!==shownPhase||taxi.fare!==shownFare){
         uiTimer=.09;hud();HKSound.step(sim.state.speed,input.throttle,!!panel,sim.state.vehicle.id,input.brake);
       }
