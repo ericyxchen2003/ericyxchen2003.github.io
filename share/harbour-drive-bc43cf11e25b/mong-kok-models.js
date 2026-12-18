@@ -303,11 +303,18 @@ window.HKMKModels=(()=>{
       const [x,,z]=f.at(0,0,0),w=f.w,y=atrium?20.9:height(x,z),h=t-y;
       const front=atrium?[2,5,7,9,11,22].includes(j):cordis?[13,21,23].includes(j):[4,6,7,8,9,10,11,12,13,14,15,16,18,30].includes(j);
       const cladding=cordis?'#74675c':'#605a54';
-      rect(m,f,0,y-.57,w,h+.57,0,cladding);
+      // The atrium starts on the podium. Keep a single skin on both
+      // Shanghai Street elevations, including the distant model.
+      const base=atrium?y:y-.57;
+      const a=cordis?y+9:y,bottom=cordis?t-4:t-11;
+      if((cordis||atrium)&&w>3&&bottom>a){
+        const sill=a+.1,head=bottom+.1;
+        rect(m,f,0,base,w,sill-base,0,cladding);
+        curtain(m,f,sill,head-sill,b.id+j,cordis?'#576b70':'#33566b',far);
+        rect(m,f,0,head,w,t-head,0,cladding);
+      }else rect(m,f,0,base,w,t-base,0,cladding);
       if(w<1.15)continue;
       if(cordis||atrium){
-        const a=cordis?y+9:y,bottom=cordis?t-4:t-11;
-        if(w>3)curtain(m,f,a+.1,bottom-a,b.id+j,cordis?'#576b70':'#33566b',far);
         rect(m,f,0,t-1.7,w,1.7,.11,steel);
         if(!far&&front&&atrium){
           const n=Math.max(1,Math.round(w/16)),dx=w/n;

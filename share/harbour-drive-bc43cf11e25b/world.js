@@ -104,7 +104,7 @@ window.HKWorld = (() => {
       // Survey sheets overlap. Index them once, keeping later surveys first
       // and applying their exact edge rules before interpolating a height.
       const surveyRows=new Map(),cellSize=256;
-      for(const p of [grid.west,grid.coast,grid.shamShuiPo,grid.kaiTak,grid.hungHom,grid.toKwaWan,grid.kowloonTong,grid.kowloonCity,grid.shekKipMei,grid.caldecottBank,grid.cheungShaWan,grid.laiChiKok,grid.stonecutters,grid.lokFu,grid.wongTaiSin,grid.diamondHill,grid.tszWanShan,grid.ngauChiWan,grid.kowloonBay,grid.kennedyTown,grid.sanPoKongGrade].filter(Boolean)){
+      for(const p of [grid.west,grid.coast,grid.shamShuiPo,grid.kaiTak,grid.hungHom,grid.toKwaWan,grid.kowloonTong,grid.kowloonCity,grid.shekKipMei,grid.caldecottBank,grid.cheungShaWan,grid.laiChiKok,grid.stonecutters,grid.lokFu,grid.wongTaiSin,grid.diamondHill,grid.tszWanShan,grid.ngauChiWan,grid.kowloonBay,grid.jordanValley,grid.ngauTauKok,grid.kwunTong,grid.sauMauPing,grid.lamTin,grid.yauTong,grid.fourShun,grid.kennedyTown,grid.sanPoKongGrade].filter(Boolean)){
         // At clipped island roads a wheel or bridge abutment can extend beyond the survey.
         const halo=p===grid.kennedyTown?12:p===grid.kowloonTong?18:p===grid.lokFu?10:p===grid.wongTaiSin?5:0;
         const southHalo=p===grid.kennedyTown?halo:0;
@@ -137,7 +137,7 @@ window.HKWorld = (() => {
         if(localSurveys)for(const s of localSurveys){
           if(x<s.left||x>s.right||z<s.top||z>s.bottom||s.westOfNorth&&x===s.right)continue;
           const p=s.p;
-          if(p===grid.kennedyTown&&x>40&&z<(x>1900?420:1000))continue;
+          if(p===grid.kennedyTown&&z<(x>2190?40:x>1900?420:x>40?1000:420))continue;
           if(p===grid.shamShuiPo&&x>=-850&&z>=-4120||p===grid.wongTaiSin&&x<2750&&z> -5270)continue;
           const y=triangle(s.values,p.nx,p.nz,(x-p.x)/p.step,(z-p.z)/p.step)*.01;
           if(p===grid.kennedyTown&&x>2383&&x<2405&&z>4274&&z<4336)return p.gapCutting?.(x,z,y)??y;
@@ -669,6 +669,7 @@ window.HKWorld = (() => {
       if(region===15){window.HKLokFuSites?.paintCourts(c);polygons(c,window.HKLokFuSites?.pools,"#73aeb4");}
       if(region===13)window.HKLaiChiKokParks?.paintCourts(c);
       if(region===9)window.HKKowloonBaySites?.paint(c);
+      if(region===21)HKJordanValleySites.paint?.(c);
       paintRoadNetwork(c,ribbons,bounds);
       if(region===20)HKKennedyTownSites.paint(c);
       height.underpass?.cutTerrain(c);window.HKNorthWorks?.cutTerrain(c);
@@ -726,6 +727,13 @@ window.HKWorld = (() => {
     }
     function tiled(ax,az,bx,bz,step){
       const masks=[];
+      if(region<21&&map.terrain.jordanValley)masks.push(HKJordanValley.bounds);
+      if(region<22&&map.terrain.ngauTauKok)masks.push(HKNgauTauKok.bounds);
+      if(region<23&&map.terrain.kwunTong)masks.push(HKKwunTong.bounds);
+      if(region<24&&map.terrain.sauMauPing)masks.push(HKSauMauPing.bounds);
+      if(region<25&&map.terrain.lamTin)masks.push(HKLamTin.bounds);
+      if(region<26&&map.terrain.yauTong)masks.push(HKYauTong.bounds);
+      if(region<27&&map.terrain.fourShun)masks.push(HKFourShun.bounds);
       if(region<19&&map.terrain.ngauChiWan)masks.push(HKNgauChiWan.bounds);
       if(region<18&&map.terrain.tszWanShan)masks.push(HKTszWanShan.bounds);
       if(region<17&&map.terrain.diamondHill)masks.push(HKDiamondHill.bounds);
@@ -807,6 +815,13 @@ window.HKWorld = (() => {
       if(map.terrain.tszWanShan)groundTile(HKTszWanShan.bounds,window.HK_TWS_AERIAL);
       if(map.terrain.ngauChiWan)groundTile(HKNgauChiWan.bounds,window.HK_NCW_AERIAL);
       if(map.terrain.kennedyTown)groundTile(HKKennedyTown.bounds,window.HK_KDT_AERIAL);
+      if(map.terrain.jordanValley)groundTile(HKJordanValley.bounds,window.HK_JV_AERIAL);
+      if(map.terrain.ngauTauKok)groundTile(HKNgauTauKok.bounds,window.HK_NTK_AERIAL);
+      if(map.terrain.kwunTong)groundTile(HKKwunTong.bounds,window.HK_KWT_AERIAL);
+      if(map.terrain.sauMauPing)groundTile(HKSauMauPing.bounds,window.HK_SMP_AERIAL);
+      if(map.terrain.lamTin)groundTile(HKLamTin.bounds,window.HK_LTM_AERIAL);
+      if(map.terrain.yauTong)groundTile(HKYauTong.bounds,window.HK_YTG_AERIAL);
+      if(map.terrain.fourShun)groundTile(HKFourShun.bounds,window.HK_FSN_AERIAL);
     }
     const bank=map.terrain.caldecottBank;
     if(bank&&!bake){
@@ -971,7 +986,7 @@ window.HKWorld = (() => {
       return mat;
     }
     const mallGlass=facade(['#768f99','#bdc8cd','#61909e','#3e6978','glass'],554);
-    return [...facades,roofMat(0),occlude(flatBatch()),roofMat(1),roofMat(2),mallGlass,...(window.HKTaiKokTsui?[roofMat(3)]:[]),...(window.HKWestKowloon?[roofMat(4)]:[]),...(window.HKHungHom?[roofMat(5)]:[]),...(window.HKToKwaWan?[roofMat(6)]:[]),...(window.HKKowloonCity?[roofMat(7)]:[]),...(window.HKKowloonTong?[roofMat(8)]:[]),...(window.HKKaiTak?[roofMat(9)]:[]),...(window.HKShamShuiPo?[roofMat(10)]:[]),...(window.HKShekKipMei?[roofMat(11)]:[]),...(window.HKCheungShaWan?[roofMat(12)]:[]),...(window.HKLaiChiKok?[roofMat(13)]:[]),...(window.HKLokFu?[roofMat(15)]:[]),...(window.HKWongTaiSin?[roofMat(16)]:[]),...(window.HKDiamondHill?[roofMat(17)]:[]),...(window.HKTszWanShan?[roofMat(18)]:[]),...(window.HKNgauChiWan?[roofMat(19)]:[]),...(window.HKKennedyTown?[roofMat(20)]:[])];
+    return [...facades,roofMat(0),occlude(flatBatch()),roofMat(1),roofMat(2),mallGlass,...(window.HKTaiKokTsui?[roofMat(3)]:[]),...(window.HKWestKowloon?[roofMat(4)]:[]),...(window.HKHungHom?[roofMat(5)]:[]),...(window.HKToKwaWan?[roofMat(6)]:[]),...(window.HKKowloonCity?[roofMat(7)]:[]),...(window.HKKowloonTong?[roofMat(8)]:[]),...(window.HKKaiTak?[roofMat(9)]:[]),...(window.HKShamShuiPo?[roofMat(10)]:[]),...(window.HKShekKipMei?[roofMat(11)]:[]),...(window.HKCheungShaWan?[roofMat(12)]:[]),...(window.HKLaiChiKok?[roofMat(13)]:[]),...(window.HKLokFu?[roofMat(15)]:[]),...(window.HKWongTaiSin?[roofMat(16)]:[]),...(window.HKDiamondHill?[roofMat(17)]:[]),...(window.HKTszWanShan?[roofMat(18)]:[]),...(window.HKNgauChiWan?[roofMat(19)]:[]),...(window.HKKennedyTown?[roofMat(20)]:[]),...(window.HKJordanValley?[roofMat(21)]:[]),...(window.HKNgauTauKok?[roofMat(22)]:[]),...(window.HKKwunTong?[roofMat(23)]:[]),...(window.HKSauMauPing?[roofMat(24)]:[]),...(window.HKLamTin?[roofMat(25)]:[]),...(window.HKYauTong?[roofMat(26)]:[]),...(window.HKFourShun?[roofMat(27)]:[])];
   }
   function wallBreaks(len,count,cuts){
     const breaks=Array.from({length:count+1},(_,k)=>k/count);
@@ -993,7 +1008,7 @@ window.HKWorld = (() => {
     let count=0;
     for(const b of buildings){
       if(++count%6===0)yield;
-      if(!b.p||b.p.length<3||window.HKTaiWoModels?.replaces(b)||window.HKYauYatModels?.replaces(b)||window.HKSKMModels?.replaces(b)||window.HKHMTModels?.replaces(b)||window.HKTKWModels?.replaces(b)||window.HKKowloonPair?.replaces(b)||window.HKHungRenew?.replaces(b)||window.HKSSPSixModels?.replaces(b)||window.HKSSPModels?.replaces(b)||window.HKYTMModels?.replaces(b)||window.HKTaiModels?.replaces(b)||window.HKKennedyTownModels?.replaces(b)||window.HKTsimModels?.replaces(b)||window.HKJordanModels?.replaces(b)||window.HKYauModels?.replaces(b)||window.HKMKModels?.replaces(b)||window.HKKowloonBayModels?.replaces(b)||window.HKSaiYingPun?.replaces(b)||window.HKShekTongTsui?.replaces(b)||window.HKKennedyRenew?.replaces(b)||window.HKWTSEightModels?.replaces(b)||window.HKNgauChiWanModels?.replaces(b)||window.HKTszWanShanModels?.replaces(b)||window.HKDiamondHillModels?.replaces(b)||window.HKSanPoKongModels?.replaces(b)||window.HKWongTaiSinModels?.replaces(b)||window.HKLokFuModels?.replaces(b)||window.HKLaiChiKokModels?.replaces(b)||window.HKCheungShaWanModels?.replaces(b)||window.HKShekKipMeiModels?.replaces(b)||window.HKShamShuiPoModels?.replaces(b)||window.HKKaiTakModels?.replaces(b)||window.HKKowloonSevenModels?.replaces(b)||window.HKKowloonElevenModels?.replaces(b)||window.HKKowloonTongModels?.replaces(b)||window.HKKowloonCityModels?.replaces(b)||window.HKHoManTinModels?.replaces(b)||window.HKToKwaWanModels?.replaces(b)||window.HKHungModels?.replaces(b)||HKModels.isReplacedBuilding(b)||window.HKCoastModels?.replaces(b))continue;
+      if(!b.p||b.p.length<3||window.HKTaiWoModels?.replaces(b)||window.HKYauYatModels?.replaces(b)||window.HKSKMModels?.replaces(b)||window.HKHMTModels?.replaces(b)||window.HKTKWModels?.replaces(b)||window.HKKowloonPair?.replaces(b)||window.HKHungRenew?.replaces(b)||window.HKSSPSixModels?.replaces(b)||window.HKSSPModels?.replaces(b)||window.HKYTMModels?.replaces(b)||window.HKTaiModels?.replaces(b)||window.HKKennedyTownModels?.replaces(b)||window.HKTsimModels?.replaces(b)||window.HKJordanModels?.replaces(b)||window.HKYauModels?.replaces(b)||window.HKMKModels?.replaces(b)||window.HKFourShunModels?.replaces(b)||window.HKYauTongModels?.replaces(b)||window.HKLamTinModels?.replaces(b)||window.HKSauMauPingModels?.replaces(b)||window.HKKwunTongModels?.replaces(b)||window.HKNgauTauKokModels?.replaces(b)||window.HKJordanValleyModels?.replaces(b)||window.HKKowloonBayModels?.replaces(b)||window.HKSaiYingPun?.replaces(b)||window.HKShekTongTsui?.replaces(b)||window.HKKennedyRenew?.replaces(b)||window.HKWTSEightModels?.replaces(b)||window.HKNgauChiWanModels?.replaces(b)||window.HKTszWanShanModels?.replaces(b)||window.HKDiamondHillModels?.replaces(b)||window.HKSanPoKongModels?.replaces(b)||window.HKWongTaiSinModels?.replaces(b)||window.HKLokFuModels?.replaces(b)||window.HKLaiChiKokModels?.replaces(b)||window.HKCheungShaWanModels?.replaces(b)||window.HKShekKipMeiModels?.replaces(b)||window.HKShamShuiPoModels?.replaces(b)||window.HKKaiTakModels?.replaces(b)||window.HKKowloonSevenModels?.replaces(b)||window.HKKowloonElevenModels?.replaces(b)||window.HKKowloonTongModels?.replaces(b)||window.HKKowloonCityModels?.replaces(b)||window.HKHoManTinModels?.replaces(b)||window.HKToKwaWanModels?.replaces(b)||window.HKHungModels?.replaces(b)||HKModels.isReplacedBuilding(b)||window.HKCoastModels?.replaces(b))continue;
       const ring=unclose(b.p), holes=(b.holes||[]).map(unclose), rings=[ring,...holes];
       const rand=rng(7417+Math.imul(Number(b.id)||0,2654435761));
       const [cx,cz]=center(ring),r=rand(),h=Math.max(1.2,b.h||8),buildingHeight=b.sourceH||h;
@@ -1006,9 +1021,9 @@ window.HKWorld = (() => {
       const kt=window.HKKowloonTong?.bounds;
       const onTong=kt && cx>=kt[0] && cx<=kt[2] && cz>=kt[1] && cz<=kt[3];
       const kai=window.HKKaiTak?.bounds;
-      const district=b.id>=15000000&&window.HKKowloonBay?9:b.id>=14000000&&window.HKKennedyTown?20:b.id>=13000000&&window.HKNgauChiWan?19:b.id>=12000000&&window.HKTszWanShan?18:b.id>=11000000&&window.HKDiamondHill?17:b.id>=10000000&&window.HKSanPoKong?9:b.id>=9000000&&window.HKWongTaiSin?16:b.id>=8000000&&window.HKLokFu?15:b.id>=7000000&&window.HKLaiChiKok?13:b.id>=6000000&&window.HKCheungShaWan?12:b.id>=5000000&&window.HKShekKipMei?11:b.id>=4000000&&window.HKShamShuiPo?10:b.id>=3000000&&kai?9:kc && cx>=kc[0] && cx<=kc[2] && cz>=kc[1] && cz<kc[3]?7:onTong?8:map.terrain.toKwaWan && cx>=HKToKwaWan.bounds[0] && cz<=HKToKwaWan.bounds[3]?6:map.terrain.hungHom && cx>=HKHungHom.bounds[0]?5:map.terrain.west && cx<mid[0]?(map.terrain.coast&&cz>=HKWestKowloon.bounds[1]?4:3):cz<mid[1]?2:cz<south[1]?1:0;
-      const [x0,z0,x1,z1]=district===20?HKKennedyTown.bounds:district===19?HKNgauChiWan.bounds:district===18?HKTszWanShan.bounds:district===17?HKDiamondHill.bounds:district===16?HKWongTaiSin.bounds:district===15?HKLokFu.bounds:district===13?HKLaiChiKok.bounds:district===12?HKCheungShaWan.bounds:district===11?HKShekKipMei.bounds:district===10?HKShamShuiPo.bounds:district===9?kai:district===8?kt:district===7?kc:district===6?HKToKwaWan.bounds:district===5?HKHungHom.bounds:district===4?HKWestKowloon.bounds:district===3?HKTaiKokTsui.bounds:district===2?[mid[0],map.terrain.north.z,mid[2],mid[1]]:district===1?mid:south;
-      const roofIndex=[8,10,11,13,14,15,16,17,18,19,20,21,22,23,null,24,25,26,27,28,29][district];
+      const district=b.id>=22000000&&window.HKFourShun?27:b.id>=21000000&&window.HKYauTong?26:b.id>=20000000&&window.HKLamTin?25:b.id>=19000000&&window.HKSauMauPing?24:b.id>=18000000&&window.HKKwunTong?23:b.id>=17000000&&window.HKNgauTauKok?22:b.id>=16000000&&window.HKJordanValley?21:b.id>=15000000&&window.HKKowloonBay?9:b.id>=14000000&&window.HKKennedyTown?20:b.id>=13000000&&window.HKNgauChiWan?19:b.id>=12000000&&window.HKTszWanShan?18:b.id>=11000000&&window.HKDiamondHill?17:b.id>=10000000&&window.HKSanPoKong?9:b.id>=9000000&&window.HKWongTaiSin?16:b.id>=8000000&&window.HKLokFu?15:b.id>=7000000&&window.HKLaiChiKok?13:b.id>=6000000&&window.HKCheungShaWan?12:b.id>=5000000&&window.HKShekKipMei?11:b.id>=4000000&&window.HKShamShuiPo?10:b.id>=3000000&&kai?9:kc && cx>=kc[0] && cx<=kc[2] && cz>=kc[1] && cz<kc[3]?7:onTong?8:map.terrain.toKwaWan && cx>=HKToKwaWan.bounds[0] && cz<=HKToKwaWan.bounds[3]?6:map.terrain.hungHom && cx>=HKHungHom.bounds[0]?5:map.terrain.west && cx<mid[0]?(map.terrain.coast&&cz>=HKWestKowloon.bounds[1]?4:3):cz<mid[1]?2:cz<south[1]?1:0;
+      const [x0,z0,x1,z1]=district===27?HKFourShun.bounds:district===26?HKYauTong.bounds:district===25?HKLamTin.bounds:district===24?HKSauMauPing.bounds:district===23?HKKwunTong.bounds:district===22?HKNgauTauKok.bounds:district===21?HKJordanValley.bounds:district===20?HKKennedyTown.bounds:district===19?HKNgauChiWan.bounds:district===18?HKTszWanShan.bounds:district===17?HKDiamondHill.bounds:district===16?HKWongTaiSin.bounds:district===15?HKLokFu.bounds:district===13?HKLaiChiKok.bounds:district===12?HKCheungShaWan.bounds:district===11?HKShekKipMei.bounds:district===10?HKShamShuiPo.bounds:district===9?kai:district===8?kt:district===7?kc:district===6?HKToKwaWan.bounds:district===5?HKHungHom.bounds:district===4?HKWestKowloon.bounds:district===3?HKTaiKokTsui.bounds:district===2?[mid[0],map.terrain.north.z,mid[2],mid[1]]:district===1?mid:south;
+      const roofIndex=[8,10,11,13,14,15,16,17,18,19,20,21,22,23,null,24,25,26,27,28,29,30,31,32,33,34,35,36][district];
       const walls=bins.get(cx,cz,b.stationDeck?9:style),roof=bins.get(cx,cz,b.stationDeck?9:roofIndex);
       const tint=color('#ffffff').multiplyScalar(.87+rand()*.24),base=tint.clone().multiplyScalar(.71);
       // Vary the aggregate and glazing per building without new materials.
@@ -1583,6 +1598,7 @@ window.HKWorld = (() => {
       // Keep the approach to the Tam Kung temple stair clear. Do this
       // after consuming the tree seed so the next street stays unchanged.
       if((x-1637)**2+(z-2893)**2<4.3**2||inTunnel(x,y,z,h))return;
+      if(window.HKMetro?.clearTree(x,y,z,h))return;
       if(x> -1940&&x< -1730&&z> -4650&&z< -4440&&window.HKCheungShaWanModels?.onTrack(x,z))return;
       if(x> -980&&x<400&&z> -5750&&z< -4780&&window.HKTaiWoModels?.clear(x,z))return;
       if(x>260&&x<620&&z> -4560&&z< -3660&&window.HKYauYatModels?.clear(x,z))return;
@@ -1590,13 +1606,20 @@ window.HKWorld = (() => {
       if(x>690&&x<930&&z> -1580&&z< -1150&&window.HKYTMModels?.clearTree(x,z))return;
       if(x< -400&&x> -900&&window.HKTaiModels?.clearTree(x,z))return;
       if(((x>620&&x<826)||(x> -49&&x<20))&&window.HKTsimModels?.inPool(x,z))return;
+      if(window.HKKwunTongSites&&x>4938&&x<4962&&(x-4950)**2+(z+1665)**2<75)return;
+      if(window.HKJordanValleySites&&x>4910&&x<5064&&z> -3230&&z< -3060){
+        if(Math.abs(z+3169+(x-4982)*.723)<20)return;
+        if(Math.abs(.82*(x-5030)-.573*(z+3094))<30&&Math.abs(.573*(x-5030)+.82*(z+3094))<18)return;
+      }
       if(x>3700&&x<4300&&z> -3555&&z< -3290&&window.HKKowloonBaySites?.courts.some(([,ring])=>inside([x,z],ring)))return;
+      if(x>3648&&window.HKNorthPoint?.clearTree(x,z))return;
       if(z>2300&&window.HKWanNine?.clearTree(x,z))return;
       if(window.HKSaiYingPun?.clearTree(x,z))return;
       if(window.HKShekTongTsui?.clearTree(x,z))return;
       if(window.HKCausewayRenew?.clearTree(x,z)||window.HKWanChaiRenew?.clearTree(x,z)||window.HKKennedyRenew?.clearTree(x,z)||window.HKWestRidges?.clearTree(x,z)||window.HKMidFive?.clearTree(x,z))return;
       if(window.HKWTSEightModels?.clearTree(x,z))return;
       if(window.HKNgauChiWanModels?.clearTree(x,z))return;
+      if(window.HKFourShunModels?.clearTree(x,z))return;
       if(window.HKKowloonSevenModels?.clearTree(x,z)||window.HKKowloonElevenModels?.clearTree(x,z)||window.HKWongTaiSinModels?.clearTree(x,z)||window.HKSanPoKongModels?.clearTree(x,z)||window.HKDiamondHillModels?.clearTree(x,z)||window.HKLokFuRenew?.clearTree(x,z)||window.HKKaiTakModels?.clearTree(x,z)||window.HKHMTModels?.clearTree(x,z)||window.HKTKWModels?.clearTree(x,z)||window.HKHungRenew?.clearTree(x,z)||window.HKSSPSixModels?.clearTree(x,z))return;
       registerPost('pole',x,y+h*.33,z,.13*scale,h*.65,.13*scale);
       life.tree(x,y,z,h,shade,a,w);
@@ -1895,7 +1918,7 @@ window.HKWorld = (() => {
     }
     for(const b of map.buildings){
       if(window.HKMongKokStreets?.owners.has(b.id))continue;
-      if(b.foundation||b.slice||(b.base||0)>2||(b.h||0)<7||window.HKKennedyTownModels?.replaces(b)||window.HKKowloonBayModels?.replaces(b)||window.HKSaiYingPun?.replaces(b)||window.HKShekTongTsui?.replaces(b)||window.HKKennedyRenew?.replaces(b)||window.HKWTSEightModels?.replaces(b)||window.HKNgauChiWanModels?.replaces(b)||window.HKTszWanShanModels?.replaces(b)||window.HKDiamondHillModels?.replaces(b)||window.HKSanPoKongModels?.replaces(b)||window.HKWongTaiSinModels?.replaces(b)||window.HKLokFuModels?.replaces(b)||window.HKLaiChiKokModels?.replaces(b)||window.HKCheungShaWanModels?.replaces(b)||window.HKShekKipMeiModels?.replaces(b)||window.HKShamShuiPoModels?.replaces(b)||window.HKKaiTakModels?.replaces(b)||window.HKKowloonSevenModels?.replaces(b)||window.HKKowloonElevenModels?.replaces(b)||window.HKKowloonTongModels?.replaces(b)||window.HKKowloonCityModels?.replaces(b)||window.HKHoManTinModels?.replaces(b)||window.HKToKwaWanModels?.replaces(b)||window.HKHungModels?.replaces(b)||HKModels.isReplacedBuilding(b)||rnd()>.48)continue;
+      if(b.foundation||b.slice||(b.base||0)>2||(b.h||0)<7||window.HKKennedyTownModels?.replaces(b)||window.HKFourShunModels?.replaces(b)||window.HKYauTongModels?.replaces(b)||window.HKLamTinModels?.replaces(b)||window.HKSauMauPingModels?.replaces(b)||window.HKKwunTongModels?.replaces(b)||window.HKNgauTauKokModels?.replaces(b)||window.HKJordanValleyModels?.replaces(b)||window.HKKowloonBayModels?.replaces(b)||window.HKSaiYingPun?.replaces(b)||window.HKShekTongTsui?.replaces(b)||window.HKKennedyRenew?.replaces(b)||window.HKWTSEightModels?.replaces(b)||window.HKNgauChiWanModels?.replaces(b)||window.HKTszWanShanModels?.replaces(b)||window.HKDiamondHillModels?.replaces(b)||window.HKSanPoKongModels?.replaces(b)||window.HKWongTaiSinModels?.replaces(b)||window.HKLokFuModels?.replaces(b)||window.HKLaiChiKokModels?.replaces(b)||window.HKCheungShaWanModels?.replaces(b)||window.HKShekKipMeiModels?.replaces(b)||window.HKShamShuiPoModels?.replaces(b)||window.HKKaiTakModels?.replaces(b)||window.HKKowloonSevenModels?.replaces(b)||window.HKKowloonElevenModels?.replaces(b)||window.HKKowloonTongModels?.replaces(b)||window.HKKowloonCityModels?.replaces(b)||window.HKHoManTinModels?.replaces(b)||window.HKToKwaWanModels?.replaces(b)||window.HKHungModels?.replaces(b)||HKModels.isReplacedBuilding(b)||rnd()>.48)continue;
       const ring=b.p;let chosen=null;
       for(let i=0;i<ring.length;i++){
         const p=ring[i],q=ring[(i+1)%ring.length],dx=q[0]-p[0],dz=q[1]-p[1],len=Math.hypot(dx,dz);
@@ -2210,9 +2233,11 @@ window.HKWorld = (() => {
       const eastPoint=window.HKEastPointRenew?.batch(g,signs,props,height,false);
       const bayRenew=window.HKCausewayRenew?.batch(g,signs,props,height,false);
       const valleyRenew=window.HKValleyRenew?.batch(g,signs,props,height,false);
+      const northPoint=window.HKNorthPoint?.batch(g,signs,props,height,false);
       const hangRenew=window.HKTaiHangRenew?.batch(g,signs,props,height,false);
       const mid=window.HKMidFive?.batch(g,signs,props,height,false);
       const lck=window.HKLaiChiKokModels?.batch(g,signs,height);
+      const fsn=window.HKFourShunModels?.batch(g,signs,height);
       let complete=false;
       try{
         for(let i=0;i<c.props.length;i++){
@@ -2228,12 +2253,19 @@ window.HKWorld = (() => {
         if(street){
           let count=0;
           for(const b of c.buildings){
-            if(++count%6===0||window.HKLaiChiKokModels?.replaces(b)||window.HKCheungShaWanModels?.replaces(b)||window.HKTaiWoModels?.replaces(b)||window.HKYauYatModels?.replaces(b)||window.HKSKMModels?.replaces(b)||window.HKHMTModels?.replaces(b)||window.HKTKWModels?.replaces(b)||window.HKKowloonPair?.replaces(b)||window.HKHungRenew?.replaces(b)||window.HKSSPSixModels?.replaces(b)||window.HKSSPModels?.replaces(b)||window.HKYTMModels?.replaces(b)||window.HKTaiModels?.replaces(b)||window.HKKennedyTownModels?.replaces(b)||window.HKTsimModels?.replaces(b)||window.HKJordanModels?.replaces(b)||window.HKYauModels?.replaces(b)||window.HKMKModels?.replaces(b)||window.HKKowloonBayModels?.replaces(b)||window.HKSaiYingPun?.replaces(b)||window.HKShekTongTsui?.replaces(b)||window.HKKennedyRenew?.replaces(b)||window.HKWTSEightModels?.replaces(b)||window.HKNgauChiWanModels?.replaces(b))yield;
-            if(valleyRenew?.draw(b)||hangRenew?.draw(b)||bayRenew?.draw(b)||eastPoint?.draw(b)||wan?.draw(b)||mid?.draw(b)||tst?.draw(b)||jordan?.draw(b)||yau?.draw(b)||mk?.draw(b)||tai?.draw(b)||ytm?.draw(b)||twp?.draw(b)||yyt?.draw(b)||skm?.draw(b)||kai?.draw(b)||seven?.draw(b)||eleven?.draw(b)||lok?.draw(b)||wts?.draw(b)||spk?.draw(b)||dh?.draw(b)||syp?.draw(b)||stt?.draw(b)||ktw?.draw(b)||we?.draw(b)||ncw?.draw(b)||tws?.draw(b)||hmt?.draw(b)||tkw?.draw(b)||pair?.draw(b)||hung?.draw(b)||six?.draw(b)||ssp?.draw(b)||csw?.draw(b)||lck?.draw(b))continue;
+            if(++count%6===0||window.HKLaiChiKokModels?.replaces(b)||window.HKCheungShaWanModels?.replaces(b)||window.HKTaiWoModels?.replaces(b)||window.HKYauYatModels?.replaces(b)||window.HKSKMModels?.replaces(b)||window.HKHMTModels?.replaces(b)||window.HKTKWModels?.replaces(b)||window.HKKowloonPair?.replaces(b)||window.HKHungRenew?.replaces(b)||window.HKSSPSixModels?.replaces(b)||window.HKSSPModels?.replaces(b)||window.HKYTMModels?.replaces(b)||window.HKTaiModels?.replaces(b)||window.HKKennedyTownModels?.replaces(b)||window.HKTsimModels?.replaces(b)||window.HKJordanModels?.replaces(b)||window.HKYauModels?.replaces(b)||window.HKMKModels?.replaces(b)||window.HKFourShunModels?.replaces(b)||window.HKYauTongModels?.replaces(b)||window.HKLamTinModels?.replaces(b)||window.HKSauMauPingModels?.replaces(b)||window.HKKwunTongModels?.replaces(b)||window.HKNgauTauKokModels?.replaces(b)||window.HKJordanValleyModels?.replaces(b)||window.HKKowloonBayModels?.replaces(b)||window.HKSaiYingPun?.replaces(b)||window.HKShekTongTsui?.replaces(b)||window.HKKennedyRenew?.replaces(b)||window.HKWTSEightModels?.replaces(b)||window.HKNgauChiWanModels?.replaces(b))yield;
+            if(northPoint?.draw(b)||valleyRenew?.draw(b)||hangRenew?.draw(b)||bayRenew?.draw(b)||eastPoint?.draw(b)||wan?.draw(b)||mid?.draw(b)||tst?.draw(b)||jordan?.draw(b)||yau?.draw(b)||mk?.draw(b)||tai?.draw(b)||ytm?.draw(b)||twp?.draw(b)||yyt?.draw(b)||skm?.draw(b)||kai?.draw(b)||seven?.draw(b)||eleven?.draw(b)||lok?.draw(b)||wts?.draw(b)||spk?.draw(b)||dh?.draw(b)||syp?.draw(b)||stt?.draw(b)||ktw?.draw(b)||we?.draw(b)||ncw?.draw(b)||tws?.draw(b)||hmt?.draw(b)||tkw?.draw(b)||pair?.draw(b)||hung?.draw(b)||six?.draw(b)||ssp?.draw(b)||csw?.draw(b)||lck?.draw(b))continue;
             window.HKCoastModels?.building(b,props,signs,height,g);
             window.HKHungModels?.building(b,props,signs,height,g,mats);
             window.HKKennedyTownModels?.building(b,props,signs,height,g);
-            window.HKKowloonBayModels?.building(b,props,signs,height,g);
+            window.HKJordanValleyModels?.building(b,props,signs,height,g);
+            window.HKNgauTauKokModels?.building(b,props,signs,height,g);
+            window.HKKwunTongModels?.building(b,props,signs,height,g);
+            window.HKSauMauPingModels?.building(b,props,signs,height,g);
+            window.HKLamTinModels?.building(b,props,signs,height,g);
+            window.HKYauTongModels?.building(b,props,signs,height,g);
+            fsn?.draw(b);
+          window.HKKowloonBayModels?.building(b,props,signs,height,g);
             window.HKLokFuModels?.building(b,props,signs,height,g);
             window.HKShekKipMeiModels?.building(b,props,signs,height,g);
             window.HKShamShuiPoModels?.building(b,props,signs,height,g);
@@ -2243,7 +2275,7 @@ window.HKWorld = (() => {
             window.HKToKwaWanModels?.building(b,props,signs,height,g);
             window.HKHoManTinModels?.building(b,props,signs,height,g);
           }
-          for(const r of c.facades)if(!window.HKValleyRenew?.owns(r[5])&&!window.HKTaiHangRenew?.owns(r[5])&&!window.HKCausewayRenew?.owns(r[5])&&!window.HKEastPointRenew?.owns(r[5])&&!window.HKWanChaiRenew?.owns(r[5])&&!window.HKMidFive?.owns(r[5])&&(!window.HKAdmiralty?.owns(r[5])||r[4]==='admMtr')&&(!window.HKCentralRenew?.owns(r[5])||r[4]==='cenMtr')&&!window.HKSheungWan?.owns(r[5])&&!window.HKKowloonTongModels?.owns(r[5])&&!window.HKKaiTakModels?.owns(r[5])&&!window.HKKowloonSevenModels?.owns(r[5])&&!window.HKKowloonElevenModels?.owns(r[5])&&!window.HKWongTaiSinModels?.owns(r[5])&&!window.HKSanPoKongModels?.owns(r[5])&&!window.HKDiamondHillModels?.owns(r[5])&&!window.HKSaiYingPun?.owns(r[5])&&!window.HKShekTongTsui?.owns(r[5])&&!window.HKKennedyRenew?.owns(r[5])&&!window.HKWTSEightModels?.owns(r[5])&&!window.HKNgauChiWanModels?.owns(r[5])&&!window.HKTszWanShanModels?.owns(r[5])&&!window.HKLokFuRenew?.owns(r[5])&&!window.HKHMTModels?.owns(r[5])&&!window.HKTKWModels?.owns(r[5])&&!window.HKKowloonPair?.owns(r[5])&&!window.HKHungRenew?.owns(r[5])&&!window.HKSSPSixModels?.owns(r[5])&&!window.HKLaiChiKokModels?.owns(r[5])&&!window.HKCheungShaWanModels?.owns(r[5])&&!window.HKMKModels?.owns(r[5])&&!window.HKTaiWoModels?.owns(r[5])&&!window.HKYauYatModels?.owns(r[5])&&!window.HKSKMModels?.owns(r[5])&&!window.HKSSPModels?.customBase(r[5])&&!window.HKYTMModels?.owns(r[5])&&!window.HKTaiModels?.owns(r[5]))street.storefront(r,props,signs,height,interiors);
+          for(const r of c.facades)if(!window.HKNorthPoint?.owns(r[5])&&!window.HKValleyRenew?.owns(r[5])&&!window.HKTaiHangRenew?.owns(r[5])&&!window.HKCausewayRenew?.owns(r[5])&&!window.HKEastPointRenew?.owns(r[5])&&!window.HKWanChaiRenew?.owns(r[5])&&!window.HKMidFive?.owns(r[5])&&(!window.HKAdmiralty?.owns(r[5])||r[4]==='admMtr')&&(!window.HKCentralRenew?.owns(r[5])||r[4]==='cenMtr')&&!window.HKSheungWan?.owns(r[5])&&!window.HKKowloonTongModels?.owns(r[5])&&!window.HKKaiTakModels?.owns(r[5])&&!window.HKKowloonSevenModels?.owns(r[5])&&!window.HKKowloonElevenModels?.owns(r[5])&&!window.HKWongTaiSinModels?.owns(r[5])&&!window.HKSanPoKongModels?.owns(r[5])&&!window.HKDiamondHillModels?.owns(r[5])&&!window.HKSaiYingPun?.owns(r[5])&&!window.HKShekTongTsui?.owns(r[5])&&!window.HKKennedyRenew?.owns(r[5])&&!window.HKWTSEightModels?.owns(r[5])&&!window.HKNgauChiWanModels?.owns(r[5])&&!window.HKTszWanShanModels?.owns(r[5])&&!window.HKLokFuRenew?.owns(r[5])&&!window.HKHMTModels?.owns(r[5])&&!window.HKTKWModels?.owns(r[5])&&!window.HKKowloonPair?.owns(r[5])&&!window.HKHungRenew?.owns(r[5])&&!window.HKSSPSixModels?.owns(r[5])&&!window.HKLaiChiKokModels?.owns(r[5])&&!window.HKCheungShaWanModels?.owns(r[5])&&!window.HKMKModels?.owns(r[5])&&!window.HKTaiWoModels?.owns(r[5])&&!window.HKYauYatModels?.owns(r[5])&&!window.HKSKMModels?.owns(r[5])&&!window.HKSSPModels?.customBase(r[5])&&!window.HKYTMModels?.owns(r[5])&&!window.HKTaiModels?.owns(r[5]))street.storefront(r,props,signs,height,interiors);
           for(const r of c.stalls)street.stall(r,props,height,signs,hasSpace);
           for(const [sourceX,sourceZ,ref,mount] of c.entrances){
             if(mount==='facade'||window.HKSaiYingPun?.exit(sourceX,sourceZ,ref)||window.HKShekTongTsui?.exit(sourceX,sourceZ,ref)||window.HKKaiTakModels?.exit(sourceX,sourceZ,ref)||window.HKHMTModels?.exit(sourceX,sourceZ,ref)||window.HKTKWModels?.exit(sourceX,sourceZ,ref)||window.HKKowloonPair?.exit(sourceX,sourceZ,ref)||window.HKLaiChiKokModels?.exit(sourceX,sourceZ,ref)||window.HKCheungShaWanModels?.exit(sourceX,sourceZ,ref)||window.HKSKMModels?.exit(sourceX,sourceZ,ref)||window.HKSSPModels?.exit(sourceX,sourceZ,ref)||window.HKMKModels?.exit(sourceX,sourceZ,ref))continue;
@@ -2270,9 +2302,10 @@ window.HKWorld = (() => {
         window.HKKennedyTownModels?.courts(c,props,signs,height,g);
         window.HKStonecuttersModels?.draw(c,g,height,Batch,false,signs);
         yield;
-        valleyRenew?.finish();hangRenew?.finish();bayRenew?.finish();eastPoint?.finish();wan?.finish();mid?.finish();
+        northPoint?.finish();valleyRenew?.finish();hangRenew?.finish();bayRenew?.finish();eastPoint?.finish();wan?.finish();mid?.finish();
         yield;
         kai?.finish(c.skyGarden);seven?.finish(c.sevenSites);eleven?.finish(c.elevenSites);lok?.finish(c.lokSites);wts?.finish(c.wtsSites);spk?.finish(c.spkSites);dh?.finish(c.dhSites);syp?.finish(c.sypSites);stt?.finish(c.sttSites);ktw?.finish(c.kennedySites);we?.finish(c.weSites);ncw?.finish(c.ncwSites);tws?.finish(c.twsSites);hmt?.finish();tkw?.finish();pair?.finish();hung?.finish();six?.finish(c.sixSites);
+        fsn?.finish();
         tst?.finish(c.tstGardens);
         jordan?.finish(c.jordanPark);yau?.finish();mk?.finish();tai?.finish();ytm?.finish();twp?.finish();yyt?.finish();skm?.finish();ssp?.finish();csw?.finish();lck?.finish();
         yield;
@@ -2320,17 +2353,20 @@ window.HKWorld = (() => {
       const eastPoint=window.HKEastPointRenew?.batch(group,null,fixtures,height,true);
       const bayRenew=window.HKCausewayRenew?.batch(group,null,fixtures,height,true);
       const valleyRenew=window.HKValleyRenew?.batch(group,null,fixtures,height,true);
+      const northPoint=window.HKNorthPoint?.batch(group,null,fixtures,height,true);
       const hangRenew=window.HKTaiHangRenew?.batch(group,null,fixtures,height,true);
       const mid=window.HKMidFive?.batch(group,null,fixtures,height,true);
       const lck=window.HKLaiChiKokModels?.batch(group,null,height,true);
+      const fsn=window.HKFourShunModels?.batch(group,null,height,true);
       for(const b of buildings){
-        if(HKModels.isReplacedBuilding(b)||((b.h<6||b.foundation)&&!b.podiumPart&&!window.HKJordanModels?.replaces(b)&&!window.HKYauModels?.replaces(b)&&!window.HKMKModels?.replaces(b)&&!window.HKSKMModels?.replaces(b)&&!window.HKTaiWoModels?.replaces(b)&&!window.HKYauYatModels?.replaces(b)&&!window.HKHMTModels?.replaces(b)&&!window.HKHungRenew?.replaces(b)&&!window.HKSSPSixModels?.replaces(b)&&!window.HKSSPModels?.replaces(b)&&!window.HKYTMModels?.replaces(b)&&!window.HKTaiModels?.replaces(b)&&!window.HKKowloonCityModels?.replaces(b)&&!window.HKKowloonTongModels?.replaces(b)&&!window.HKKaiTakModels?.replaces(b)&&!window.HKKowloonSevenModels?.replaces(b)&&!window.HKKowloonElevenModels?.replaces(b)&&!window.HKShamShuiPoModels?.replaces(b)&&!window.HKShekKipMeiModels?.replaces(b)&&!window.HKCheungShaWanModels?.replaces(b)&&!window.HKKennedyTownModels?.replaces(b)&&!window.HKKowloonBayModels?.replaces(b)&&!window.HKSaiYingPun?.replaces(b)&&!window.HKShekTongTsui?.replaces(b)&&!window.HKKennedyRenew?.replaces(b)&&!window.HKWTSEightModels?.replaces(b)&&!window.HKNgauChiWanModels?.replaces(b)&&!window.HKTszWanShanModels?.replaces(b)&&!window.HKDiamondHillModels?.replaces(b)&&!window.HKSanPoKongModels?.replaces(b)&&!window.HKWongTaiSinModels?.replaces(b)&&!window.HKLokFuModels?.replaces(b)&&!window.HKLaiChiKokModels?.replaces(b)))continue;
+        if(HKModels.isReplacedBuilding(b)||((b.h<6||b.foundation)&&!b.podiumPart&&!window.HKJordanModels?.replaces(b)&&!window.HKYauModels?.replaces(b)&&!window.HKMKModels?.replaces(b)&&!window.HKSKMModels?.replaces(b)&&!window.HKTaiWoModels?.replaces(b)&&!window.HKYauYatModels?.replaces(b)&&!window.HKHMTModels?.replaces(b)&&!window.HKHungRenew?.replaces(b)&&!window.HKSSPSixModels?.replaces(b)&&!window.HKSSPModels?.replaces(b)&&!window.HKYTMModels?.replaces(b)&&!window.HKTaiModels?.replaces(b)&&!window.HKKowloonCityModels?.replaces(b)&&!window.HKKowloonTongModels?.replaces(b)&&!window.HKKaiTakModels?.replaces(b)&&!window.HKKowloonSevenModels?.replaces(b)&&!window.HKKowloonElevenModels?.replaces(b)&&!window.HKShamShuiPoModels?.replaces(b)&&!window.HKShekKipMeiModels?.replaces(b)&&!window.HKCheungShaWanModels?.replaces(b)&&!window.HKKennedyTownModels?.replaces(b)&&!window.HKFourShunModels?.replaces(b)&&!window.HKYauTongModels?.replaces(b)&&!window.HKLamTinModels?.replaces(b)&&!window.HKSauMauPingModels?.replaces(b)&&!window.HKKwunTongModels?.replaces(b)&&!window.HKNgauTauKokModels?.replaces(b)&&!window.HKJordanValleyModels?.replaces(b)&&!window.HKKowloonBayModels?.replaces(b)&&!window.HKSaiYingPun?.replaces(b)&&!window.HKShekTongTsui?.replaces(b)&&!window.HKKennedyRenew?.replaces(b)&&!window.HKWTSEightModels?.replaces(b)&&!window.HKNgauChiWanModels?.replaces(b)&&!window.HKTszWanShanModels?.replaces(b)&&!window.HKDiamondHillModels?.replaces(b)&&!window.HKSanPoKongModels?.replaces(b)&&!window.HKWongTaiSinModels?.replaces(b)&&!window.HKLokFuModels?.replaces(b)&&!window.HKLaiChiKokModels?.replaces(b)))continue;
         // Keep landmark replacements, tower crowns and podiums. At
         // skyline scale batch ordinary low blocks by their original rings,
         // with the same roof elevations but without individual shop cuts.
         const simple=outer&&b.h>=6&&b.h<75&&!b.foundation&&!b.podiumPart&&!b.base;
         if(!simple){
-          if(valleyRenew?.draw(b)||hangRenew?.draw(b)||bayRenew?.draw(b)||eastPoint?.draw(b)||wan?.draw(b)||mid?.draw(b)||tst?.draw(b)||jordan?.draw(b)||yau?.draw(b)||mk?.draw(b)||tai?.draw(b)||ytm?.draw(b)||twp?.draw(b)||yyt?.draw(b)||skm?.draw(b)||kai?.draw(b)||seven?.draw(b)||eleven?.draw(b)||lok?.draw(b)||wts?.draw(b)||spk?.draw(b)||dh?.draw(b)||syp?.draw(b)||stt?.draw(b)||ktw?.draw(b)||we?.draw(b)||ncw?.draw(b)||tws?.draw(b)||hmt?.draw(b)||tkw?.draw(b)||pair?.draw(b)||hung?.draw(b)||six?.draw(b)||ssp?.draw(b)||csw?.draw(b)||lck?.draw(b))continue;
+          if(northPoint?.draw(b)||valleyRenew?.draw(b)||hangRenew?.draw(b)||bayRenew?.draw(b)||eastPoint?.draw(b)||wan?.draw(b)||mid?.draw(b)||tst?.draw(b)||jordan?.draw(b)||yau?.draw(b)||mk?.draw(b)||tai?.draw(b)||ytm?.draw(b)||twp?.draw(b)||yyt?.draw(b)||skm?.draw(b)||kai?.draw(b)||seven?.draw(b)||eleven?.draw(b)||lok?.draw(b)||wts?.draw(b)||spk?.draw(b)||dh?.draw(b)||syp?.draw(b)||stt?.draw(b)||ktw?.draw(b)||we?.draw(b)||ncw?.draw(b)||tws?.draw(b)||hmt?.draw(b)||tkw?.draw(b)||pair?.draw(b)||hung?.draw(b)||six?.draw(b)||ssp?.draw(b)||csw?.draw(b)||lck?.draw(b))continue;
+          if(window.HKFourShunModels?.replaces(b)){fsn.draw(b);continue;}
           window.HKHungModels?.lights(b,fixtures);
           window.HKKennedyTownModels?.lights(b,fixtures,height);
           window.HKKowloonBayModels?.lights(b,fixtures,height);
@@ -2342,7 +2378,7 @@ window.HKWorld = (() => {
           window.HKKowloonCityModels?.lights(b,fixtures);
           window.HKToKwaWanModels?.lights(b,fixtures);
           window.HKHoManTinModels?.lights(b,fixtures);
-          if(window.HKKennedyTownModels?.distant(b,batch,group,height)||window.HKKowloonBayModels?.distant(b,batch,group,height)||window.HKLokFuModels?.distant(b,batch,group,height)||window.HKShekKipMeiModels?.distant(b,batch,group,height)||window.HKShamShuiPoModels?.distant(b,batch,group,height)||window.HKKowloonTongModels?.distant(b,batch,group,height)||window.HKKowloonCityModels?.distant(b,batch,group,height)||window.HKHoManTinModels?.distant(b,batch,group)||window.HKToKwaWanModels?.distant(b,batch,group)||window.HKHungModels?.distant(b,batch,group)||window.HKCoastModels?.distant(b,batch,group))continue;
+          if(window.HKKennedyTownModels?.distant(b,batch,group,height)||window.HKYauTongModels?.distant(b,batch,group,height)||window.HKLamTinModels?.distant(b,batch,group,height)||window.HKSauMauPingModels?.distant(b,batch,group,height)||window.HKKwunTongModels?.distant(b,batch,group,height)||window.HKNgauTauKokModels?.distant(b,batch,group,height)||window.HKJordanValleyModels?.distant(b,batch,group,height)||window.HKKowloonBayModels?.distant(b,batch,group,height)||window.HKLokFuModels?.distant(b,batch,group,height)||window.HKShekKipMeiModels?.distant(b,batch,group,height)||window.HKShamShuiPoModels?.distant(b,batch,group,height)||window.HKKowloonTongModels?.distant(b,batch,group,height)||window.HKKowloonCityModels?.distant(b,batch,group,height)||window.HKHoManTinModels?.distant(b,batch,group)||window.HKToKwaWanModels?.distant(b,batch,group)||window.HKHungModels?.distant(b,batch,group)||window.HKCoastModels?.distant(b,batch,group))continue;
         }
         const p=b.p,[cx,cz]=center(p),top=b.top??(height(cx,cz)+b.h),base=(b.base||0)>2?b.basePD:Math.min(height(cx,cz)-1,b.basePD??Infinity);
         const lit=b.h>48||window.HKHoManTinModels?.style(b)!==undefined||window.HKToKwaWanModels?.style(b)!==undefined||window.HKHungModels?.style(b)!==undefined||
@@ -2373,10 +2409,11 @@ window.HKWorld = (() => {
         for(const q of loops.flat())batch.vert([q.x,top,q.y],0,0,shade);
         for(const [a,b,c] of T.ShapeUtils.triangulateShape(loops[0],loops.slice(1)))batch.idx.push(index+c,index+b,index+a);
       }
-      valleyRenew?.finish();hangRenew?.finish();bayRenew?.finish();eastPoint?.finish();wan?.finish();mid?.finish();
+      northPoint?.finish();valleyRenew?.finish();hangRenew?.finish();bayRenew?.finish();eastPoint?.finish();wan?.finish();mid?.finish();
       kai?.finish(cell.skyGarden);seven?.finish(cell.sevenSites);eleven?.finish(cell.elevenSites);lok?.finish(cell.lokSites);wts?.finish(cell.wtsSites);spk?.finish(cell.spkSites);dh?.finish(cell.dhSites);syp?.finish(cell.sypSites);stt?.finish(cell.sttSites);ktw?.finish(cell.kennedySites);we?.finish(cell.weSites);ncw?.finish(cell.ncwSites);tws?.finish(cell.twsSites);hmt?.finish();tkw?.finish();pair?.finish();hung?.finish();six?.finish(cell.sixSites);
       window.HKStonecuttersModels?.draw(cell,group,height,Batch,true);
       tst?.finish();jordan?.finish();yau?.finish();mk?.finish();tai?.finish();ytm?.finish();twp?.finish();yyt?.finish();skm?.finish();ssp?.finish();csw?.finish();lck?.finish();
+      fsn?.finish();
       batch.mesh(skyMat,group);fixtures.finish(group);return group.children.length?group:null;
     },prepareTexture,photos);
     window.HKKaiTakModels?.allot(stream);
@@ -2420,6 +2457,7 @@ window.HKWorld = (() => {
     const {nearest,releaseSearch,updateRoads,streetLights}=roadsAndFurniture(map,height,scene,props,hasSpace,ribbons,signals,sim.taxiStands,decks,null,surfaces);
     // Terrain, crossing paint and the pavement index now own their finished data.
     ribbons.length=0;
+    const metro=window.HKMetro?.create(scene,height);
     const updateScenery=stream.update;
     // Reserve CPU time for the main view on slower devices. Use the cost of
     // submitting that view alone, so a busy streamer cannot throttle itself.
@@ -2436,6 +2474,7 @@ window.HKWorld = (() => {
         Math.min(start+allowance,tickStart+10-drawCost);
       // The inspection camera can orbit far outside the 80 m street mask.
       // Keep texture detail near the lens while loading blocks around its target.
+      metro?.update(x,z,immediate,radius);
       updateStops(x,z,radius);
       surfaces.update(eye?.x??x,eye?.z??z);
       decks?.update(x,z,dx,dz,radius);
@@ -2462,7 +2501,7 @@ window.HKWorld = (() => {
     yield;
     const updateBridges=street?.bridges(scene,height,{Batch,flatBatch,color,instances},props);
     const updateDropBay=HKTaxiStands.draw(scene,sim.taxiStands,height,props);
-    if(sim.tollPoints?.length)HKTollGantries.draw(scene,sim.tollPoints,height,props,HKTaxiService.harbourToll);
+    if(sim.tollPoints?.length)HKTollGantries.draw(scene,sim.tollPoints,height,props,HKTaxiService.harbourToll,map.roads);
     const drawLamps=trafficLamps(signals,scene,height,props,hasSpace);props.flush();
     HKFrontages.draw(frontages,scene,height,{tileBins,flatBatch,color},interiors);
     yield;
@@ -2544,6 +2583,7 @@ window.HKWorld = (() => {
         hemi.intensity=lerp(.70,1.48,light.day);
         scene.fog.color.copy(fogNight).lerp(fogDay,light.day).lerp(fogDusk,light.twilight*.73);
         for(const m of windowMats)m.emissiveIntensity=light.lamps*.64;
+        metro?.setTime(minutes,light.lamps);
         HKShopLights.setTime(minutes,light.day);
         lights.setAmount(light.lamps);HKModels.setNightLighting(light.lamps);
         for(const item of timedLandmarks)item.setTime(minutes,light.lamps);
@@ -2705,6 +2745,7 @@ window.HKWorld = (() => {
         }
         updateDropBay(sim.state.taxi);
         const state=sim.state,p=presets[mode];clock+=dt;
+        if(active)metro?.advance(dt);
         if(mode!==0)playerTaxi.update(state,active?dt:0,braking);
         const lead=85+Math.abs(state.speed)*5;
         const ahead=state.speed>=0&&sim.routeAhead(lead);
@@ -2768,7 +2809,7 @@ window.HKWorld = (() => {
           const rise=1.15*zoom;
           let range=ideal;
           if(state.layer===-1&&window.HKWestTunnels)range=HKWestTunnels.chaseRange(state.x,state.z,a,ideal,height);
-          const linedTunnel=state.layer===-9||state.layer===-7||state.layer===-5||state.layer===-12;
+          const linedTunnel=state.layer===-13||state.layer===-14||state.layer===-9||state.layer===-7||state.layer===-5||state.layer===-12;
           if(linedTunnel&&tunnelChaseRange)range=tunnelChaseRange(look,a,ideal,rise);
           // Retract immediately at a wall, ease out after clearing the corner.
           // Sweep the elevated path as well when the camera is close to the roof.

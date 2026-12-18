@@ -109,23 +109,21 @@
     const data = map === global.HKMAP && global.HKStreetLayout;
     const packed = data && data.signature === signature(map) ? atob(data.modes) : '';
     const masks = packed.length === edges.length ? Uint8Array.from(packed, ch => ch.charCodeAt(0)) : compileAccess(graph, rules);
-    // A single tunnel edge can be over a kilometre long. Index short
-    // intervals for placement only, keeping route tokens and turns intact.
+    // Tunnel lanes remain in the route graph. Only vehicles that drive in
+    // through a portal may occupy them, including after a reset or teleport.
     const span = 160, spawnCells = new Map();
     let padding = 0;
     for (const edge of edges) {
+      const road = edge.road;
+      if (road.l < 0 || road.bore || road.underpass || road.covered) continue;
       if (!masks[edge.id] || edge.len < 7) continue;
       padding = Math.max(padding, edge.half);
-      const parts = edge.road.bore ? Math.ceil(edge.len / 60) : 1;
-      const len = edge.len / parts;
-      for (let i = 0; i < parts; i++) {
-        const mid = (i + .5) * len;
-        const x = Math.floor((edge.a[0] + edge.dx * mid) / span);
-        const z = Math.floor((edge.a[1] + edge.dz * mid) / span);
-        const cell = x + "/" + z;
-        if (!spawnCells.has(cell)) spawnCells.set(cell, []);
-        spawnCells.get(cell).push(parts === 1 ? edge : { id: edge.id, edge, start: i * len, len });
-      }
+      const mid = edge.len / 2;
+      const x = Math.floor((edge.a[0] + edge.dx * mid) / span);
+      const z = Math.floor((edge.a[1] + edge.dz * mid) / span);
+      const cell = x + "/" + z;
+      if (!spawnCells.has(cell)) spawnCells.set(cell, []);
+      spawnCells.get(cell).push(edge);
     }
     let lastCell, localEdges;
     function nearbyEdges(player, far) {
@@ -138,7 +136,7 @@
           const entries = spawnCells.get(i + "/" + j);
           if (entries) localEdges.push(...entries);
         }
-        localEdges.sort((a,b)=>a.id-b.id || (a.start||0)-(b.start||0));
+        localEdges.sort((a,b)=>a.id-b.id);
       }
       return localEdges;
     }
@@ -211,29 +209,25 @@
     function spawn(vehicle, player, near, far, recycling = false) {
       const eligible = [];
       let sum = 0;
-      for (const slot of nearbyEdges(player, far)) {
-        const edge = slot.edge || slot;
-        // Surface traffic must not refill a nearby tunnel from above.
-        if (recycling && player.layer >= 0 && edge.road.bore) continue;
+      for (const edge of nearbyEdges(player, far)) {
         if (!(masks[edge.id] & mode[vehicle.kind])) continue;
         if (edge.len < (vehicle.kind === "bus" ? 15 : 7) || (vehicle.kind === "bus" && edge.road.w < 7)) continue;
-        const mid = lane(edge, (slot.start || 0) + slot.len / 2, vehicle), radius = distance(mid, player);
+        const mid = lane(edge, edge.len / 2, vehicle), radius = distance(mid, player);
         if (radius < near || radius > far) continue;
-        sum += Math.min(slot.len, 75);
-        eligible.push({ slot, sum });
+        sum += Math.min(edge.len, 75);
+        eligible.push({ edge, sum });
       }
       if (!eligible.length) return false;
       for (let trial = 0; trial < 60; trial++) {
-        const ticket = random() * sum, slot = eligible.find(e => e.sum >= ticket).slot;
-        const edge = slot.edge || slot;
-        const along = (slot.start || 0) + (0.2 + random() * 0.4) * slot.len;
+        const ticket = random() * sum, edge = eligible.find(e => e.sum >= ticket).edge;
+        const along = (0.2 + random() * 0.4) * edge.len;
         const pos = lane(edge, along, vehicle), gap = distance(pos, player);
-        if ((recycling || edge.road.bore) && (gap < near || gap > far)) continue;
+        if (recycling && (gap < near || gap > far)) continue;
         const yaw = Math.atan2(edge.dx, -edge.dz);
-        if (gap < 14 || trams.some(v=>v.active && distance(v,pos)<14) || vehicles.some(v => v !== vehicle && distance(v, pos) < 14)
+        if (gap < 14 || trams.some(v=>v.active && distance(v,pos)<14) || vehicles.some(v => v !== vehicle && v.active !== false && distance(v, pos) < 14)
           || !sim.canOccupy(pos.x, pos.z, yaw, edge.road.l, true, vehicle)) continue;
-        const speed = recycling && edge.road.bore ? edge.speedLimit * vehicle.cruiseFraction * .85 : 3.5 + 2.6 * random();
-        Object.assign(vehicle, { x: pos.x, z: pos.z, yaw, layer: edge.road.l, speed, waitingForSignal: null, amberDecision: null });
+        const speed = 3.5 + 2.6 * random();
+        Object.assign(vehicle, { active: true, x: pos.x, z: pos.z, yaw, layer: edge.road.l, speed, waitingForSignal: null, amberDecision: null });
         const track = { turnState: rules.advance(0, edge.token, mode[vehicle.kind]), edge, along, points: [pos], offset: 0, index: 0, atEnd: false, stopped: 0 };
         pos.turnState = track.turnState;
         tracks[vehicle.id] = track;
@@ -250,7 +244,11 @@
         cruiseFraction: kind === "bus" ? .90 + random() * .09 : .93 + random() * .07 };
       if(kind==='bus')vehicle.operator=i%24===8?'citybus':'kmb';
       const da = i < 7 ? [22, 94] : i < 16 ? [84, 204] : [160, 350];
-      if (spawn(vehicle, player, ...da) || spawn(vehicle, player, 15, 500)) vehicles.push(vehicle);
+      // A restored game can start under open water with no surface roads.
+      // Keep the fixed render slots so the fleet can return after the exit.
+      if (player.layer < 0) {
+        vehicles.push(Object.assign(vehicle,{active:false,x:0,z:0,yaw:0,speed:0,layer:0}));
+      } else if (spawn(vehicle, player, ...da) || spawn(vehicle, player, 15, 500)) vehicles.push(vehicle);
     }
     const allVehicles=vehicles.concat(trams);
     sim.setTraffic(allVehicles);
@@ -284,7 +282,9 @@
     function tryLaneChange(v, track, player) {
       // Scan early enough to move one lane before a stationary queue.
       const edge = sample(track, 0)?.edge;
-      if (!edge || edge.laneCount < 2) return;
+      // Keep the lane through a bore. A stopped driver must not send
+      // following buses diagonally across both lanes of a narrow tube.
+      if (!edge || edge.road.l < 0 || edge.road.bore || edge.laneCount < 2) return;
       let blocked = false;
       for (let d = 8; d < 29; d += 4) {
         const p = sample(track, d);
@@ -304,7 +304,7 @@
         let end;
         for (let d = 2; d <= 22; d += 2) {
           const pose = sample(next, d);
-          if (!pose) break;
+          if (!pose || pose.edge.road.l < 0 || pose.edge.road.bore) break;
           const t = Math.min(1, d / 15), blend = 1 - t * t * (3 - 2 * t);
           pose.x += (v.x - anchor.x) * blend; pose.z += (v.z - anchor.z) * blend;
           const prev = points.at(-1);
@@ -425,6 +425,7 @@
     function manageJunctions(player) {
       const requests = [], granted = [];
       for (const v of vehicles) {
+        if (v.active === false) continue;
         const track = tracks[v.id];
         track.hold = Infinity;
         const lamp = frontSignal(v);
@@ -468,19 +469,10 @@
         granted.push(plan);
       }
     }
+    let exitIndex = vehicles.length, exitTimer = 0;
     function canRecycle(v, radius, keep) {
       return radius > recycleDistance ||
         (radius > keep && tracks[v.id].stopped > 19 && v.waitingForSignal == null);
-    }
-    // Budget a single attempt even when a bus has no suitable lane nearby.
-    // Round robin prevents a failed placement from holding up other cars.
-    let cursor = 0;
-    function tunnelCandidate(player) {
-      for (let i = 0; i < vehicles.length; i++) {
-        const v = vehicles[cursor];
-        cursor = (cursor + 1) % vehicles.length;
-        if (canRecycle(v, distance(v, player), drawDistance)) return v;
-      }
     }
     function step(dt, player = sim.state) {
       dt = Math.min(0.15, Math.max(0, dt));
@@ -493,19 +485,32 @@
       tramService?.step(dt,player,allVehicles);
       clock += dt; dispatchIn -= dt;
       if (dispatchIn <= 0 || teleport) { manageJunctions(player); dispatchIn = .22; }
-      // In a long bore, replenish beyond the render horizon, one vehicle
-      // per recycle tick. Keep cars already in sight on their original tracks.
+      // Do not feed a queue from behind while the player is underground.
+      // Keep simulating the existing fleet, including cars leaving the bore.
       const underground = player.layer < 0;
-      const candidate = recycle && underground && !teleport ? tunnelCandidate(player) : null;
+      // A long crossing can leave the entire pool on the opposite shore.
+      // After emerging, refill beyond sight one slot at a time.
+      if (underground) { exitIndex = 0; exitTimer = 0; }
+      else if (teleport) exitIndex = vehicles.length;
+      const emerging = !underground && exitIndex < vehicles.length;
+      if (emerging) exitTimer -= dt;
       for (const v of vehicles) {
-        if (teleport) {
+        if (teleport && underground && v.active && distance(v, player) < 12) v.active = false;
+        if (!underground && teleport) {
           const radius = distance(v, player);
-          if (radius > 175 || radius < 12) spawn(v, player, v.id < 7 ? 22 : 90, v.id < 7 ? 100 : 330);
-        } else if (v === candidate) {
-          spawn(v, player, drawDistance + 12, recycleDistance - 12, true);
-        } else if (recycle && !underground && canRecycle(v, distance(v, player), 130)) {
+          if (!v.active || radius > 175 || radius < 12) spawn(v, player, v.id < 7 ? 22 : 90, v.id < 7 ? 100 : 330);
+        } else if (emerging) {
+          if (exitTimer <= 0 && vehicles[exitIndex] === v) {
+            exitIndex++;
+            if (!v.active || canRecycle(v, distance(v, player), drawDistance)) {
+              spawn(v, player, drawDistance + 12, recycleDistance - 12, true);
+              exitTimer = .24;
+            }
+          }
+        } else if (recycle && !underground && (!v.active || canRecycle(v, distance(v, player), 130))) {
           spawn(v, player, 145, 320, true);
         }
+        if (!v.active) continue;
         let track = tracks[v.id];
         extend(track, v);
         const signal = frontSignal(v);

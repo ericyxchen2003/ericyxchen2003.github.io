@@ -79,5 +79,5 @@ window.HKRailMarks=(()=>{
     }
     group.add(backings);signs.finish(group);group.name='港鐵站房標誌';group.userData.stations=[...candidates.values()];scene.add(group);
   }
-  return {header,install};
+  return {header,install,paint};
 })();

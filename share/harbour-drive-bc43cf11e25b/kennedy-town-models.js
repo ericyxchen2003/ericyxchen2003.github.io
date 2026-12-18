@@ -3,7 +3,7 @@
 window.HKKennedyTownModels=(()=>{
   const sites=HKKennedyTownSites,{faces,shell,badge}=HKCoastModels.geometry;
   const groups=new Map(Object.entries(sites.groups).flatMap(([kind,ids])=>ids.map(id=>[id,kind])));
-  const replaces=b=>!b.foundation&&(groups.has(b.id)||window.HKValleyRenew?.owns(b.id)||window.HKTaiHangRenew?.owns(b.id)||window.HKCausewayRenew?.owns(b.id)||window.HKEastPointRenew?.owns(b.id)||window.HKWanChaiRenew?.owns(b.id)||window.HKMidFive?.owns(b.id)||window.HKWestRidges?.owns(b.id)||window.HKAdmiralty?.owns(b.id)||window.HKSheungWan?.owns(b.id)||window.HKCentralRenew?.owns(b.id));
+  const replaces=b=>!b.foundation&&(groups.has(b.id)||window.HKNorthPoint?.owns(b.id)||window.HKValleyRenew?.owns(b.id)||window.HKTaiHangRenew?.owns(b.id)||window.HKCausewayRenew?.owns(b.id)||window.HKEastPointRenew?.owns(b.id)||window.HKWanChaiRenew?.owns(b.id)||window.HKMidFive?.owns(b.id)||window.HKWestRidges?.owns(b.id)||window.HKAdmiralty?.owns(b.id)||window.HKSheungWan?.owns(b.id)||window.HKCentralRenew?.owns(b.id));
   function pavilion(b,kind,group,signs,lights,height,far){
     const walls=faces(b.p),front=walls[sites.fronts[b.id]]||walls[0],base=b.basePD,top=b.top;
     const pool=kind==='pool',eaves=base+(top-base)*(pool?.65:.62);
@@ -2062,6 +2062,7 @@ window.HKKennedyTownModels=(()=>{
   }
 
   function draw(b,group,signs,fixtures,height,far){
+    if(window.HKNorthPoint?.owns(b.id))return HKNorthPoint.draw(b,group,signs,fixtures,height,far);
     if(window.HKValleyRenew?.owns(b.id))return HKValleyRenew.draw(b,group,signs,fixtures,height,far);
     if(window.HKTaiHangRenew?.owns(b.id))return HKTaiHangRenew.draw(b,group,signs,fixtures,height,far);
     if(window.HKCausewayRenew?.owns(b.id))return HKCausewayRenew.draw(b,group,signs,fixtures,height,far);
@@ -2264,6 +2265,7 @@ window.HKKennedyTownModels=(()=>{
     }
   }
   function allot(stream){
+    window.HKNorthPoint?.allot(stream);
     window.HKMidFive?.allot(stream);
     window.HKWestRidges?.allot(stream);
     stream.bucket(-2300,1100).hollywoodPark=true;
@@ -2459,6 +2461,9 @@ window.HKKennedyTownModels=(()=>{
     }
   }
   function courts(cell,props,signs,height,group){
+    if(cell.quarryTennis)HKNorthPoint.quarryPark(props,signs);
+    if(cell.healthyPlayground)HKNorthPoint.playground(props,signs,height);
+    if(cell.boardwalk)HKNorthPoint.boardwalk(cell.boardwalk,props);
     if(cell.midFive)HKMidFive.scenery(cell,signs,height,group);
     if(cell.ridgeSites)HKWestRidges.scenery(cell,props,signs,height,group);
     if(cell.hollywoodPark)HKSheungWan.park(group,signs,height);
@@ -2583,7 +2588,7 @@ window.HKKennedyTownModels=(()=>{
         props.add('box',x,y+1.65,z,2.52,.69,1.07,'#95aa9e',angle);
         props.add('box',x,y+2.42,z,3.05,.17,1.4,'#eee3cb',angle);
         const at=(u,h,d)=>[x+dx/len*u-dz/len*d,h,z+dz/len*u+dx/len*d];
-        if(platform.terminus==='HVT'){
+        if(platform.terminus==='HVT'||platform.terminus==='NPT'){
           const wide=Math.min(8.6,len-.48);
           if(wide>3.6){
             props.add('box',x,y+2.61,z,wide,.16,1.38,'#356454',angle);
@@ -2593,9 +2598,9 @@ window.HKKennedyTownModels=(()=>{
               props.litPanel(at,sign*wide*.34,y+2.55,.71,wide*.21,.072,'#fff1bd');
             }
           }
-          badge({at:(u,v,d)=>at(-u,v,-d)},signs,y+2.1,.55,2.38,.43,['跑馬地總站','HAPPY VALLEY','#355c46']);
+          badge({at:(u,v,d)=>at(-u,v,-d)},signs,y+2.1,.55,2.38,.43,platform.terminus==='NPT'?['北角總站','NORTH POINT','#355c46']:['跑馬地總站','HAPPY VALLEY','#355c46']);
         }
-        badge({at},signs,y+2.1,.55,2.38,.43,platform.terminus==='HVT'?['跑馬地總站','HAPPY VALLEY','#355c46']:platform.terminus==='CBT'?['銅鑼灣總站','CAUSEWAY BAY','#355c46']:platform.terminus==='WMT'?['上環（西港城）','WESTERN MARKET','#355c46']:['石塘咀電車總站','SHEK TONG TSUI','#355c46']);
+        badge({at},signs,y+2.1,.55,2.38,.43,platform.terminus==='NPT'?['北角總站','NORTH POINT','#355c46']:platform.terminus==='HVT'?['跑馬地總站','HAPPY VALLEY','#355c46']:platform.terminus==='CBT'?['銅鑼灣總站','CAUSEWAY BAY','#355c46']:platform.terminus==='WMT'?['上環（西港城）','WESTERN MARKET','#355c46']:['石塘咀電車總站','SHEK TONG TSUI','#355c46']);
       }
     }
     for(const p of cell.kennedyCourts||[]){

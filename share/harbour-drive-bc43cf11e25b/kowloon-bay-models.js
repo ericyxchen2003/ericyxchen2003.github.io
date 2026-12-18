@@ -36,12 +36,7 @@ window.HKKowloonBayModels=(()=>{
       const floors=Math.max(1,Math.round(h/(home?3:4))),bays=Math.max(1,Math.round(w/(home?2.55:2.1)));
       const phase=(id%11)/16,uv=[phase,0,phase+bays/16,floors/16];
       if(home){
-        rect(m,f,0,base+.45,w*.73,h-.94,.045,far?'#9daba7':'#587078',uv);
-        if(w>5)rect(m,f,-w*.425,base,w*.1,h,.08,edge);
-        if(!far){
-          for(let j=1;j<floors;j++)rect(m,f,0,base+h*j/floors-.57,w*.78,1.16,.074,wall);
-          for(let j=1;j<bays;j++)rect(m,f,(j/bays-.5)*w*.73,base,.32,h,.09,edge);
-        }
+        HKEastFacades.housing(m,f,k,b.id,base,top,wall,edge,far);
       }else{
         rect(m,f,0,base,w,h,.05,wall,uv);
         rect(m,f,0,top-1.45,w,1.45,.14,edge);
@@ -57,7 +52,7 @@ window.HKKowloonBayModels=(()=>{
           id===187746?['周大福保險中心','CTF LIFE TOWER','#1d5461']:[b.n,b.en,'#314953']);
       }
     }
-    m.finish();
+    m.finish(false,home&&!far?HKCoastModels.geometry.apartmentFinish():null);
   }
   function logo(f,signs,y,d,w){
     if(!signs)return;
@@ -139,11 +134,28 @@ window.HKKowloonBayModels=(()=>{
           }
         }
         const shop={at:(x,y,d)=>f.at(x,y,11.65+d)};
-        doorway(m,shop,4.5,18,false);
-        for(const x of [-8.7,-5.5,5.5,8.7])rect(m,shop,x,4.33,.36,4.55,.62,'#d8cfb3');
-        rect(m,shop,0,9,19,5,.3,red);
+        // Deep red portal and a segmented glass brow below the drum.
+        const {lip,fin,doors}=HKEastFacades;
+        doors(m,shop,4.5,18,4.25,red,1.28);
+        for(const x of [-9.9,9.9]){
+          fin(m,shop,x,4.38,1.8,9.82,.1,.83,red,'#782632');
+          for(const p of [-.42,0,.42])rect(m,shop,x+p,4.56,.13,9.19,.89,'#f57756');
+        }
+        rect(m,shop,0,9,18.1,5,.3,red);
         logo(shop,signs,11.5,.4,15);
+        for(let j=-6;j<6;j++){
+          const a=j*1.8,b=a+1.8;
+          m.quad(shop.at(a,8.88,.36),shop.at(b,8.88,.36),shop.at(b,9.28,2.7),shop.at(a,9.28,2.7),j%2?'#526f78':'#60818a');
+          m.quad(shop.at(a,8.92,.38),shop.at(a+.11,8.92,.38),shop.at(a+.11,9.32,2.7),shop.at(a,9.32,2.7),'#bbc8bf');
+          if(j%2===0)m.quad(shop.at(a,10.08,.45),shop.at(a+.09,10.08,.45),shop.at(a+.09,9.3,2.69),shop.at(a,9.3,2.69),'#b5c6ca');
+        }
+        lip(m,shop,0,9.04,21.6,.25,2.54,2.75,'#c8c7b9');
+        for(let i=0;i<32;i++){
+          m.quad(arc(2*i,r+1.15,14.86),arc(2*i+.11,r+1.15,14.86),
+            arc(2*i+.11,r+1.91,14.86),arc(2*i,r+1.91,14.86),'#d3c2ae');
+        }
         const lights=shell('MegaBox · 燈帶',g);
+        rect(lights,shop,0,9.07,21.5,.125,2.79,'#ffe7c0');
         for(let j=0;j<N;j++)lights.quad(arc(j,r+.37,14.87),arc(j+1,r+.37,14.87),arc(j+1,r+.69,14.87),arc(j,r+.69,14.87),'#ffddae');
         for(let j=-2;j<3;j++)rect(lights,f,0,cy+j*6-.5,27,.18,14.04,'#ffc794');
         rect(lights,shop,0,8.77,20.5,.12,1.35,'#fce3bb');

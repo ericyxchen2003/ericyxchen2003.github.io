@@ -110,7 +110,7 @@
       for(const p of [r.p[0],r.p.at(-1)])openEnds.add(r.l+','+p);
     }
     for(const r of lanes){
-      const lit=r.l===-7||r.l===-5||r.l===-12;
+      const lit=r.l===-13||r.l===-14||r.l===-7||r.l===-5||r.l===-12;
       const p=r.portal||r.profile,wuhu=r.portal&&r.en==='Wuhu Street underpass';
       let last,distance=0;
       const [first,lastRow]=r.liningRange||[0,p.length-1];
