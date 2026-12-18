@@ -279,11 +279,19 @@ window.HKScenery=(()=>{
         if(slot.ready){
           if(!allowUpload||uploaded)continue;
           use(sheet,roof,slot.ready);slot.ready=null;jobs--;slot.active=true;uploaded=true;
-        }else if(!slot.pending&&jobs<(smooth||inspecting||!allowUpload?1:2)&&!(performance.now()<slot.retry))request(sheet,roof);
+        }else if(!slot.pending&&jobs<(compact||smooth||inspecting||!allowUpload?1:2)&&!(performance.now()<slot.retry))request(sheet,roof);
       }
       return uploaded;
     }
-    return {sheets,update,get jobs(){return jobs;},get revision(){return revision;}};
+    function pauseForMap(){
+      for(const sheet of sheets){
+        const slot=sheet.ground;
+        slot.wanted=false;
+        if(slot.ready){releaseImage(slot.ready);slot.ready=null;jobs--;}
+        if(slot.active&&sheet.distance>500){use(sheet,false,null);slot.active=false;}
+      }
+    }
+    return {sheets,update,pauseForMap,get jobs(){return jobs;},get revision(){return revision;}};
   }
   // Preserve world coordinates and UVs. Only normalised attributes can be
   // packed: bright additive lights sometimes exceed 1 and must stay float.
@@ -493,6 +501,15 @@ window.HKScenery=(()=>{
       detailedGround.delete(g);scene.remove(g.detail);disposeGeometry(g.detail.geometry);
       g.detail=null;g.overview.visible=true;revision++;
     }
+    // The opaque map covers the windscreen. Keep the current street warm
+    // but retire the prefetch band and stop late decodes queuing uploads.
+    function pauseForMap(x,z){
+      if(!compact)return;
+      photos?.pauseForMap();
+      for(const t of tiles){
+        if(!t.loaded||distanceToCell(t,x,z)>detail().radius)releaseTile(t);
+      }
+    }
     async function prepareDeparture(x,z){
       const smooth=smoothDriving(),radius=detail().radius;
       // For a long rank transfer, retire the old neighbourhood before building
@@ -688,7 +705,7 @@ window.HKScenery=(()=>{
       images.sort(byRank);
       // Share the decode window with district sheets. The nearest tile
       // retains a slot even if a large sheet is waiting for GPU time.
-      const jobLimit=smooth?1:Math.max(1,4-(photos?.jobs||0));
+      const jobLimit=smooth?1:Math.max(1,(compact?2:4)-(photos?.jobs||0));
       const startLimit=immediate||inspectionRadius!==undefined?jobLimit:performance.now()>=budget?1:2;
       let started=0;
       for(const t of images){
@@ -698,7 +715,7 @@ window.HKScenery=(()=>{
       const changed=stamp!==revision;stamp=revision;
       return changed;
     }
-    return {cache,nextSky,bucket,putTerrain,putGround,prepareDeparture,update,mirrorTerrain,get uploaded(){return uploaded;},get stats(){return {blocks:cells.size,active:[...cells.values()].filter(c=>c.group).length,terrain:tiles.filter(t=>t.loaded).length,terrainTotal:tiles.length,revision};}};
+    return {cache,nextSky,bucket,putTerrain,putGround,prepareDeparture,pauseForMap,update,mirrorTerrain,get uploaded(){return uploaded;},get stats(){return {blocks:cells.size,active:[...cells.values()].filter(c=>c.group).length,terrain:tiles.filter(t=>t.loaded).length,terrainTotal:tiles.length,revision};}};
   }
   return {create,url,deckFile,loadOverviews,districtPhotos,drivingRadius,compact,ownGeometry,packStatic,indexPanels,removeGroup,renderRatio,frameBudget,
     maxResolution,setGraphics,presetName,preset:name=>({...presets[name]}),get graphics(){return graphics;},

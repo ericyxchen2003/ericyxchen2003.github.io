@@ -2,6 +2,28 @@
 // The distance from the start of a way keeps dashed lines in phase across tiles.
 window.HKRoadTiles = (() => {
   const size = 150;
+  const cell = (x,z) => Math.floor(x / size) + '/' + Math.floor(z / size);
+  function segmentCell(road,i) {
+    const a=road.p[i-1],b=road.p[i];
+    return road.fork ? cell(...road.p[0]) : cell((a[0]+b[0])/2,(a[1]+b[1])/2);
+  }
+  // Derive the same owner for cached and freshly partitioned tiles. Never
+  // mutate tile sections or their order: baked decks depend on those indices.
+  function crossingTiles(roads,tiles,sites){
+    const owners=new Map(),local=new Map(),fixed=[];
+    for(const tile of tiles){
+      const [id,first]=tile.sections[0];
+      owners.set(segmentCell(roads[id],first),tile);
+    }
+    for(const site of sites){
+      const tile=owners.get(cell(site.x,site.z));
+      // Refuge posts must register their colliders exactly once at startup.
+      if(!tile||site.island){fixed.push(site);continue;}
+      if(!local.has(tile))local.set(tile,[]);
+      local.get(tile).push(site);
+    }
+    return {fixed,local};
+  }
   const drivingRadius = () => HKScenery.smoothDriving ? 390 : HKScenery.compact ? 690 : 2100;
   function partition(roads) {
     const tiles = new Map();
@@ -10,9 +32,7 @@ window.HKRoadTiles = (() => {
       let offset = 0, previous;
       for (let i = 1; i < road.p.length; i++) {
         const a = road.p[i - 1], b = road.p[i];
-        const x = road.fork ? road.p[0][0] : (a[0] + b[0]) / 2;
-        const z = road.fork ? road.p[0][1] : (a[1] + b[1]) / 2;
-        const key = Math.floor(x / size) + '/' + Math.floor(z / size);
+        const key = segmentCell(road,i);
         let tile = tiles.get(key);
         if (!tile) {
           tile = {bounds: [Infinity, Infinity, -Infinity, -Infinity], sections: [], paintOnly: true};
@@ -163,6 +183,6 @@ window.HKRoadTiles = (() => {
       fixtures.add('box', reflectors[i], reflectors[i + 1], reflectors[i + 2], .24, .095, .025, '#dfc379', reflectors[i + 3]);
     }
   }
-  return {partition, stream, readDecks, deckCache, addDeck, drivingRadius,
+  return {partition, crossingTiles, stream, readDecks, deckCache, addDeck, drivingRadius,
     bakeDeck: road => road.bore || (road.l > 0 && (road.surveyMesh || road.fork))};
 })();

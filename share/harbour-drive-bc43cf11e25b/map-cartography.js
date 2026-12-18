@@ -152,6 +152,30 @@ window.HKCartography=(()=>{
       return row;
     }).sort((a,b)=>a.r.l-b.r.l||a.rank-b.rank);
     searchable.push(...roadNames.values());
+    // At city scale the minimum pixel width dominates the surveyed width.
+    // Batch those strokes by layer, road class and area. Keep the original
+    // segments for search, the mini-map and all street-level views.
+    let overview;
+    function overviewRoads(){
+      if(overview)return overview;
+      const cells=new Map();
+      for(const {r,box,rank} of roadRows){
+        const x=Math.floor((box[0]+box[2])/3200),z=Math.floor((box[1]+box[3])/3200);
+        const key=[r.l,rank,!!r.franchisedBusLane,x,z].join('/');
+        let cell=cells.get(key);
+        if(!cell){
+          cell={box:box.slice(),rank,path:new Path2D(),r:{l:r.l,franchisedBusLane:r.franchisedBusLane,w:[6,9,12,15][rank]}};
+          cells.set(key,cell);
+        }
+        const b=cell.box;
+        b[0]=Math.min(b[0],box[0]);b[1]=Math.min(b[1],box[1]);
+        b[2]=Math.max(b[2],box[2]);b[3]=Math.max(b[3],box[3]);
+        const p=r.p;
+        cell.path.moveTo(p[0][0],p[0][1]);
+        for(let i=1;i<p.length;i++)cell.path.lineTo(p[i][0],p[i][1]);
+      }
+      return overview=[...cells.values()];
+    }
     const areas=(rows)=>rows.map(p=>({box:extent(p.p),path:geometry(p.p,p.holes,true),kind:p.kind}));
     const land=areas(map.land),parks=areas(map.parks),piers=areas(map.piers),plazas=areas((map.plazas||[]).filter(p=>p.p?.length));
     const rings=window.HKKennedyTownSites?.race;
@@ -169,7 +193,7 @@ window.HKCartography=(()=>{
       c.setTransform(k*dpr,0,0,k*dpr,ox*dpr,oy*dpr);
       const bounds=map.bounds;c.fillStyle='#aed9e7';c.fillRect(bounds[0],bounds[1],bounds[2]-bounds[0],bounds[3]-bounds[1]);
       c.lineJoin=c.lineCap='round';
-      for(const p of land){c.strokeStyle='#a2ccd8';c.lineWidth=3/k;c.stroke(p.path);c.fillStyle=p.kind==='wood'?washes.wood:'#f3f2ed';c.fill(p.path,'evenodd');}
+      for(const p of land)if(visible(p.box,box)){c.strokeStyle='#a2ccd8';c.lineWidth=3/k;c.stroke(p.path);c.fillStyle=p.kind==='wood'?washes.wood:'#f3f2ed';c.fill(p.path,'evenodd');}
       for(const p of piers)if(visible(p.box,box)){c.fillStyle='#e2dfd4';c.fill(p.path,'evenodd');}
       for(const p of plazas)if(visible(p.box,box)){c.fillStyle='#ede6dc';c.fill(p.path,'evenodd');}
       for(const p of parks)if(visible(p.box,box)){c.fillStyle=washes[p.kind]||'#c9dfc0';c.fill(p.path,'evenodd');}
@@ -181,7 +205,9 @@ window.HKCartography=(()=>{
         c.strokeStyle='#f5f2e8';c.lineWidth=Math.max(.8/k,1.55);
         for(const p of paths)if(visible(p.box,box))c.stroke(p.path);
       }
-      const roads=roadRows.filter(r=>visible(r.box,box)),ranks=[0,1,2,3];
+      const wide=v.mobileMap&&k<=.20;
+      const roads=(wide?overviewRoads():roadRows).filter(r=>visible(r.box,box)&&
+        (!wide||k>=.09||r.rank||r.r.l<0)),ranks=[0,1,2,3];
       const edge=['#d8d6cd','#d7d2c7','#d6bc8f','#d6aa65'],ink=['#fffefd','#fffefa','#fff2ce','#ffd788'];
       function drawLevel(rows){
         for(const rank of ranks){
@@ -214,7 +240,7 @@ window.HKCartography=(()=>{
         for(const p of pedestrian)if(visible(p.box,box)){c.strokeStyle=p.under?'#9ba6a8':'#afaa98';c.stroke(p.path);}
         c.setLineDash([]);
       }
-      c.setTransform(dpr,0,0,dpr,0,0);return roads;
+      c.setTransform(dpr,0,0,dpr,0,0);return wide?[]:roads;
     }
     return {entries:searchable,pins,details,districts:neighbourhoods,paint};
   }

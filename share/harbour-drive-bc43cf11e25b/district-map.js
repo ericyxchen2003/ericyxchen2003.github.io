@@ -93,7 +93,7 @@ window.HKDistrictMap=(()=>{
   function create(map,sim,atlas=HKCartography.create(map,sim)){
     const bounds=map.bounds;
     const searchable=atlas.entries.map(p=>({p,fields:[p.name,p.en,p.alias,...(p.kind==='district'&&p.destination&&p.alias?p.alias.split(' '):[])].filter(Boolean).map(fold)}));
-    const drivingView={w:0,h:0,dpr:1,x:0,z:0,k:0};
+    const drivingView={w:0,h:0,dpr:1,x:0,z:0,k:0,mobileMap:!!window.HKScenery?.compact};
     let teardown=null,lastCar=null,refreshWallet=null;
     function close(){if(teardown){teardown();teardown=null;refreshWallet=null;}}
     function open(parent,actions){
@@ -124,7 +124,11 @@ window.HKDistrictMap=(()=>{
         input.placeholder='搜尋站名或街道';input.setAttribute('aria-label',picking?'搜尋出發的士站':'搜尋換車的士站');
         get('.dm-brand').innerHTML=icon('taxi');
       }
-      const buttons=new Map(),pinNodes=new Map(),pointers=new Map();
+      const buttons=new Map(),pinNodes=new Map(),pinPlaces=new WeakMap(),pointers=new Map();
+      on(pinsEl,'click',e=>{
+        const p=pinPlaces.get(e.target.closest('.dm-pin'));
+        if(p){hideResults();select(p,picking);}
+      });
       let selection=null,destination=null,preview=null,category='',matches=[],index=-1,frame=0;
       const matchesCategory=p=>!category||p.kind===category||cats()[p.kind]?.group===category;
       const walletValue=get('.dm-wallet strong');
@@ -173,9 +177,23 @@ window.HKDistrictMap=(()=>{
       }
       let firstLayout=true;
       function resize(){
-        v.w=root.clientWidth;v.h=root.clientHeight;v.dpr=Math.min(window.devicePixelRatio||1,2);
-        if(!v.w||!v.h)return;
-        canvas.width=Math.round(v.w*v.dpr);canvas.height=Math.round(v.h*v.dpr);
+        const w=root.clientWidth,h=root.clientHeight;
+        if(!w||!h){
+          // The departure overlay hides the map while the 3D scene loads.
+          // Keep the selection for retries without retaining its pixel buffer.
+          if(v.mobileMap){
+            cancelAnimationFrame(frame);frame=0;
+            canvas.width=canvas.height=0;
+          }
+          return;
+        }
+        v.w=w;v.h=h;v.dpr=Math.min(window.devicePixelRatio||1,2);
+        // Safari can report several identical sizes while its toolbars move.
+        // Avoid reallocating an unchanged canvas or a transient square on rotation.
+        const width=Math.round(w*v.dpr),height=Math.round(h*v.dpr);
+        if(canvas.width>width)canvas.width=width;
+        if(canvas.height!==height)canvas.height=height;
+        if(canvas.width!==width)canvas.width=width;
         if(picking&&!v.k&&nearest){
           v.k=Math.max(minZoom(),.62);v.x=nearest.x;v.z=nearest.z;constrain();
         }else if(picking&&!v.k)fit();
@@ -369,7 +387,7 @@ window.HKDistrictMap=(()=>{
         const [carX,carY]=project(sim.state.x,sim.state.z);
         if(!picking&&onScreen(carX,carY,-20))reserve(carX,carY,34,33);
         const zoomPins=!standsOnly&&v.k>1.48?basePins.concat(atlas.details.filter(p=>{
-          const [x,y]=project(p.x,p.z);return onScreen(x,y,12)&&matchesCategory(p);
+          return Math.abs(p.x-v.x)*v.k<v.w/2-12&&Math.abs(p.z-v.z)*v.k<v.h/2-12&&matchesCategory(p);
         }).sort((a,b)=>b.area-a.area)):basePins;
         if(v.k<.3)for(const p of atlas.districts){
           const [x,y]=project(p.x,p.z);if(onScreen(x,y,10)&&reserve(x,y,p.name.length*15+12,24))text(p.name,x,y,'#455757','650 15px sans-serif');
@@ -397,14 +415,19 @@ window.HKDistrictMap=(()=>{
             b=$el('button','dm-pin');b.type='button';b.dataset.id=p.key;b.title=label;b.setAttribute('aria-label',label);
             b.classList.toggle('is-nearest',recommended);
             b.append(categorySymbol(p),$el('span','dm-pin-name',label));pinsEl.append(b);pinNodes.set(p.key,b);
-            on(b,'click',()=>{hideResults();select(p,picking);});
+            pinPlaces.set(b,p);
           }
           b.hidden=false;b.classList.toggle('is-selected',selected);b.classList.toggle('label-left',leftLabel);
           b.lastChild.hidden=!named&&!selected&&!recommended;
           if(recommended)b.classList.toggle('over-car',overCar);
           b.style.left=x+'px';b.style.top=y+'px';shown.add(p.key);
         }
-        for(const [id,b] of pinNodes)if(!shown.has(id))b.hidden=true;
+        for(const [id,b] of pinNodes)if(!shown.has(id)){
+          // A pin can own pointer capture until the pinch ends.
+          if(v.mobileMap&&![...pointers.keys()].some(pid=>b.hasPointerCapture(pid))){
+            b.remove();pinNodes.delete(id);
+          }else b.hidden=true;
+        }
         if(v.k>=.3)for(const p of atlas.districts){
           const [x,y]=project(p.x,p.z),small=v.k<.27;
           if(!onScreen(x,y,12)||!reserve(x,y,p.name.length*(small?14:19)+10,small?25:38))continue;

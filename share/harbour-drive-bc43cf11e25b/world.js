@@ -1221,7 +1221,7 @@ window.HKWorld = (() => {
     }
     // Clip paint to the same terrain triangles as the asphalt. A long marking
     // across a ramp or a kerb must not form a chord floating above the surface.
-    function groundMark(points,shade,uvAt,lift=uvAt?.031:.025){
+    function groundMark(points,shade,uvAt,lift=uvAt?.031:.025,target=bins){
       const clip=(list,distance)=>{
         const result=[];let p=list.at(-1),a=distance(p);
         for(const q of list){const b=distance(q);
@@ -1240,7 +1240,7 @@ window.HKWorld = (() => {
       const grid=onWest?west:map.terrain.north&&cz<relief.z?(cz>=map.terrain.join.z?map.terrain.join:map.terrain.north):inner&&cx>=inner.x&&cx<=inner.x+(inner.nx-1)*inner.step&&cz>=inner.z&&cz<=inner.z+(inner.nz-1)*inner.step?inner:relief||map.terrain;
       const step=grid.step;
       const x0=grid.x+Math.floor((minX-grid.x)/step)*step,z0=grid.z+Math.floor((minZ-grid.z)/step)*step;
-      const batch=bins.get(cx,cz,uvAt?1:0);
+      const batch=target.get(cx,cz,uvAt?1:0);
       function paint(tri){
         for(const visible of height.underpass?.surfacePaint(tri)||[tri]){
           if(window.HKNorthWorks?.excavated(visible.reduce((v,p)=>v+p[0],0)/visible.length,visible.reduce((v,p)=>v+p[1],0)/visible.length))continue;
@@ -1473,7 +1473,11 @@ window.HKWorld = (() => {
     for(const rank of stands)HKTaxiStands.paint(rank,groundMark,color);
     byRoad.clear();
     const white=color('#f2eee1');
-    HKCrosswalks.draw(crosswalks,groundMark,{amber:color('#ffcb32'),white,stud:color('#e3e6e0'),refuge:curb},props,height);
+    const cached=map===window.HKMAP&&window.HKStreetLayout;
+    const tiles=cached?.roadTiles&&cached.signature===HKTraffic.signature(map)?cached.roadTiles:HKRoadTiles.partition(map.roads);
+    const paint=HKScenery.compact?HKRoadTiles.crossingTiles(map.roads,tiles,crosswalks.sites):null;
+    const inks={amber:color('#ffcb32'),white,stud:color('#e3e6e0'),refuge:curb};
+    HKCrosswalks.draw(paint?{sites:paint.fixed,diagonals:crosswalks.diagonals}:crosswalks,groundMark,inks,props,height);
     currentRoad=null;
     for(const h of signals.heads)rect(h.x,h.z,h.dx,h.dz,.10,Math.max(.55,h.width/2-.24),0,white);
     const letters=new T.MeshLambertMaterial({map:canvasTexture(1024,512,HKCrosswalks.stencil),alphaTest:.32,side:T.DoubleSide});
@@ -1481,8 +1485,6 @@ window.HKWorld = (() => {
     const paintStart=scene.children.length;
     bins.build(materials,scene);
     for(let i=paintStart;i<scene.children.length;i++)scene.children[i].userData.streetDetail=true;
-    const cached=map===window.HKMAP&&window.HKStreetLayout;
-    const tiles=cached?.roadTiles&&cached.signature===HKTraffic.signature(map)?cached.roadTiles:HKRoadTiles.partition(map.roads);
     const localRoadGroups=new Map();
     const updateRoads=HKRoadTiles.stream(tiles,function* drawTile(tile,index){
       const parent=new T.Group();
@@ -1506,6 +1508,18 @@ window.HKWorld = (() => {
           yield;
           if(fork)break;
         }
+      }
+      // Build local paint in the road job, including tiles with baked decks.
+      // Never leave a shared batch bound across a yield or cancellation.
+      const sites=paint?.local.get(tile);
+      if(sites){
+        const words=new Batch(),target={get:(x,z,k)=>k?words:surface};
+        const mark=(p,shade,uv)=>groundMark(p,shade,uv,undefined,target);
+        for(const site of sites){
+          HKCrosswalks.draw({sites:[site],diagonals:[]},mark,inks,fixtures,height);
+          yield;
+        }
+        words.mesh(letters,parent);
       }
       surface.mesh(mat,parent);reflectors?.flush();
       parent.updateMatrixWorld(true);parent.matrixWorldAutoUpdate=false;
