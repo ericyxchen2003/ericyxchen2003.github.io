@@ -288,8 +288,7 @@ window.HKCockpit = (() => {
         for(const m of sideMirrors){
           const pod=HKComfortHybrid.createFenderMirror(m.side);
           hybridNose.add(pod.root);m.hybridFace=pod.face;
-          pod.face.material.color.copy(m.classicFace.material.color);
-          pod.face.material.map=m.target.texture;pod.face.material.needsUpdate=true;
+          bindMirror(m,pod.face);
         }
       }
       classic.visible=!hybridActive&&!electric;
@@ -309,27 +308,49 @@ window.HKCockpit = (() => {
     // A shared budget refreshes one visible mirror at a time.
     const rear=new T.PerspectiveCamera(31,3.2,.25,HKScenery.compact?270:440);
     rear.userData.trafficMirror=true;
-    const mx=-.065,my=1.463,mz=-.537;
-    bar([mx,1.555,-.45],[mx,my+.026,mz-.017],.007,rubber);
-    const mirror=new T.Group();mirror.position.set(mx,my,mz);mirror.rotation.y=.14;cabin.add(mirror);
+    const mx=-.065,roofY=1.555,my=1.463-roofY,mz=-.537;
+    const mount=new T.Group();cabin.add(mount);
+    bar([mx,0,-.45],[mx,my+.026,mz-.017],.007,rubber,mount);
+    const mirror=new T.Group();mirror.position.set(mx,my,mz);mirror.rotation.y=.14;mount.add(mirror);
     box(0,0,0,.233,.070,.029,rubber,mirror);
     const face=mesh(new T.PlaneGeometry(.220,.057),
       new T.MeshBasicMaterial({color:0xe2e7df,toneMapped:false}),0,0,.016,mirror);
     const mirrors=[{face,side:0},...sideMirrors];
-    for(const m of mirrors){
-      m.target=new T.WebGLRenderTarget(m.side?128:256,80,{depthBuffer:true});
-      const t=m.target.texture;t.colorSpace=T.SRGBColorSpace;t.repeat.x=-1;t.offset.x=1;t.generateMipmaps=false;
-      m.face.material.map=t;m.face.material.needsUpdate=true;m.age=1000;
+    function bindMirror(m,pane){
+      const mat=pane.material;
+      mat.color.setHex(m.target?(m.side?0xd4dce0:0xe2e7df):0x34474d);
+      mat.map=m.target?.texture??null;
+      mat.needsUpdate=true;
     }
     const mirrorPos=new T.Vector3(),eye=new T.Vector3(),forward=new T.Vector3();
     const mirrorNormal=new T.Vector3(),mirrorRotation=new T.Quaternion();
     const seat=new T.Vector3(.330,1.249,.310);
     let headYaw=0,mirrorAge=Infinity,lastViewYaw=0;
-    function resizeMirrors(ratio){
+    function resizeMirrors(ratio,w,h){
+      // Keep the centre mirror in view and below the rank prompt on short
+      // portrait screens. Extend only the stalk from its roof attachment.
+      const narrow=clamp((1-w/h)/.50,0,1);
+      mount.position.set(.26*narrow,roofY,0);
+      mount.scale.y=1+narrow*clamp((735-h)/170,0,1);
+      mirror.scale.y=1/mount.scale.y;
+      const mode=HKScenery.graphics.mirrors;
       for(const m of mirrors){
+        const active=mode!=='off'&&!(mode==='center'&&m.side);
         const w=Math.round((m.side?128:256)*ratio),h=Math.round(80*ratio);
-        if(m.target.width===w&&m.target.height===h)continue;
-        m.target.setSize(w,h);
+        if(active&&m.target){
+          if(m.target.width===w&&m.target.height===h)continue;
+          m.target.setSize(w,h);
+        }else{
+          if(!active&&m.target===null)continue;
+          m.target?.dispose();
+          m.target=active?new T.WebGLRenderTarget(w,h,{depthBuffer:true}):null;
+          if(active){
+            const t=m.target.texture;
+            t.colorSpace=T.SRGBColorSpace;t.repeat.x=-1;t.offset.x=1;t.generateMipmaps=false;
+          }
+          bindMirror(m,m.classicFace||m.face);
+          if(m.hybridFace)bindMirror(m,m.hybridFace);
+        }
         m.age=1000;mirrorAge=Infinity;
       }
     }
@@ -354,9 +375,12 @@ window.HKCockpit = (() => {
       if(electric)mifaCabin.update(state);
       else if(hybridActive)hybridCabin.update(state);
       else{tripDisplay(state);speedDial(Math.abs(state.speed)*3.6);revDial(.82+(Math.abs(state.speed)*.17)%2.5);}
+      const mode=HKScenery.graphics.mirrors;
+      if(mode==='off')return false;
       mirrorAge+=dt;
       let next=null,best=-1;
       for(const m of mirrors){
+        if(!m.target)continue;
         m.age+=dt;mirrorPos.setFromMatrixPosition(m.face.matrixWorld).project(cam);
         if(Math.abs(mirrorPos.x)>1.08||Math.abs(mirrorPos.y)>1.09||mirrorPos.z>1||mirrorPos.z< -1)continue;
         const priority=m.age/(m.side?.48:.20);
@@ -370,7 +394,9 @@ window.HKCockpit = (() => {
       // One visible mirror per pass. Wait for a quiet frame, but cap
       // the delay on long bends and keep the normal cadence in reverse.
       const reversing=state.speed<0;
-      const refresh=normal*(cadence==='fast'?.65:cadence==='slow'&&!reversing?1.5:1);
+      const rate=cadence==='fast'?.65:cadence==='slow'&&!reversing?1.5:1;
+      const saving=reversing?1:mode==='eco'?2.5:mode==='center'?1.5:1;
+      const refresh=normal*rate*saving;
       const interval=refresh+(reversing?0:turning?.12:pressure?.055:0);
       const maxWait=refresh+(reversing?.055:.16);
       if(next&&(snap||mirrorAge>=maxWait||(!busy&&mirrorAge>=interval))){
