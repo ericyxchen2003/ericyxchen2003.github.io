@@ -360,8 +360,11 @@
       }
       for(const m of HKMongKokPlaces.mouths)structures.push({...m,h:1});
     }
-    for(const [x,z,deck,angle,width] of map.terrain?.relief?.piers||[]){
+    for(const [x,z,survey,angle,width,id,fitLayer] of map.terrain?.relief?.piers||[]){
       if(!groundHeight)continue;
+      // Use the same final deck profile as the visible pier, including ramps
+      // regraded after survey. Otherwise a hidden cap can project into the lane.
+      const deck=fitLayer&&groundHeight.surface?groundHeight.surface(x,z,fitLayer,id):survey;
       const base=groundHeight(x,z)-.18,cap=deck-.78;
       if(cap-base-.48<1.1)continue;
       const rect=(w,d)=>[[-w,-d],[w,-d],[w,d],[-w,d]].map(([u,v])=>[x+u*Math.cos(angle)+v*Math.sin(angle),z-u*Math.sin(angle)+v*Math.cos(angle)]);

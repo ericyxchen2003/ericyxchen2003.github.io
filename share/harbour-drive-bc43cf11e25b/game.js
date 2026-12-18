@@ -12,17 +12,22 @@
     let world, preparing, resumePreparation;
     const game=$('game'),menu=$('titleMenu'),loading=$('loading');
     const phone=HKScenery.compact&&Math.min(innerWidth,innerHeight)<=600;
-    // Rotate just the game when the browser stays portrait. The normal
-    // landscape viewport takes over as soon as the OS turns the page.
+    // The title follows the browser. Keep the preferred gameplay orientation
+    // independent of graphics presets, even with OS rotation locked.
+    const orientationKey='harbour-drive.phone-orientation';
+    let portrait=false,drivingLayout=false;
+    if(phone)try{portrait=localStorage.getItem(orientationKey)==='portrait';}catch{}
     function syncOrientation(){
-      const sideways=game.classList.contains('phone-drive')&&innerHeight>innerWidth;
-      if(sideways===game.classList.contains('sideways'))return;
-      clearInputs();
+      const sideways=drivingLayout&&(portrait?innerWidth>innerHeight:innerHeight>innerWidth);
+      if(sideways!==game.classList.contains('sideways'))clearInputs();
       game.classList.toggle('sideways',sideways);
+      game.classList.toggle('phone-drive',drivingLayout&&!portrait);
+      game.classList.toggle('portrait-drive',drivingLayout&&portrait);
+      game.querySelector('.landscape-hint').hidden=portrait;
     }
     function setDrivingLayout(active){
       if(!phone)return;
-      game.classList.toggle('phone-drive',active);
+      drivingLayout=active;
       syncOrientation();
       if(active)world?.resize();
     }
@@ -56,11 +61,12 @@
     let dragId=null,dragX=0,dragLook=0;
     const keys={},touch={},held=()=>({throttle:keys.KeyW||keys.ArrowUp||touch.throttle,brake:keys.KeyS||keys.ArrowDown||touch.brake,left:keys.KeyA||keys.ArrowLeft||touch.left,right:keys.KeyD||keys.ArrowRight||touch.right,handbrake:keys.Space});
     let panel='',toastTimer=0,lastCollision=0,arrived=false,uiTimer=0,districtMap=null,lastFocus=null,blockedFrames=0;
+    syncOrientation();
     function showPixels(){
       if(panel!=='graphics')return;
       const canvas=$('world');
       let w=canvas.clientWidth,h=canvas.clientHeight;
-      if(phone&&w<h)[w,h]=[h,w];
+      if(phone&&($('gfxOrientation').value==='portrait'?w>h:w<h))[w,h]=[h,w];
       const ratio=HKScenery.renderRatio(w,h,{resolution:Number($('gfxScale').value)});
       $('gfxPixels').textContent='目標 '+Math.floor(w*ratio)+' × '+Math.floor(h*ratio);
     }
@@ -80,6 +86,10 @@
       const body=$('panelBody');
       body.append($('graphicsPanel').content.cloneNode(true));
       const controls=body.querySelectorAll('[data-setting]'),modes=body.querySelectorAll('[data-mode]');
+      const orientation=$('gfxOrientation');
+      orientation.parentElement.hidden=!phone;
+      orientation.value=portrait?'portrait':'landscape';
+      orientation.onchange=showPixels;
       $('gfxScale').max=HKScenery.maxResolution;
       $('gfxNote').textContent=HKScenery.compact?'倍率以螢幕尺寸為基準，像素設有上限。':'100% 為原有均衡畫質，只調整 3D 畫面。';
       let draft;
@@ -87,6 +97,16 @@
         const mode=HKScenery.presetName(draft);
         for(const button of modes)button.setAttribute('aria-pressed',String(mode===button.dataset.mode));
         $('gfxState').textContent=mode==='custom'?'自訂':'';
+        for(const control of controls){
+          if(control.dataset.setting==='mirror'||control.dataset.setting==='refresh')
+            control.disabled=draft.mirrors==='off';
+        }
+        $('gfxTip').textContent={
+          full:'輪流更新看得見的鏡面。',
+          eco:'平時減少更新，倒車時恢復正常。',
+          center:'只更新中央鏡，兩側保留深色鏡面。',
+          off:'已停止所有後視鏡的即時渲染。'
+        }[draft.mirrors];
         $('gfxPercent').textContent=draft.resolution+'%';
         $('gfxScale').setAttribute('aria-valuetext',draft.resolution+'%');
         showPixels();
@@ -104,7 +124,14 @@
       };
       $('gfxReset').onclick=()=>load(HKScenery.preset('balanced'));
       $('gfxCancel').onclick=dismissPanel;
-      $('gfxApply').onclick=()=>{applyGraphics(draft);dismissPanel();};
+      $('gfxApply').onclick=()=>{
+        if(phone){
+          portrait=orientation.value==='portrait';
+          try{localStorage.setItem(orientationKey,orientation.value);}catch{}
+          syncOrientation();
+        }
+        applyGraphics(draft);dismissPanel();
+      };
       load(HKScenery.graphics);
     }
     // Fullscreen the document, not the canvas. The rotated map, controls and
@@ -673,7 +700,7 @@
     });
     $('world').addEventListener('wheel',e=>{e.preventDefault();if(!panel)world.zoomBy(Math.exp(Math.max(-.15,Math.min(.15,e.deltaY*.003))));},{passive:false});
     const windscreen=$('world');
-    const lookX=e=>game.classList.contains('sideways')?e.clientY:e.clientX;
+    const lookX=e=>game.classList.contains('sideways')?(portrait?-e.clientY:e.clientY):e.clientX;
     windscreen.addEventListener('pointerdown',e=>{
       $('game').focus({preventScroll:true});
       if(panel||!['driver','chase'].includes(windscreen.dataset.view)||e.button!==0||dragId!==null)return;

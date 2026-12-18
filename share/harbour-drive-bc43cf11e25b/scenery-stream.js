@@ -8,15 +8,19 @@ window.HKScenery=(()=>{
   const graphicsKey='harbour-drive.graphics.v1.'+(compact?'mobile':'desktop');
   const legacyKey='harbour-drive.phone-quality';
   const presets={
-    smooth:{resolution:compact?100:75,adaptive:compact?0:20,detail:'near',textures:'low',mirror:75,refresh:'slow'},
-    balanced:{resolution:compact?150:100,adaptive:compact?0:10,detail:'normal',textures:'normal',mirror:100,refresh:'normal'},
-    high:{resolution:compact?200:125,adaptive:0,detail:'far',textures:'high',mirror:125,refresh:'fast'}
+    smooth:{resolution:compact?100:75,adaptive:compact?0:20,detail:'near',textures:'low',mirror:75,refresh:'slow',mirrors:'off',shadows:'off'},
+    balanced:{resolution:compact?150:100,adaptive:compact?0:10,detail:'normal',textures:'normal',mirror:100,refresh:'normal',mirrors:'full',shadows:compact?'off':'on'},
+    high:{resolution:compact?200:125,adaptive:0,detail:'far',textures:'high',mirror:125,refresh:'fast',mirrors:'full',shadows:compact?'off':'on'}
   };
   const maxResolution=compact?200:130;
   const choices={adaptive:[0,10,20],detail:['near','normal','far'],textures:['low','normal','high'],
-    mirror:[50,75,100,125,150],refresh:['slow','normal','fast']};
+    mirror:[50,75,100,125,150],refresh:['slow','normal','fast'],
+    mirrors:['full','center','eco','off'],shadows:['on','off']};
   function validate(value){
-    const result={...presets.balanced};
+    // Migrate the saved six-field smooth preset, without changing a custom profile.
+    const oldSmooth=value&&typeof value==='object'&&!('mirrors' in value)&&!('shadows' in value)&&
+      ['resolution','adaptive','detail','textures','mirror','refresh'].every(k=>value[k]===presets.smooth[k]);
+    const result={...(oldSmooth?presets.smooth:presets.balanced)};
     const res=value?.resolution;
     if(Number.isInteger(res)&&res>=70&&res<=maxResolution&&res%5===0)result.resolution=res;
     for(const key in choices)if(choices[key].includes(value?.[key]))result[key]=value[key];

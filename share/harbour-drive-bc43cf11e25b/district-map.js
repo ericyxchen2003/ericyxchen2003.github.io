@@ -430,9 +430,10 @@ window.HKDistrictMap=(()=>{
       // Map gestures use canvas coordinates, even on a portrait-locked phone.
       const local=e=>{
         const box=canvas.getBoundingClientRect();
-        return stage?.classList.contains('sideways')
-          ?[e.clientY-box.top,box.right-e.clientX]
-          :[e.clientX-box.left,e.clientY-box.top];
+        if(!stage?.classList.contains('sideways'))return [e.clientX-box.left,e.clientY-box.top];
+        return stage.classList.contains('portrait-drive')
+          ?[box.bottom-e.clientY,e.clientX-box.left]
+          :[e.clientY-box.top,box.right-e.clientX];
       };
       on(window,'resize',()=>{
         if(!pointers.size)return;

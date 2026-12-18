@@ -2122,13 +2122,14 @@ window.HKWorld = (() => {
     // towers 2 km away. Linear perspective loses the gap between wall and
     // glazing well before the distant mesh replaces the street frontage.
     const renderer=new T.WebGLRenderer({canvas,antialias:!compact,logarithmicDepthBuffer:true,powerPreference:'high-performance',alpha:false});
-    renderer.outputColorSpace=T.SRGBColorSpace;renderer.shadowMap.enabled=!compact;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
+    renderer.outputColorSpace=T.SRGBColorSpace;renderer.shadowMap.enabled=false;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
     renderer.setClearColor(0xc3d6cf);
     const scene=new T.Scene();scene.matrixAutoUpdate=false;scene.fog=new T.FogExp2(0xd3dbd1,compact ? .00194 : .00066);
     const cam=new T.PerspectiveCamera(65,1,.08,compact?900:2100),sky=addSky(scene);
     cam.userData.driving=true;
     const hemi=new T.HemisphereLight(0xf4f6ee,0xa8aea3,1.60);scene.add(hemi);
-    const sun=new T.DirectionalLight(0xfff1db,2.12);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-205,right:205,top:205,bottom:-205,near:1,far:740});sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00026;sun.shadow.normalBias=.20;scene.add(sun,sun.target);
+    const sun=new T.DirectionalLight(0xfff1db,2.12);const shadowSize=compact?1024:2048;
+    sun.shadow.mapSize.set(shadowSize,shadowSize);Object.assign(sun.shadow.camera,{left:-205,right:205,top:205,bottom:-205,near:1,far:740});sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00026;sun.shadow.normalBias=.20;scene.add(sun,sun.target);
     const pivot={value:new T.Vector3()}, params={value:new T.Vector2(1,1)}, depth={value:150}, vanish={value:60};
     // A feathered, screen-space cutaway reveals the taxi only on faces between
     // the camera and its roof. Distant streets keep their full building height.
@@ -2523,7 +2524,7 @@ window.HKWorld = (() => {
         HKCityFinish.setTime(light,sky.solar.value);
         window.HKTimesSquare?.setTime(minutes);
         sunOffset.copy(sky.solar.value);sunOffset.y=Math.max(.09,sunOffset.y);sunOffset.normalize().multiplyScalar(390);
-        if(!sun.visible&&light.day>.001)renderer.shadowMap.needsUpdate=true;
+        if(renderer.shadowMap.enabled&&!sun.visible&&light.day>.001)renderer.shadowMap.needsUpdate=true;
         sun.visible=light.day>.001;sun.intensity=2.48*light.day;sun.color.copy(sunDay).lerp(sunDusk,light.twilight);
         hemi.color.copy(skyNight).lerp(skyDay,light.day);hemi.groundColor.copy(groundNight).lerp(groundDay,light.day);
         hemi.intensity=lerp(.70,1.48,light.day);
@@ -2575,7 +2576,19 @@ window.HKWorld = (() => {
         canvas.dataset.view=inside?'driver':'chase';
       }
       let previousExtra=false,shadowWait=0;
+      function syncShadows(){
+        const enabled=HKScenery.graphics.shadows==='on';
+        if(enabled===renderer.shadowMap.enabled)return;
+        // Changing the light's shadow flag also updates Three's material variants.
+        sun.castShadow=renderer.shadowMap.enabled=enabled;
+        renderer.shadowMap.needsUpdate=enabled&&sun.visible;
+        if(!enabled&&sun.shadow.map){
+          sun.shadow.map.dispose();
+          sun.shadow.map=null;
+        }
+      }
       function resize(){
+        syncShadows();
         const w=canvas.clientWidth,h=canvas.clientHeight;
         if(!w||!h)return;
         const ratio=budget.ratio(w,h);
@@ -2583,7 +2596,7 @@ window.HKWorld = (() => {
           renderer.setDrawingBufferSize(w,h,ratio);
         // Dynamic main-view changes must not reallocate three mirror targets.
         const mirrorRatio=compact?HKScenery.renderRatio(w,h):1;
-        driver.resizeMirrors(mirrorRatio*HKScenery.graphics.mirror/100);
+        driver.resizeMirrors(mirrorRatio*HKScenery.graphics.mirror/100,w,h);
         cam.aspect=w/h;setLens();renderer.getDrawingBufferSize(size);params.value.copy(size);
       }
       resize();window.addEventListener('resize',resize);
@@ -2691,7 +2704,7 @@ window.HKWorld = (() => {
         if(active||forceSnap)life.update(state.x,state.z);
         if(traffic&&active)traffic.step(dt,state);
         for(let i=0;i<trafficMeshes.length;i++){
-          const npc=traffic.vehicles[i],visible=npc.active!==false&&Math.hypot(npc.x-state.x,npc.z-state.z)<380;
+          const npc=traffic.vehicles[i],visible=npc.active!==false&&Math.hypot(npc.x-state.x,npc.z-state.z)<HKTraffic.drawDistance;
           let mesh=trafficMeshes[i];
           if(!mesh){
             if(!visible)continue;

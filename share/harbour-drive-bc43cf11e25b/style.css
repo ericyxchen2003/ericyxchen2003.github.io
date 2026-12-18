@@ -21,6 +21,10 @@
 
 #world[data-view=external]~.hud .lookHint{display:none}
 
+/* Suppress browser double-tap zoom, including gaps between controls and
+   nested menus. More specific canvas, pedal and map rules still own gestures. */
+*{touch-action:manipulation}
+
 /* Keep sustained and two-finger driving gestures out of native text selection. */
 @media (any-pointer:coarse){
   #world,#hud,#hud *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -605,10 +609,46 @@
 @container game (max-height:520px){
   #overlay[data-panel=graphics] .panel{width:min(830px,100%);--gx:14px}
   @container graphics (min-width:630px){
-    .gfx-scroll{display:grid;grid-template-columns:1fr 1fr;column-gap:20px}
+    .gfx-scroll{display:grid;grid-template-columns:1fr 1fr;column-gap:20px;padding-block:6px}
     .gfx-extra{border-left:1px solid var(--line);padding-left:18px}
-    .gfx-options{margin:0 0 12px;gap:10px}
     .gfx-scroll select{padding:0 4px}
-    .gfx-adaptive{margin-top:8px}
+    .gfx-main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;column-gap:12px}
+    .gfx-main>*{grid-column:1/-1}
+    .gfx-adaptive{margin-top:8px;grid-template-columns:1fr;grid-column:auto;gap:4px}
+    .gfx-adaptive[hidden]+label{grid-column:1/-1;grid-template-columns:1fr 1fr}
+    .gfx-options{gap:8px 10px;margin:0 0 5px}
+    .gfx-options label{gap:4px}
+    .gfx-scroll small{line-height:1.32}
+    .gfx-resolution{padding:6px 10px}
+    .gfx-modes{margin:4px 0 7px}
   }
 }
+
+/* The inverse turn keeps portrait controls upright on landscape-locked screens. */
+#game.sideways.portrait-drive{
+  transform:rotate(-90deg) translateX(-100%);
+  --safe-top:env(safe-area-inset-left,0px);--safe-right:env(safe-area-inset-top,0px);
+  --safe-bottom:env(safe-area-inset-right,0px);--safe-left:env(safe-area-inset-bottom,0px)
+}
+#game.sideways.portrait-drive #restDialog{transform:rotate(-90deg)}
+.portrait-drive #hud{inset:var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left)}
+.portrait-drive .branding,.portrait-drive .district span{display:none}
+.portrait-drive .district{display:block;min-width:0;padding:0;border:0}
+.portrait-drive .mast{max-width:calc(100% - 205px);padding:7px 9px}
+.portrait-drive .touch{bottom:10px}
+.portrait-drive .touch button{width:clamp(56px,17cqw,74px);height:clamp(50px,8cqh,68px)}
+.portrait-drive .navdock,.portrait-drive .dash{bottom:clamp(70px,8cqh + 20px,88px);width:min(45%,166px)}
+.portrait-drive .navdock>button{height:clamp(62px,11cqh,98px)}
+.portrait-drive .dash{padding:7px 9px}
+.portrait-drive .odo b{font-size:11px}
+.portrait-drive #rankGuide{width:100%;padding:9px 11px}
+.portrait-drive .rank-actions button{min-height:36px}
+.portrait-drive #overlay:not([data-panel=map]){
+  padding:max(8px,var(--safe-top)) max(10px,var(--safe-right)) max(8px,var(--safe-bottom)) max(10px,var(--safe-left))
+}
+@container game (max-width:350px){
+  .portrait-drive .mast{max-width:calc(100% - 193px)}
+  .portrait-drive .rank-actions button{padding-inline:5px}
+}
+.gfx-options label:has(select:disabled){opacity:.53}
+.gfx-scroll select:disabled{cursor:default}
