@@ -172,7 +172,7 @@ window.HKScenery=(()=>{
   }
   async function loadOverviews(pages){
     checkOrientation();
-    const atlas=new Image();atlas.src=url('region-overviews.webp','image/webp','scenery/region-overviews.webp?v=e1d09b7bc7e12c16');
+    const atlas=new Image();atlas.src=url('region-overviews.webp','image/webp','scenery/region-overviews.webp?v=856e999237a86565');
     try{await atlas.decode();}
     catch{
       // Older multi-file installs may have only individual sheets. Avoid
@@ -193,7 +193,7 @@ window.HKScenery=(()=>{
     }finally{releaseImage(atlas);}
   }
   const roofs=['ground','north','mong-kok','tai-kok-tsui','west-kowloon','hung-hom','to-kwa-wan',
-    'kowloon-city','kowloon-tong','kai-tak','sham-shui-po','shek-kip-mei','cheung-sha-wan','lai-chi-kok','stonecutters','lok-fu','wong-tai-sin','diamond-hill','tsz-wan-shan','ngau-chi-wan','kennedy-town'];
+    'kowloon-city','kowloon-tong','kai-tak','sham-shui-po','shek-kip-mei','cheung-sha-wan','lai-chi-kok','stonecutters','lok-fu','wong-tai-sin','diamond-hill','tsz-wan-shan','ngau-chi-wan','kennedy-town','jordan-valley','ngau-tau-kok','kwun-tong','sau-mau-ping','lam-tin','yau-tong','four-shun'];
   function distanceToCell(o,x,z){
     const dx=Math.max(0,Math.abs(x-o.x)-o.half),dz=Math.max(0,Math.abs(z-o.z)-o.half);
     return Math.sqrt(dx*dx+dz*dz);

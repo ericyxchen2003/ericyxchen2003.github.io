@@ -2,23 +2,65 @@
 window.HKSound=(()=>{
   const Audio=window.AudioContext||window.webkitAudioContext;
   let context,master,engine,tone,pulse,volume,motor,enabled=Boolean(Audio);
+  let cycling=false,lastClock=-1,clockSince=0,stalled=false;
   function setup(){
-    try{context=new Audio();}catch{enabled=false;return;}
+    try{context=new Audio();}catch{context=null;enabled=false;return;}
+    motor=null;cycling=false;lastClock=-1;stalled=false;
+    context.addEventListener('statechange',recover);
     master=context.createGain();master.gain.value=1;master.connect(context.destination);
     engine=context.createBiquadFilter();engine.type='lowpass';engine.frequency.value=155;engine.Q.value=.65;
     volume=context.createGain();volume.gain.value=0;volume.connect(engine);engine.connect(master);
     tone=context.createOscillator();tone.type='sawtooth';tone.frequency.value=39;tone.connect(volume);tone.start();
     pulse=context.createOscillator();pulse.type='triangle';pulse.frequency.value=19.5;const overtone=context.createGain();overtone.gain.value=.45;pulse.connect(overtone);overtone.connect(volume);pulse.start();
   }
+  function resetGraph(){
+    const old=context;
+    old.removeEventListener('statechange',recover);
+    if(old.state!=='closed'){
+      master.disconnect();
+      old.close().catch(()=>{});
+    }
+    setup();
+  }
   function activate(){
     if(!enabled)return;
     if(!context)setup();
-    if(context&&context.state!=='running')context.resume().catch(()=>{});
+    else if(context.state==='closed'||stalled)resetGraph();
+    recover();
   }
+  // iOS may interrupt a live context during a call or an output change.
+  // A denied automatic resume is retried synchronously on the next gesture.
+  function recover(){
+    if(!enabled||!context||document.hidden||cycling)return;
+    if(context.state==='interrupted'||context.state==='suspended'){
+      context.resume().catch(()=>{});
+    }
+  }
+  function gesture(){
+    if(context&&enabled&&!document.hidden&&(context.state!=='running'||stalled))activate();
+  }
+  async function routeChanged(){
+    if(!enabled||!context||document.hidden||cycling)return;
+    if(context.state!=='running')return recover();
+    // Reopen the default output without requesting device or microphone access.
+    const current=context;
+    cycling=true;
+    try{await current.suspend()}catch{}finally{
+      if(context===current){cycling=false;recover()}
+    }
+  }
+  document.addEventListener('visibilitychange',recover);
+  for(const event of ['pageshow','focus'])window.addEventListener(event,recover);
+  for(const event of ['pointerdown','touchend','keydown'])
+    window.addEventListener(event,gesture,{capture:true,passive:true});
+  window.navigator?.mediaDevices?.addEventListener?.('devicechange',routeChanged);
   function toggle(){
     enabled=Boolean(Audio)&&!enabled;
-    if(enabled)activate();
-    if(context)master.gain.setTargetAtTime(enabled?1:0,context.currentTime,.055);
+    if(enabled){
+      // Off/on also repairs a silent output whose clock still advances.
+      if(context)resetGraph();
+      activate();
+    }else if(context)master.gain.setTargetAtTime(0,context.currentTime,.055);
     return enabled;
   }
   // Low motor note with two quiet harmonics that also carry on small speakers.
@@ -31,7 +73,20 @@ window.HKSound=(()=>{
     return {rotor,level};
   }
   function step(speed,throttle,paused,vehicle,brake=false){
-    if(!enabled||!context)return;const kmh=Math.abs(speed)*3.6,t=context.currentTime;
+    if(!enabled||!context||context.state==='closed')return;
+    const kmh=Math.abs(speed)*3.6,t=context.currentTime;
+    // Some interrupted outputs still report "running" with a frozen clock.
+    // Avoid piling up automation events and rebuild only on user interaction.
+    if(!paused&&context.state==='running'&&!document.hidden){
+      if(t===lastClock){
+        if(performance.now()-clockSince>1500)stalled=true;
+        return;
+      }
+      lastClock=t;clockSince=performance.now();stalled=false;
+    }else{
+      lastClock=-1;
+      if(!paused)return;
+    }
     if(!paused&&vehicle==='mifa7'){
       motor??=createMotor();
       volume.gain.setTargetAtTime(0,t,.035);
@@ -52,7 +107,7 @@ window.HKSound=(()=>{
     volume.gain.setTargetAtTime(level,t,.1);
   }
   function horn(){
-    if(!enabled||!context)return;const t=context.currentTime;
+    if(!enabled||context?.state!=='running')return;const t=context.currentTime;
     const g=context.createGain();g.gain.setValueAtTime(.001,t);g.gain.linearRampToValueAtTime(.038,t+.025);g.gain.setValueAtTime(.038,t+.25);g.gain.exponentialRampToValueAtTime(.001,t+.34);g.connect(master);
     for(const hz of [340,423]){const o=context.createOscillator();o.type='triangle';o.frequency.value=hz;o.connect(g);o.start(t);o.stop(t+.35);o.onended=()=>o.disconnect();}
   }

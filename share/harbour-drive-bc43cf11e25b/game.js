@@ -9,7 +9,7 @@
     const dayClock=HKDayCycle.createClock();
     const hired=()=>taxi.phase==='hired';
     const signals=HKSignals.create(map);
-    let world, preparing, resumePreparation;
+    let world, preparing;
     const game=$('game'),menu=$('titleMenu'),loading=$('loading');
     const phone=HKScenery.compact&&Math.min(innerWidth,innerHeight)<=600;
     // The title follows the browser. Keep the preferred gameplay orientation
@@ -602,10 +602,8 @@
       $('closePanel').dataset.back=started?'返回駕駛':'返回主選單';
       districtMap??=HKDistrictMap.create(map,sim,atlas);
       if(!started){
-        resumePreparation?.();resumePreparation=null;
-        // The movie decoder has been detached. Let the map paint, then use the player's
-        // selection time for scene preparation, including the larger batches.
-        if(!HKScenery.compact)requestAnimationFrame(()=>setTimeout(()=>{if(panel==='map')ensureWorld().catch(()=>{});},0));
+        // Scene creation can block input for hundreds of milliseconds per batch.
+        // Keep selection interactive. Departure already paints a loading screen first.
         const savedMinuteOnMap=wallet.minute,checkpoint=wallet.checkpointStandId;
         const current=service.stands.find(s=>s.id===checkpoint)||service.nearestStand()?.stand;
         const transfers=service.standTransfers(current);
@@ -744,7 +742,7 @@
       if(edgeReturn.hidden===atEdge)edgeReturn.hidden=!atEdge;
       if(atEdge){
         edgeReturn.disabled=Math.abs(s.speed)>.1;
-        hudText(edgeReturn,edgeReturn.disabled?'前方為北角地圖邊界 · 停車可返回西行線':'北角地圖邊界 · 返回西行線');
+        hudText(edgeReturn,edgeReturn.disabled?'前方為太古城地圖邊界 · 停車可返回西行線':'太古城地圖邊界 · 返回西行線');
       }
       hudText($('speed'),v);hudText($('gear'),s.gear);
       hudText($('streetName'),s.roadName);hudText($('streetEn'),s.roadEn);
@@ -753,9 +751,10 @@
       const inTaiKokTsui=window.HKTaiKokTsui && window.HKTaiGuide?.contains(s.x,s.z);
       const cultural=window.HKWestKowloon&&s.x< -810&&s.z> -747;
       const westKowloon=window.HKWestKowloon&&s.x< -365&&s.z< -680&&s.z> -1600;
-      const district=s.layer===-5?['海底隧道（紅隧）','CROSS-HARBOUR TUNNEL']:
+      const district=s.layer===-13?['東區海底隧道（東隧）','EASTERN HARBOUR CROSSING']:
+        s.layer===-5?['海底隧道（紅隧）','CROSS-HARBOUR TUNNEL']:
         s.layer===-12?['中環及灣仔繞道','CENTRAL–WAN CHAI BYPASS']:
-        s.layer===-7?['西區海底隧道','WESTERN HARBOUR CROSSING']:window.HKWTSEightGuide?.districtAt(s.x,s.z)??window.HKKowloonSevenGuide?.districtAt(s.x,s.z)??window.HKKowloonElevenGuide?.districtAt(s.x,s.z)??window.HKSSPSixGuide?.districtAt(s.x,s.z)??window.HKKennedyTownGuide?.districtAt(s.x,s.z)??window.HKKowloonBayGuide?.districtAt(s.x,s.z)??window.HKNgauChiWanGuide?.districtAt(s.x,s.z)??window.HKTszWanShanGuide?.districtAt(s.x,s.z)??window.HKDiamondHillGuide?.districtAt(s.x,s.z)??window.HKSanPoKongGuide?.districtAt(s.x,s.z)??window.HKWongTaiSinGuide?.districtAt(s.x,s.z)??window.HKLokFuGuide?.districtAt(s.x,s.z)??window.HKStonecuttersGuide?.districtAt(s.x,s.z)??window.HKLaiChiKokGuide?.districtAt(s.x,s.z)??window.HKCheungShaWanGuide?.districtAt(s.x,s.z)??window.HKShekKipMeiGuide?.districtAt(s.x,s.z)??window.HKShamShuiPoGuide?.districtAt(s.x,s.z)??window.HKKaiTakGuide?.districtAt(s.x,s.z)??window.HKKowloonTongGuide?.districtAt(s.x,s.z)??window.HKKowloonCityGuide?.districtAt(s.x,s.z)??window.HKYTMGuide?.districtAt(s.x,s.z)??window.HKHoManTinGuide?.districtAt(s.x,s.z)??window.HKToKwaWanGuide?.districtAt(s.x,s.z)??(window.HKTsimGuide?.east(s.x,s.z)?['尖沙咀東','TSIM SHA TSUI EAST']:window.HKHungGuide?.districtAt(s.x,s.z))??(cultural?['西九文化區','WEST KOWLOON CULTURAL DISTRICT']:westKowloon?['西九龍','WEST KOWLOON']:inTaiKokTsui?['大角咀','TAI KOK TSUI']:window.HKYauGuide?.contains(s.x,s.z)?['油麻地','YAU MA TEI']:window.HKJordanGuide?.contains(s.x,s.z)?['佐敦','JORDAN']:s.z>-955?['尖沙咀','TSIM SHA TSUI']:s.z>-1490?['佐敦','JORDAN']:s.z>-2140?['油麻地','YAU MA TEI']:!window.HKMKGuide.prince(s.x,s.z)?['旺角','MONG KOK']:['太子','PRINCE EDWARD']);
+        s.layer===-7?['西區海底隧道','WESTERN HARBOUR CROSSING']:window.HKWTSEightGuide?.districtAt(s.x,s.z)??window.HKKowloonSevenGuide?.districtAt(s.x,s.z)??window.HKKowloonElevenGuide?.districtAt(s.x,s.z)??window.HKSSPSixGuide?.districtAt(s.x,s.z)??window.HKKennedyTownGuide?.districtAt(s.x,s.z)??window.HKFourShunGuide?.districtAt(s.x,s.z)??window.HKYauTongGuide?.districtAt(s.x,s.z)??window.HKLamTinGuide?.districtAt(s.x,s.z)??window.HKSauMauPingGuide?.districtAt(s.x,s.z)??window.HKKwunTongGuide?.districtAt(s.x,s.z)??window.HKNgauTauKokGuide?.districtAt(s.x,s.z)??window.HKJordanValleyGuide?.districtAt(s.x,s.z)??window.HKKowloonBayGuide?.districtAt(s.x,s.z)??window.HKNgauChiWanGuide?.districtAt(s.x,s.z)??window.HKTszWanShanGuide?.districtAt(s.x,s.z)??window.HKDiamondHillGuide?.districtAt(s.x,s.z)??window.HKSanPoKongGuide?.districtAt(s.x,s.z)??window.HKWongTaiSinGuide?.districtAt(s.x,s.z)??window.HKLokFuGuide?.districtAt(s.x,s.z)??window.HKStonecuttersGuide?.districtAt(s.x,s.z)??window.HKLaiChiKokGuide?.districtAt(s.x,s.z)??window.HKCheungShaWanGuide?.districtAt(s.x,s.z)??window.HKShekKipMeiGuide?.districtAt(s.x,s.z)??window.HKShamShuiPoGuide?.districtAt(s.x,s.z)??window.HKKaiTakGuide?.districtAt(s.x,s.z)??window.HKKowloonTongGuide?.districtAt(s.x,s.z)??window.HKKowloonCityGuide?.districtAt(s.x,s.z)??window.HKYTMGuide?.districtAt(s.x,s.z)??window.HKHoManTinGuide?.districtAt(s.x,s.z)??window.HKToKwaWanGuide?.districtAt(s.x,s.z)??(window.HKTsimGuide?.east(s.x,s.z)?['尖沙咀東','TSIM SHA TSUI EAST']:window.HKHungGuide?.districtAt(s.x,s.z))??(cultural?['西九文化區','WEST KOWLOON CULTURAL DISTRICT']:westKowloon?['西九龍','WEST KOWLOON']:inTaiKokTsui?['大角咀','TAI KOK TSUI']:window.HKYauGuide?.contains(s.x,s.z)?['油麻地','YAU MA TEI']:window.HKJordanGuide?.contains(s.x,s.z)?['佐敦','JORDAN']:s.z>-955?['尖沙咀','TSIM SHA TSUI']:s.z>-1490?['佐敦','JORDAN']:s.z>-2140?['油麻地','YAU MA TEI']:!window.HKMKGuide.prince(s.x,s.z)?['旺角','MONG KOK']:['太子','PRINCE EDWARD']);
       hudText(districtName,district[0]);hudText(districtEn,district[1]);
       const signal=world.currentSignal;
       $('signalHUD').hidden=!signal;
@@ -785,10 +784,8 @@
     }
     async function prepareWorld(){
       window.HK_BASE_GROUNDS=await HKScenery.loadOverviews(HK_GROUND_TILES);
-      const waitForSelection=()=>panel==='map'||panel==='departure'?undefined:
-        new Promise(resolve=>{resumePreparation=resolve;});
       const canvas=$('world');
-      const initializeDriver=await HKWorld.prepare(canvas,map,sim,signals,height,waitForSelection);
+      const initializeDriver=await HKWorld.prepare(canvas,map,sim,signals,height);
       world=HKWorld.create(canvas,map,sim,signals,height,initializeDriver);
     }
     showWallet();loading.hidden=true;showMenu();

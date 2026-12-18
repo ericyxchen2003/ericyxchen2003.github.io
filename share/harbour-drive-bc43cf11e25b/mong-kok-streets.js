@@ -72,7 +72,7 @@ window.HKMongKokStreets=(()=>{
       ?(x> -743&&z< -2840?'tktTools':'tktFood'):original;
     const at=axes(x,z,a),y=height(x,z),w=Math.min(width,10);
     const put=(u,h,v,ww,hh,d,col)=>props.add('box',...at(u,y+h,v),ww,hh,d,col,-a);
-    if(['sypMtr','swMtr','hkMtr','cenMtr','admMtr','wcMtr','exMtr','epMtr','thMtr'].includes(kind)){
+    if(['sypMtr','swMtr','hkMtr','cenMtr','admMtr','wcMtr','exMtr','epMtr','thMtr','fhMtr','npMtr'].includes(kind)){
       put(0,1.53,.08,w,3.06,.18,'#455451');
       put(0,1.45,.19,w-.60,2.72,.08,'#263536');
       for(const side of [-1,1])put(side*(w/2-.13),1.55,.26,.22,3.10,.28,'#c0c7c3');
@@ -82,7 +82,7 @@ window.HKMongKokStreets=(()=>{
         for(let i=0;i<5;i++)put(0,.09+i*.12,.28-i*.012,(w-.7)*(1-i*.075),.052,.045,'#9ca198');
         for(const side of [-1,1])put(side*(w/2-.31),1.49,.30,.12,2.53,.12,'#8e322d');
       }
-      const station={sypMtr:['西營盤','Sai Ying Pun'],swMtr:['上環','Sheung Wan'],hkMtr:['香港','Hong Kong'],cenMtr:['中環','Central'],admMtr:['金鐘','Admiralty'],thMtr:['天后','Tin Hau'],epMtr:['銅鑼灣','Causeway Bay'],wcMtr:['灣仔','Wan Chai'],exMtr:['會展','Exhibition Centre']}[kind];
+      const station={sypMtr:['西營盤','Sai Ying Pun'],swMtr:['上環','Sheung Wan'],hkMtr:['香港','Hong Kong'],cenMtr:['中環','Central'],admMtr:['金鐘','Admiralty'],npMtr:['北角','North Point'],fhMtr:['炮台山','Fortress Hill'],thMtr:['天后','Tin Hau'],epMtr:['銅鑼灣','Causeway Bay'],wcMtr:['灣仔','Wan Chai'],exMtr:['會展','Exhibition Centre']}[kind];
       const tag=HKRailMarks.header(...station,r[6],w-.25,.54);
       face(signs,at,tag,y+2.95,w-.25,.54,.50);
       for(const u of [-.24,.24])put(u*w,.68,.23,.075,1.29,.22,'#b9c5c2');

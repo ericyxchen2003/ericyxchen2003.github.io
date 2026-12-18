@@ -75,7 +75,7 @@ window.HKDistrictMap=(()=>{
     function drawStreetNames(roads){
       if(v.k>.28){
         const used=new Map();
-        const sorted=roads.filter(q=>(q.r.n||q.r.en)&&(q.r.l>=0||[-5,-7,-12].includes(q.r.l))&&q.length*v.k>42).sort((a,b)=>b.rank-a.rank||b.length-a.length);
+        const sorted=roads.filter(q=>(q.r.n||q.r.en)&&(q.r.l>=0||[-5,-7,-12,-13].includes(q.r.l))&&q.length*v.k>42).sort((a,b)=>b.rank-a.rank||b.length-a.length);
         for(const q of sorted){
           const label=(q.r.n||q.r.en)+(q.r.franchisedBusLane?' · 巴士專線':''),[x,y]=project(q.x,q.z);
           if(!onScreen(x,y,16)||(!q.rank&&v.k<.9)||used.get(label)?.some(p=>Math.hypot(x-p[0],y-p[1])<300))continue;
@@ -93,7 +93,7 @@ window.HKDistrictMap=(()=>{
   function create(map,sim,atlas=HKCartography.create(map,sim)){
     const bounds=map.bounds;
     const searchable=atlas.entries.map(p=>({p,fields:[p.name,p.en,p.alias,...(p.kind==='district'&&p.destination&&p.alias?p.alias.split(' '):[])].filter(Boolean).map(fold)}));
-    const drivingView={w:0,h:0,dpr:1,x:0,z:0,k:0,mobileMap:!!window.HKScenery?.compact};
+    const drivingView={w:0,h:0,dpr:1,x:0,z:0,k:0,fullMap:true,mobileMap:!!window.HKScenery?.compact};
     let teardown=null,lastCar=null,refreshWallet=null;
     function close(){if(teardown){teardown();teardown=null;refreshWallet=null;}}
     function open(parent,actions){
@@ -142,9 +142,58 @@ window.HKDistrictMap=(()=>{
       const minZoom=()=>Math.min(.25,(v.w-30)/(bounds[2]-bounds[0]),(v.h-50)/(bounds[3]-bounds[1]));
       function constrain(){v.x=clamp(v.x,bounds[0],bounds[2]);v.z=clamp(v.z,bounds[1],bounds[3]);}
       function refresh(){if(!frame)frame=requestAnimationFrame(()=>{frame=0;render();});}
+      // While the view is moving, composite the last detailed base over a
+      // bounded city overview. Labels, routes and hit targets stay in screen space.
+      const overview=document.createElement('canvas'),detail=document.createElement('canvas');
+      let moving=false,settle=0,snapshot=null;
+      releasePreview();
+      function move(){
+        moving=true;
+        clearTimeout(settle);
+        settle=setTimeout(()=>{moving=false;refresh();},135);
+        refresh();
+      }
+      function releasePreview(){
+        clearTimeout(settle);moving=false;snapshot=null;
+        overview.width=overview.height=detail.width=detail.height=0;
+      }
+      function paintBase(){
+        // Renew a local preview when a sustained gesture moves beyond the
+        // cached streets. Avoid repainting dense city geometry at each step.
+        const renew=snapshot&&v.k>.35&&performance.now()-snapshot.time>150&&(
+          v.k/snapshot.k>1.85 || Math.abs(v.x-snapshot.x)*v.k>v.w*.30 ||
+          Math.abs(v.z-snapshot.z)*v.k>v.h*.30);
+        if(!moving||renew||!snapshot){
+          const roads=atlas.paint(ctx,v);
+          // Bound the extra pixel stores independently of Retina backing size.
+          const ratio=Math.min(1,Math.sqrt((v.mobileMap?320000:1100000)/(v.w*v.h)));
+          const w=Math.round(v.w*ratio),h=Math.round(v.h*ratio);
+          if(detail.width!==w)detail.width=w;
+          if(detail.height!==h)detail.height=h;
+          detail.getContext('2d').drawImage(canvas,0,0,w,h);
+          snapshot={...v,time:performance.now()};
+          return roads;
+        }
+        const [west,north,east,south]=bounds;
+        const k=Math.min(.12,(v.mobileMap?820:1380)/Math.max(east-west,south-north));
+        if(!overview.width){
+          overview.width=Math.ceil((east-west)*k);overview.height=Math.ceil((south-north)*k);
+          atlas.paint(overview.getContext('2d'),{x:(west+east)/2,z:(north+south)/2,k,
+            w:overview.width,h:overview.height,dpr:1,fullMap:true});
+        }
+        ctx.setTransform(v.dpr,0,0,v.dpr,0,0);
+        ctx.fillStyle='#e9ece9';ctx.fillRect(0,0,v.w,v.h);
+        const [cx,cy]=project((west+east)/2,(north+south)/2),w=overview.width*v.k/k,h=overview.height*v.k/k;
+        ctx.drawImage(overview,cx-w/2,cy-h/2,w,h);
+        if(snapshot){
+          const [x,y]=project(snapshot.x,snapshot.z),s=v.k/snapshot.k,w=snapshot.w*s,h=snapshot.h*s;
+          ctx.drawImage(detail,x-w/2,y-h/2,w,h);
+        }
+        return [];
+      }
       function zoom(scaleFactor,px=v.w/2,py=v.h/2,toX=px,toY=py){
         const k=clamp(v.k*scaleFactor,minZoom(),4.8);
-        v.x+=(px-v.w/2)/v.k-(toX-v.w/2)/k;v.z+=(py-v.h/2)/v.k-(toY-v.h/2)/k;v.k=k;constrain();refresh();
+        v.x+=(px-v.w/2)/v.k-(toX-v.w/2)/k;v.z+=(py-v.h/2)/v.k-(toY-v.h/2)/k;v.k=k;constrain();move();
       }
       function relocate(first=false){
         v.k=Math.max(v.k||.7,first?(v.w<600?.62:.78):.77);
@@ -181,12 +230,11 @@ window.HKDistrictMap=(()=>{
         if(!w||!h){
           // The departure overlay hides the map while the 3D scene loads.
           // Keep the selection for retries without retaining its pixel buffer.
-          if(v.mobileMap){
-            cancelAnimationFrame(frame);frame=0;
-            canvas.width=canvas.height=0;
-          }
+          cancelAnimationFrame(frame);frame=0;releasePreview();
+          canvas.width=canvas.height=0;
           return;
         }
+        if(w!==v.w||h!==v.h)releasePreview();
         v.w=w;v.h=h;v.dpr=Math.min(window.devicePixelRatio||1,2);
         // Safari can report several identical sizes while its toolbars move.
         // Avoid reallocating an unchanged canvas or a transient square on rotation.
@@ -382,7 +430,7 @@ window.HKDistrictMap=(()=>{
       if(!picking)tools.append(button('我的位置','locate',()=>relocate(),'dm-tool location'));
       tools.append(stack);
       function render(){
-        const roads=atlas.paint(ctx,v),{onScreen,reserve,text,drawStreetNames}=labelLayout(ctx,v,project);
+        const roads=paintBase(),{onScreen,reserve,text,drawStreetNames}=labelLayout(ctx,v,project);
         if(!picking)drawRoute(ctx,preview||sim.route,project,1,preview&&selection);
         const [carX,carY]=project(sim.state.x,sim.state.z);
         if(!picking&&onScreen(carX,carY,-20))reserve(carX,carY,34,33);
@@ -440,8 +488,8 @@ window.HKDistrictMap=(()=>{
           text('VICTORIA HARBOUR',seaX,seaY+16,'#51849a','600 9px sans-serif');
         }
         if(v.k>.45){
-          const [px,py]=project(2418,434);
-          if(onScreen(px,py,12)&&reserve(px,py,153,18))text('北角 · 地圖邊界',px,py,'#706d66','550 12px sans-serif');
+          const [px,py]=project(5268,896);
+          if(onScreen(px,py,12)&&reserve(px,py,153,18))text('太古城 · 地圖邊界',px,py,'#706d66','550 12px sans-serif');
         }
         drawStreetNames(roads);
         if(!picking&&onScreen(carX,carY,-24))drawVehicle(ctx,carX,carY,sim.state.yaw,1);
@@ -483,7 +531,7 @@ window.HKDistrictMap=(()=>{
         if(peer){
           const oldDist=Math.hypot(prev[0]-peer[0],prev[1]-peer[1]),newDist=Math.hypot(next[0]-peer[0],next[1]-peer[1]);
           if(oldDist>1&&newDist>1)zoom(newDist/oldDist,(prev[0]+peer[0])/2,(prev[1]+peer[1])/2,(next[0]+peer[0])/2,(next[1]+peer[1])/2);
-        }else{v.x-=(next[0]-prev[0])/v.k;v.z-=(next[1]-prev[1])/v.k;constrain();refresh();}
+        }else{v.x-=(next[0]-prev[0])/v.k;v.z-=(next[1]-prev[1])/v.k;constrain();move();}
         pointers.set(e.pointerId,next);
       });
       const end=e=>{pointers.delete(e.pointerId);if(!pointers.size)canvas.classList.remove('dragging');};
@@ -503,7 +551,7 @@ window.HKDistrictMap=(()=>{
       resize();const observer=new ResizeObserver(resize);observer.observe(root);
       canvas.focus({preventScroll:true});
       teardown=()=>{
-        controller.abort();observer.disconnect();cancelAnimationFrame(frame);
+        controller.abort();observer.disconnect();cancelAnimationFrame(frame);releasePreview();
         // Return the full-screen map's backing store before loading the new view.
         canvas.width=canvas.height=0;
         root.remove();

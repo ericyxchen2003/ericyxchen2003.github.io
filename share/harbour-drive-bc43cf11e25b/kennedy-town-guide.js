@@ -623,8 +623,75 @@ window.HKKennedyTownGuide=(()=>{
     ["wx-lake","黃泥涌水塘公園","Wong Nai Chung Reservoir Park",2546.7,4300.9,"Tai Tam Reservoir Road","黄泥涌水塘公园 黃泥涌水塘花園 大潭水塘道"],
     ["wx-trail","黃泥涌峽徑入口","Wong Nai Chung Gap Trail",2873.9,4207.3,"Tai Tam Reservoir Road","黄泥涌峡径 郊野公園 大潭水塘道"]
   ];
-  const points=[...valley,...neighbourhoods,...eastPoint,...causeway,...taiHang,...wanChai,...hills,...midLevels,...admiralty,...central,...sheung.map(s=>['sw-'+s[0],...s.slice(1)]),...[...sites,...neighbourhood].map(s=>['kdt-'+s[0],...s.slice(1)]),...east.map(s=>['stt-'+s[0],...s.slice(1)]),...sai.map(s=>['syp-'+s[0],...s.slice(1)])];
-  return {kinds:Object.fromEntries([...neighbourhood.map(r=>['kdt-'+r[0],r[7]||'building']),...shek.map(r=>['stt-'+r[0],r[7]||'building']),
+  const northPoint=[
+    ['qb-station','鰂魚涌站','Quarry Bay Station',4138,892,"King's Road",'鲗鱼涌站 鲫鱼涌站 鰂魚涌地鐵站 港鐵 英皇道','transit'],
+    ['qb-finnie','芬尼街','Finnie Street',4159,853,'Finnie Street','海光街 鰂魚涌站B出口'],
+    ['qb-water','海裕街海濱','Hoi Yu Street Waterfront',4252,492,'Hoi Yu Street','海裕街海滨 鰂魚涌海旁','park'],
+    ['qb-place','太古坊','Taikoo Place',4232,947,'Tong Chong Street','糖廠街 糖厂街 德宏大廈 ArtisTree'],
+    ['qb-two','太古坊二座','Two Taikoo Place',4349,1071,'Pan Hoi Street','濱海街 滨海街'],
+    ['qb-one','太古坊一座','One Taikoo Place',4434,935,'Westlands Road','華蘭路 华兰路'],
+    ['qb-east','港島東中心','One Island East',4434,1097,'Westlands Road','港岛东中心 太古坊'],
+    ['qb-park','柏架山道自然徑入口','Mount Parker Road Trailhead',4195,1605,'Mount Parker Road','林邊 紅屋 Woodside 林边 红屋 柏架山道自然径','park'],
+    ['qb-market','鰂魚涌市政大廈','Quarry Bay Municipal Services Building',4321,1353,'Quarry Bay Street','鲗鱼涌市政大厦 鰂魚涌街市 圖書館 体育馆'],
+    ['qb-monster','益昌大廈','Yick Cheong Building',4371,1254,"King's Road",'怪獸大廈 怪兽大厦 益昌大厦 海景樓 海山樓 福昌樓 益發大廈 Monster Building','sight'],
+    ['qb-complex','鰂魚涌社區綜合大樓','Quarry Bay Community Complex',4504,1406,'Greig Road','鲗鱼涌社区综合大楼 基利路'],
+    ['qb-nan','南豐新邨','Nan Fung Sun Chuen',4510,1430,'Greig Road','南丰新邨 南丰新村 基利路'],
+    ['korn-school','佛教中華康山學校','Buddhist Chung Wah Kornhill Primary School',4538,1628,'Hong Yue Street','佛教中华康山学校 康愉街'],
+    ['korn-shanghai','滬江小學','Shanghai Alumni Primary School',4653,1573,'Hong Yue Street','沪江小学 康愉街'],
+    ['korn-garden','康怡花園','Kornhill',4730,1668,'Hong Shing Street','康怡花园 康盛街 康怡上康'],
+    ['korn-plaza','康怡廣場（南）','Kornhill Plaza South',4765,1267,'Kornhill Road','康怡广场 南座 永旺 AEON 康山道','shop'],
+    ['korn-north','康怡廣場（北）','Kornhill Plaza North',4752,1250,'Kornhill Road','康怡广场 北座 康山道','shop'],
+    ['korn-court','康山花園','Kornhill Gardens',4893,1245,'Kornhill Road','康山花园 康山道'],
+    ['korn-floridian','逸意居','The Floridian',5008,1319,'Hong On Street','康安街'],
+    ['tks-station','太古站','Tai Koo Station',4639,1260,'Kornhill Road','太古地鐵站 太古地铁站 港鐵 康山道','transit'],
+    ['tks-east','東隅酒店','EAST Hong Kong',4762,1088,'Taikoo Shing Road','香港東隅 东隅酒店 太古城道'],
+    ['tks-city','太古城中心','Cityplaza',4848,1088,'Taikoo Shing Road','太古城中心二期 太古船塢 太古船坞 溜冰場 Cityplaza Ice Palace','shop'],
+    ['tks-tower','太古城中心一座','Cityplaza One',4962,1140,'Tai Fung Avenue','太豐路 太丰路'],
+    ['tks-shores','太古灣道','Taikoo Wan Road',4936,959,'Taikoo Wan Road','太古湾道 太古灣道十二號 太古灣道十四號 太古城中心三期 四期'],
+    ['tks-park','鰂魚涌公園（太裕路入口）','Quarry Bay Park Access',4642,973,'Tai Yue Avenue','鲗鱼涌公园 太裕路 海濱長廊','park'],
+    ['tks-fireboat','葛量洪號滅火輪展覽館（天橋入口）','Fireboat Alexander Grantham Gallery Access',5070,960,'Taikoo Wan Road','葛量洪号灭火轮展览馆 鰂魚涌公園 天橋入口','sight'],
+    ['tks-estate','太古城','Taikoo Shing',5154,1037,'Tai Wing Avenue','太榮路 太荣路 海天花園 太古城屋苑'],
+    ['ttm-market','北角街市','North Point Market',3655,504,'Tsat Tsz Mui Road','七姊妹道 七姐妹道 天台兒童遊樂場 北角街市','shop'],
+    ['ttm-clinic','柏立基夫人健康院','Lady Robert Black Clinic',3602,505,'Tsat Tsz Mui Road','母嬰健康院 七姐妹道'],
+    ['ttm-fit','健威坊','Fitfort',3499,520,'Tsat Tsz Mui Road','健威花園 健威花园 Healthy Gardens','shop'],
+    ['ttm-full','富雅花園','Full Wealth Gardens',3468,562,'Tanner Road','富雅花园 丹拿道 金桃閣'],
+    ['ttm-cloud','慧雲峯','La Place de Victoria',3665,501,'Tsat Tsz Mui Road','慧雲峰 慧云峰'],
+    ['ttm-tanner','丹拿山循道學校','Tanner Hill Methodist School',3626,558,'Pak Fuk Road','丹拿山循道学校 百福道'],
+    ['ttm-play','健康村遊樂場','Healthy Village Playground',3663,558,'Pak Fuk Road','健康村游乐场 百福道','park'],
+    ['ttm-methodist','北角循道學校','North Point Methodist School',3792,556,'Healthy Street East','北角循道学校 健康東街 北角堂'],
+    ['ttm-model','模範邨','Model Housing Estate',3929,546,'Model Lane','模范邨 模範里 模范里 民祥樓 民寧樓'],
+    ['ttm-post','七姊妹郵政局','Tsat Tsz Mui Post Office',3994,548,"King's Road",'七姊妹邮政局 七姐妹邮局 郵局 模範邨 民康樓 英皇道770號'],
+    ['ttm-youth','香港青年協會大廈','The Hong Kong Federation of Youth Groups Building',3919,613,'Model Lane','香港青年协会大厦 青協 HKFYG'],
+    ['ttm-hotel','北角海逸酒店','Harbour Plaza North Point',3969,527,"King's Road",'海逸酒店 英皇道'],
+    ['ttm-funeral','香港殯儀館','Hong Kong Funeral Home',4038,556,'Java Road','香港殡仪馆 英皇道679號'],
+
+    ['fh-station','炮台山站','Fortress Hill Station',2429,870,"King's Road",'炮臺山 英皇道 港鐵','transit'],
+    ['fh-oil','油街實現','Oi! Oil Street Art Space',2367,822,'Electric Road','油街实现 前香港皇家遊艇會','sight'],
+    ['fh-garden','城市花園','City Garden',2474,601,'City Garden Road','城市花园 城市花園酒店 電氣道'],
+    ['fh-fort','炮台山道','Fortress Hill Road',2607,851,'Fortress Hill Road','北角 循道衛理中學 金文泰中學'],
+    ['np-state','前皇都戲院','Former State Theatre',2625,639,"King's Road",'皇都戏院 璇宮戲院','sight'],
+    ['np-wharf','和富薈','Worfu',2670,463,'Wharf Road','和富中心 和富道 和富荟','shop'],
+    ['np-chun','春秧街市集','Chun Yeung Street Market',2743,555,'North Point Road','春秧街 福建街 北角道 街市','shop'],
+    ['np-tram','北角電車總站','North Point Tram Terminus',2966,561,"King's Road",'北角总站 叮叮 糖水道','transit'],
+    ['np-municipal','渣華道市政大廈','Java Road Municipal Services Building',3025,430,'Java Road','渣华道街市 熟食中心','shop'],
+    ['np-pier','北角碼頭','North Point Ferry Pier',3073,381,'North Point Estate Lane','北角码头 北角邨里 渡輪 東岸板道','transit'],
+    ['np-east-pier','北角東碼頭','North Point East Ferry Pier',3092,395,'Shu Kuk Street','北角东码头 書局街 北角海濱花園','transit'],
+    ['np-mall','北角匯','Harbour North',3178,393,'Java Road','北角汇 海璇','shop'],
+    ['np-station','北角站','North Point Station',3110,474,'Shu Kuk Street','港鐵 北角 書局街 英皇道','transit'],
+    ['np-island','港運城','Island Place',3336,501,"King's Road",'港运城 丹拿道','shop'],
+    ['np-customs','海關總部大樓','Customs Headquarters Building',3441,341,'Java Road','海关总部 渣華道'],
+    ['np-healthy','健康村','Healthy Village',3686,535,'Healthy Street Central','健康中街'],
+    ['np-gov','北角政府合署','North Point Government Offices',3945,450,'Java Road','北角 地政總署'],
+    ['bh-cloud','雲景道','Cloud View Road',2623,1266,'Cloud View Road','云景道 北角官立小學'],
+    ['bh-syu','香港樹仁大學','Hong Kong Shue Yan University',2812,1152,'Wai Tsui Crescent','香港树仁大学 慧翠道 圖書館'],
+    ['bh-school','漢基國際學校','Chinese International School',2896,1344,'Hau Yuen Path','汉基国际学校 校園徑'],
+    ['bh-terminal','寶馬山巴士總站','Braemar Hill Bus Terminus',2998,1384,'Braemar Hill Road','宝马山总站 寶馬山道','transit'],
+    ['bh-mall','賽西湖商場','Braemar Hill Shopping Centre',3034,1241,'Braemar Hill Road','赛西湖大厦 賽西湖大廈','shop'],
+    ['bh-park','賽西湖公園','Choi Sai Woo Park',3172,1019,'Braemar Hill Road','赛西湖公园 蘇浙公學','park'],
+    ['bh-palisades','寶馬山花園','Pacific Palisades',3342,957,'Braemar Hill Road','宝马山花园 天后廟道']
+  ];
+  const points=[...northPoint,...valley,...neighbourhoods,...eastPoint,...causeway,...taiHang,...wanChai,...hills,...midLevels,...admiralty,...central,...sheung.map(s=>['sw-'+s[0],...s.slice(1)]),...[...sites,...neighbourhood].map(s=>['kdt-'+s[0],...s.slice(1)]),...east.map(s=>['stt-'+s[0],...s.slice(1)]),...sai.map(s=>['syp-'+s[0],...s.slice(1)])];
+  return {kinds:Object.fromEntries([...northPoint.map(r=>[r[0],r[7]||'building']),...neighbourhood.map(r=>['kdt-'+r[0],r[7]||'building']),...shek.map(r=>['stt-'+r[0],r[7]||'building']),
       ...wanChai.map(([id])=>[id,/^wc-(mtr|tram|ferry|exhibition)$/.test(id)?'transit':
         /^wc-(cross|toys|market|swatow|food|bars|jaffe|lee|computer)$/.test(id)?'shop':
         /^wc-(square|arts|pak|post|blue|green|pawn|hung|nam|old-police|khalsa|rock|academy)$/.test(id)?'sight':
@@ -642,13 +709,22 @@ window.HKKennedyTownGuide=(()=>{
         /^cen-(market|court|gas|mission|magistracy|dairy|wheel|maritime|tai-kwun|lkf|pottinger|cenotaph|flagstaff|st-john|cathedral|hollywood|arts)$/.test(id)?'sight':'building']),
       ...sheung.map(r=>['sw-'+r[0],r[7]||({station:'transit',tram:'transit',ferry:'transit',market:'sight','man-mo':'sight',antiques:'shop',bonham:'shop',seafood:'shop',jervois:'shop'}[r[0]])||'building']),
       ...sai.map(r=>['syp-'+r[0],r[7]||({park:'park',steps:'sight',escalator:'sight',herbs:'shop'}[r[0]])||'building'])]),
-    gates:{'奇力島': 'wx-yacht', '鵝頸': 'wx-north', '摩理臣山': 'wx-pool', '禮頓山': 'wx-hall', '加路連山': 'wx-club', '掃桿埔': 'wx-olympic', '黃泥涌峽': 'wx-gap', '金馬倫山': 'wx-cameron', '灣仔峽': 'wx-park',
+    gates:{'鰂魚涌':'qb-station','康山':'korn-plaza','太古城':'tks-city','七姊妹':'ttm-market','北角':'np-station','炮台山':'fh-station','寶馬山':'bh-terminal','奇力島': 'wx-yacht', '鵝頸': 'wx-north', '摩理臣山': 'wx-pool', '禮頓山': 'wx-hall', '加路連山': 'wx-club', '掃桿埔': 'wx-olympic', '黃泥涌峽': 'wx-gap', '金馬倫山': 'wx-cameron', '灣仔峽': 'wx-park',
       '跑馬地':'hv-tram','渣甸山':'jl-shops','大坑':'th-dragon','大坑半山':'th-terrace','銅鑼灣':'cb-park','天后':'cb-mtr','東角':'ep-sogo','灣仔':'wc-mtr','馬己仙峽':'ml-gap','歌賦山':'hill-gough','中環蘇豪區':'soho-staunton','太平山區':'tps-street','西半山':'ml-museum','中半山':'ml-tregunter','摩星嶺':'hill-davis','沙灣坳':'hill-sandy','龍虎山':'hill-lung-fu','西高山':'hill-high-west',
       '太平山':'hill-garden','爐峰峽':'hill-tower','奇力山':'hill-kellett','金鐘':'adm-station','添馬':'adm-tamar-park','中環':'cen-central-station','堅尼地城':'kdt-station','石塘咀':'stt-market','西營盤':'syp-station','上環':'sw-station'},
+    // Shared buildings and estates have no survey polygon of their own.
+    pins:{'ttm-post':[4007,587],'ttm-full':[3492,596],'ttm-model':[3960,562]},
     places:points.map(([id,n,en,x,z,street])=>[id,n,en,114.17+x/103055,22.296-z/110741,street]),
     region:{key:'region:sai-wan',kind:'district',name:'西環',en:'Western District',alias:'西环 西區 西区 Sai Wan Navy Bay West Point Western',x:-3790,z:1300,extent:[-5460,530,-2220,2010]},
     aliases:Object.fromEntries(points.map(s=>[s[0],s[6]])),
     districts:[
+      ['鰂魚涌','Quarry Bay',4160,945,'鲗鱼涌 鲫鱼涌 鰂魚涌街 太古坊'],
+      ['康山','Kornhill',4750,1300,'康怡 康山道 康怡花园'],
+      ['太古城','Taikoo Shing',4888,1088,'太古城中心 太古灣 太古湾'],
+      ['七姊妹','Tsat Tsz Mui',3655,504,'七姐妹 七姊妹道 北角東 Braemar Point'],
+      ['北角','North Point',3110,474,'北角碼頭 北角码头 春秧街 東區'],
+      ['炮台山','Fortress Hill',2429,870,'炮臺山 油街 電氣道'],
+      ['寶馬山','Braemar Hill',2998,1384,'宝马山 賽西湖 赛西湖 樹仁大學'],
       ['奇力島','Kellett Island',1282,1273,'奇力岛 燈籠洲 灯笼洲 香港遊艇會'],
       ['鵝頸','Bowrington',1105,1940,'鹅颈 鵝頸橋 堅拿道 寶靈頓道'],
       ['摩理臣山','Morrison Hill',925,2180,'摩利臣山 愛群道 崇德街'],
@@ -689,11 +765,22 @@ window.HKKennedyTownGuide=(()=>{
       if(z>2050&&z<2430&&x>=1570&&x<1910)return ['加路連山','CAROLINE HILL'];
       // The lower hillside belongs to Tai Hang. Follow the bend above
       // Chun Fai before descending towards Blue Pool Road and Happy Valley.
+      if(x>=4058&&z<1970){
+        if(x>4540&&z>=1230&&x<4635||x>4660&&z>=1139&&x<4910||x>=4910&&z>=1220||x>=4520&&z>1540)return ['康山','KORNHILL'];
+        if(x>=4510&&z<=1270)return ['太古城','TAIKOO SHING'];
+        return ['鰂魚涌','QUARRY BAY'];
+      }
       if(x>2090-Math.max(0,z-2800)*.09&&z>Math.min(2590,2570-(x-2640)*.68))return ['渣甸山',"JARDINE'S LOOKOUT"];
       if(x>530&&z>(x<940?2390:x<1670?2115:x<2050?2210:2520))return ['跑馬地','HAPPY VALLEY'];
       if((x>1910&&z>1900&&x>1920+(z-1900)*.44)||
          (x>2125&&z>Math.max(1670,1900-(x-2160)*.57))||(x>2390&&z>1670))return ['大坑','TAI HANG'];
-      if(x>2040&&z<840)return ['北角','NORTH POINT'];
+      if(x>2500&&z>Math.max(815,1110-(x-2500)*.44)&&z<1670)return ['寶馬山','BRAEMAR HILL'];
+      // Keep Jupiter Street in Tin Hau as the boundary rises towards Cloud View Road.
+      if(x>2040&&z<1045+Math.max(0,x-2370)*.5&&x<2600+Math.max(0,z-720)*.26)return ['炮台山','FORTRESS HILL'];
+      // Tin Chiu Street to the eastern Java Road junction. Keep the
+      // waterfront offices on the north side of Java Road in North Point.
+      if(x>3400+(z-425)*.21&&x<4058&&z>392+Math.max(0,x-3730)*.35&&z<794)return ['七姊妹','TSAT TSZ MUI'];
+      if(x>=2600&&z<1100)return ['北角','NORTH POINT'];
       if(x>2040&&z<1575)return ['天后','TIN HAU'];
       if(x>1830||x>1710&&z<1540||x>1270&&z<1375)return ['銅鑼灣','CAUSEWAY BAY'];
       if(x>1160&&z<2200)return ['東角','EAST POINT'];
@@ -759,3 +846,10 @@ if(window.HKTaxiRankRows)HKTaxiRankRows.push(...[
   [87,"銅鑼灣・銅鑼灣道","銅鑼灣道浣紗街以東，近大坑村","Tung Lo Wan Road",2301.4,1826,"kdt26489884",[4,9,-1,6.57]],
   [88,"銅鑼灣・威非路道","威非路道","Whitfield Road",2092.5,1098.9,"kdt896170090",[2,1,1,4.53]]
 ]);
+
+if(window.HKTaxiRankRows)HKTaxiRankRows.push(
+  [30,"北角・城市花園道","城市花園道","City Garden Road",2483.7,609.3,"kdt427344940",[3,32.5,1,4.53]],
+  [35,"北角・北角道","北角道","North Point Road",2733.9,469.8,"kdt27030699",[1,25,1,4.53],"crossHarbour"],
+  [45,"太古城・太古城道","太古城道","Taikoo Shing Road",4888.5,1095.1,"kdt549748839",[1,7.5,1,4.53]],
+  [46,"北角・和富道","和富道","Wharf Road",2602.9,488.3,"kdt85686235",[1,22,1,4.53]]
+);

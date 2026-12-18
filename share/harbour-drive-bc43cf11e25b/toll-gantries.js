@@ -1,9 +1,9 @@
-/* Shared display face for the two directional HKeToll readers. */
+/* Shared atlas for HKeToll readers and Eastern Harbour Crossing portals. */
 window.HKTollGantries={
-  draw(scene,points,height,props,rate){
+  draw(scene,points,height,props,rate,roads=[]){
     if(!points.length)return;
     const canvas=document.createElement('canvas');
-    canvas.width=768;canvas.height=192;
+    canvas.width=768;canvas.height=304;
     const g=canvas.getContext('2d');
     g.fillStyle='#152021';g.fillRect(0,0,768,192);
     g.strokeStyle='#687471';g.lineWidth=6;g.strokeRect(3,3,762,186);
@@ -13,9 +13,33 @@ window.HKTollGantries={
     g.fillStyle='#c3c9bf';g.fillRect(314,27,3,138);
     g.fillStyle='#ffc556';g.font='bold 47px sans-serif';g.fillText('的士  TAXI',543,78);
     g.font='bold 76px sans-serif';g.fillText('HK$'+rate/100,543,158);
+    // The lower strip sits above the concrete lintel, clear of the 5.55 m opening.
+    g.fillStyle='#10272c';g.fillRect(0,192,768,112);
+    g.fillStyle='#f2efe3';g.font='bold 49px sans-serif';g.fillText('東 區 海 底 隧 道',384,249);
+    g.font='600 27px sans-serif';g.fillText('EASTERN HARBOUR CROSSING',384,287);
+    g.strokeStyle='#63ed9c';g.lineWidth=9;
+    for(const x of [100,668]){
+      g.beginPath();g.moveTo(x,220);g.lineTo(x,273);
+      g.moveTo(x-22,252);g.lineTo(x,274);g.lineTo(x+22,252);g.stroke();
+    }
     const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
     const material=new THREE.MeshBasicMaterial({map:texture});
-    const panel=new THREE.PlaneGeometry(5.6,1.4);
+    function face(w,h,top,bottom){
+      const plane=new THREE.PlaneGeometry(w,h),uv=plane.attributes.uv;
+      for(let i=0;i<uv.count;i++)uv.setY(i,1-(uv.getY(i)?top:bottom)/canvas.height);
+      return plane;
+    }
+    const panel=face(5.6,1.4,1,191),portal=face(6.25,.90,193,303);
+    for(const r of roads){
+      if(r.l!==-13||!r.covered||!r.liningEnds?.[0])continue;
+      const [nx,nz,,peer]=r.liningEnds[0];
+      if(!roads.some(q=>q.id===peer&&!q.covered))continue;
+      const [x,z,y]=r.profile[0],sign=new THREE.Mesh(portal,material);
+      sign.name='東區海底隧道 · '+r.id;
+      sign.position.set(x-nz*.17,y+6.29,z+nx*.17);
+      sign.rotation.y=Math.atan2(-nz,nx);
+      scene.add(sign);
+    }
     for(const p of points){
       const floor=height.surface(p.x,p.z,p.road.l,p.road.id),edge=p.road.w/2+.65;
       const yaw=Math.atan2(-p.dx,-p.dz);

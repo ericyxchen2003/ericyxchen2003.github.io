@@ -76,7 +76,7 @@
   const locations = [
     ...(window.HKHungGuide?.places||[]),
     ...(window.HKKennedyTownGuide?.places||[]),
-    ...(window.HKKowloonBayGuide?.places||[]),...(window.HKWTSEightGuide?.places||[]),...(window.HKNgauChiWanGuide?.places||[]),
+    ...(window.HKFourShunGuide?.places||[]),...(window.HKYauTongGuide?.places||[]),...(window.HKLamTinGuide?.places||[]),...(window.HKSauMauPingGuide?.places||[]),...(window.HKKwunTongGuide?.places||[]),...(window.HKNgauTauKokGuide?.places||[]),...(window.HKJordanValleyGuide?.places||[]),...(window.HKKowloonBayGuide?.places||[]),...(window.HKWTSEightGuide?.places||[]),...(window.HKNgauChiWanGuide?.places||[]),
     ...(window.HKTszWanShanGuide?.places||[]),
     ...(window.HKDiamondHillGuide?.places||[]),
     ...(window.HKSanPoKongGuide?.places||[]),
@@ -556,8 +556,8 @@
         const cz = z + fz * longitudinal + fx * lateral;
         if (map.bounds && (cx < map.bounds[0] || cz < map.bounds[1] ||
             cx > map.bounds[2] || cz > map.bounds[3])) return "boundary";
-        // Allow the two harbour bores and Route 4 beyond the shoreline only on their own pavement.
-        if (map.outsideExtension?.(cx,cz) && !((layer===-7||layer===-5||layer===-12||layer>0&&cx>1700&&cz>420&&cz<1350) && pavementAt(cx,cz,levelBit(layer)))) return "boundary";
+        // Allow the three harbour bores and Route 4 beyond the shoreline only on their own pavement.
+        if (map.outsideExtension?.(cx,cz) && !((layer===-13||layer===-7||layer===-5||layer===-12||layer>0&&cx>1700&&cz>(cx>2190?40:420)&&cz<1350) && pavementAt(cx,cz,levels))) return "boundary";
         if ((layer===0 && levels===1 && global.HKNorthWorks?.blocked(cx,cz)) || groundHeight?.underpass?.blocks(cx,cz,layer)) return "barrier";
         if (layer===0 && cz>700 && cx< -3550 && global.HKKennedyTown?.insideYard(cx,cz)) return "barrier";
         if (keepToRoad) {
@@ -743,14 +743,16 @@
       return roadAtLevel(state.x,state.z,levelBit(state.layer)) ||
         nearestRoad(state.x,state.z,s=>s.layer===state.layer);
     }
-    function atBoundaryReturn() {
-      const edge=map.boundaryReturn;
-      if(!edge||state.layer!==edge.layer||Math.hypot(state.x-edge.x,state.z-edge.z)>edge.radius)return false;
-      return edge.approaches.has(currentRoadAnchor()?.road.osm);
+    function boundaryReturn(){
+      for(const edge of map.boundaryReturns||[]){
+        if(state.layer!==edge.layer||Math.hypot(state.x-edge.x,state.z-edge.z)>edge.radius)continue;
+        if(edge.approaches.has(currentRoadAnchor()?.road.osm))return edge;
+      }
     }
+    function atBoundaryReturn() { return !!boundaryReturn(); }
     function returnFromBoundary() {
-      if(Math.abs(state.speed)>.1||!atBoundaryReturn())return false;
-      const edge=map.boundaryReturn;
+      const edge=boundaryReturn();
+      if(Math.abs(state.speed)>.1||!edge)return false;
       const anchor=nearestRoad(edge.x,edge.z,s=>s.road.id===edge.road);
       if(!anchor)return false;
       const s=anchor.segment,yaw=Math.atan2(s.dx,-s.dz);

@@ -6,21 +6,24 @@ window.HKTaxiService=(()=>{
   const luggageRate=600; // HK cents per piece, separate from the meter.
   const harbourToll=2500,returnSurcharge=2500;
   const ordinaryCrossHarbourChance=.10;
+  const crossings=new Map([[-5,'紅隧'],[-7,'西隧'],[-13,'東隧']]);
   function crossingName(route){
-    const layer=route?.layers.find(l=>l===-5||l===-7);
-    return layer===-5?'紅隧':layer===-7?'西隧':'';
+    const layer=route?.layers.find(l=>crossings.has(l));
+    return crossings.get(layer)||'';
   }
   function harbourTollPoints(map){
     const points=[];
     // WHC charges on approach. Both CHT readers are on the Hung Hom side,
-    // between the tube and the interchange, one per direction.
-    for(const id of ['k1195057118','kdt1195057157',247846256,45740986]){
+    // between the tube and the interchange, one per direction. Both EHC
+    // readers are in the open cutting on the Lam Tin side.
+    for(const id of ['k1195057118','kdt1195057157',247846256,45740986,
+      'kdt758594177','kdt758594176']){
       const road=map.roads.find(r=>r.id===id);
       if(!road)continue;
       // Keep the whole gantry clear of the roof and the layer transition.
       const i=road.l===-5?Math.floor((road.p.length-1)/2):0;
       const a=road.p[i],b=road.p[i+1],dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz);
-      points.push({road,name:road.l===-5?'紅隧':'西隧',x:(a[0]+b[0])/2,z:(a[1]+b[1])/2,dx:dx/length,dz:dz/length});
+      points.push({road,name:crossings.get(road.l),x:(a[0]+b[0])/2,z:(a[1]+b[1])/2,dx:dx/length,dz:dz/length});
     }
     return points;
   }
@@ -54,7 +57,7 @@ window.HKTaxiService=(()=>{
         layer:s.layer,parking:{x,z,yaw,layer:s.layer}});
     }
     // A curated forecourt supersedes the generic nearest ground-floor frontage.
-    const curated=id=>/^(hill-|ml-|soho-|tps-|wc-|ep-|cb-|wx-|th-|hv-|jl-)/.test(id)||id.startsWith('adm-')||id.startsWith('cen-')||id.startsWith('sw-')||id.startsWith('syp-')||id.startsWith('kdt-')||id.startsWith('we-')||id.startsWith('ncw-')||id.startsWith('tws-')||id.startsWith('dh-')||id.startsWith('spk-')||id.startsWith('wts-')||id.startsWith('lf-')||id.startsWith('kh-')||id.startsWith('kw-')||id.startsWith('kai-')||id.startsWith('hmt-')||id.startsWith('tkw-')||id.startsWith('hhr-')||id.startsWith('kc-')||id.startsWith('kt-');
+    const curated=id=>/^(fsn-|ytg-|ltm-|smp-|kwt-|ntk-|jv-|hill-|ml-|soho-|tps-|wc-|ep-|cb-|wx-|th-|hv-|jl-)/.test(id)||id.startsWith('adm-')||id.startsWith('cen-')||id.startsWith('sw-')||id.startsWith('syp-')||id.startsWith('kdt-')||id.startsWith('we-')||id.startsWith('ncw-')||id.startsWith('tws-')||id.startsWith('dh-')||id.startsWith('spk-')||id.startsWith('wts-')||id.startsWith('lf-')||id.startsWith('kh-')||id.startsWith('kw-')||id.startsWith('kai-')||id.startsWith('hmt-')||id.startsWith('tkw-')||id.startsWith('hhr-')||id.startsWith('kc-')||id.startsWith('kt-');
     for(const p of sim.places||[])if(curated(p.id)){
       seen.add(p.name);
       if(p.id==='syp-magistracy')seen.add('西區裁判法院');
@@ -122,7 +125,7 @@ window.HKTaxiService=(()=>{
       if(car.layer!==previousLayer){
         previousLayer=car.layer;previousX=NaN;paidPoint=null;
       }
-      if(car.layer!==-7&&car.layer!==-5)return 0;
+      if(!crossings.has(car.layer))return 0;
       const fromX=previousX,fromZ=previousZ;
       previousX=car.x;previousZ=car.z;
       // Driving advances at most 3.4 m per physics frame. A reset or map

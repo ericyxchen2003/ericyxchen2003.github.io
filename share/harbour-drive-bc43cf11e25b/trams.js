@@ -14,7 +14,7 @@ window.HKTrams=(()=>{
       const [x,z]=point(d),a=point(d-2),b=point(d+2);
       return {x,z,yaw:Math.atan2(b[0]-a[0],a[1]-b[1])};
     }
-    const stops=raw.stops.map(([i,ref])=>({d:arc[i],ref}));
+    const stops=raw.stops.filter(([i])=>i!==0).map(([i,ref])=>({d:arc[i],ref}));
     const turnRef=raw.terminus==='HVE'?'HVT':raw.terminus;
     return {pose,stops,turnRef,end:arc.at(-1),turn:stops.find(s=>s.ref===turnRef).d,terminus:raw.terminus};
   }
@@ -23,15 +23,15 @@ window.HKTrams=(()=>{
     function position(v,d){
       v.d=d;Object.assign(v,v.route.pose(d));v.outbound=d>v.route.turn+.2;
     }
-    for(const [routeIndex,fraction] of [[0,.17],[4,.487],[2,.84],[1,.51],[3,.35],[5,.49],[6,.52]]){
+    for(const [routeIndex,fraction] of [[0,.17],[4,.487],[2,.04],[1,.976],[3,.35],[5,.49],[6,.52]]){
       const route=routes[routeIndex],v={id:'tram-'+vehicles.length,kind:'tram',number:[24,82,118,36,96,103,132][vehicles.length],
         route,layer:0,height:4.9,halfLength:4.45,halfWidth:1.0,active:false,speed:0,dwell:0};
       position(v,route.end*fraction);v.next=route.stops.filter(s=>s.d<=v.d).length;vehicles.push(v);
     }
-    // Reserve the two crossing turnouts before the leading bogie reaches
+    // Reserve crossing turnouts and the tight Whitty Street approach before the leading bogie reaches
     // the opposing track. Without this, two trams can nose into the same
     // triangle from different arms and wait for one another indefinitely.
-    const junctions=[[987,1912,26],[1317,1786,26]];
+    const junctions=[[-3464,1022,37],[987,1912,26],[1317,1786,26]];
     function blocked(v,p,player,all){
       for(const [x,z,r] of junctions){
         if((p.x-x)**2+(p.z-z)**2>=r*r)continue;
@@ -61,8 +61,8 @@ window.HKTrams=(()=>{
         if(move>0&&!blocked(v,r.pose(v.d+move),player,all))position(v,v.d+move);
         else v.speed=0;
         if(stop && stop.d-v.d<.035){v.next++;v.dwell=stop.ref==='WTD'?45:stop.ref===r.turnRef?12:5;v.speed=0;}
-        if(r.end-v.d<.035 && (r.terminus==='CBT'||r.terminus==='HVT')){
-          // Closed circuit. Stay on the platform throughout the KTT layover.
+        if(r.end-v.d<.035 && (r.terminus==='WST'||r.terminus==='CBT'||r.terminus==='HVT')){
+          // Closed circuit. Stay on the platform throughout the terminus layover.
           v.speed=0;v.dwell=12;v.next=0;position(v,0);
         }else if(r.end-v.d<.035){
           // The rest of the line is beyond the eastern edge of the playable track. Allow time for off-map service.

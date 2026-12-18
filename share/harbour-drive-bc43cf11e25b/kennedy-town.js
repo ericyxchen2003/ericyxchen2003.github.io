@@ -9,6 +9,12 @@
     north[key].push(...data[key]);
   }
   for(const [key,items] of Object.entries(data.nodes))north.nodes[key].push(...items);
+  // The short stub west of Tsat Tsz Mui Road cannot accommodate a
+  // U-turn. Approach the westbound exit at Westlands inside the apron.
+  data.roads.find(r=>r.osm===157811801).noTurnaround=true;
+  data.roads.find(r=>r.osm===699493609).turnIn={
+    from:[4439.8,1128.9],via:[[4442,1132],[4442.2,1134.4],[4440.2,1136.3]],turn:'right',reach:9
+  };
   // At the Hung Hom portal the approach centrelines are 10 m apart.
   // Match the island lane widths so the flared northbound mouth and its
   // jamb leave space for the outside southbound lane.
@@ -20,7 +26,7 @@
   // count. Only the outside walls continue through an underground fork.
   const ends=new Map();
   for(const r of north.roads){
-    if(!r.bore || (r.l!==-5 && r.l!==-12))continue;
+    if(!r.bore || (![-5,-12,-13,-14].includes(r.l)))continue;
     const p=r.profile;
     for(const i of [0,p.length-1]){
       const [x,z]=p[i],step=i?-1:1,[u,v]=p[i+step],length=Math.hypot(u-x,v-z);
@@ -92,6 +98,50 @@
     function join(ids,...plane){
       for(const id of ids)(deck(id).fans??=[]).push(plane);
     }
+    // Eastern Corridor. Match shoulder and carriageway heights across
+    // the broad bypass fork, the westbound join and the eastern merge.
+    join([909080882,909080887,909080880,909080895,909080896,909080881],2384.2,515,19.54,.048,-.031,14,25);
+    join([909080873,909080891,909080864],2370,488,18.9,.041,-.038,11,24);
+    // The three approach lanes narrow to two in the northbound cutting.
+    // Splay the first retaining walls so the outer lanes clear the mouth.
+    const easternMouth=road(252479760);
+    easternMouth.liningWidths=easternMouth.profile.map(([x,z],i)=>
+      Math.max(easternMouth.liningWidths?.[i]??3.35,5.3-1.95*Math.hypot(x-4360.7,z-849.1)/18));
+    // Ease the shoulder round the tight bend off King's Road.
+    for(const id of [296714152,1247688843])road(id).w=3.7;
+    // Lift the two overpasses above the newly opened slip roads. Both
+    // corrections taper to zero at the existing bank connections.
+    for(const [id,cx,cz,rise] of [[28868164,4640,755,2.1],[28868170,4539,697,1.6]]){
+      for(const p of deck(id).p){
+        const t=Math.max(0,1-Math.hypot(p[0]-cx,p[1]-cz)/22);
+        p[2]+=rise*t*t*(3-2*t);
+      }
+    }
+    // Move the pier along the span clear of the westbound slip road.
+    for(const p of north.piers){
+      if(p[0]===4658.3&&p[1]===749.2){p[0]=4674;p[1]=755.1;}
+    }
+    // Keep the four North Point slip roads flush until their parapets
+    // have diverged from the main line, then descend to the lower deck.
+    join([1247688826,1247688827,925402155,925402157,925402156],3307.7,211.8,32.495,.032,-.005,24,46);
+    join([974203512,925402162,925402153,1247688828,1498325654],3383.2,212.1,33.762,.017,-.104,37,62);
+    join([925402146,925402147,775538256],3891.4,301.6,33.588,.024,.036,24,48);
+    join([925402125,925402168,925402164,26994570,925402166],3935.3,333.5,32.705,.014,-.008,66,102);
+    // Through lanes descend beyond the old Java Road boundary. Blend
+    // the fork across the full carriageway, including the outside lanes.
+    join([925402143,925402144,775538257],4062,364,27.26,-.078,-.055,27,54);
+    join([925402237,925402238],4626.9,734.5,15.97,-.026,-.009,28,47);
+    join([86463866,641466720,641466721],5253.6,1193,21.33,-.022,.025,21,34);
+    // At single-lane map cuts the end apron must support the front
+    // axle of the vehicle even when its centre is on the last vertex.
+    for(const id of [290633066,925402243,925402245,925402293]){
+      road(id).w=4.5;
+      if(deck(id))deck(id).w=4.5;
+    }
+    // The elevated return on Kai Yuen Street climbs above the outside
+    // edge of the lower bend before crossing its swept vehicle path.
+    profile(148214059,[[0,34.2068],[.32,36.73],[1,38.518]]);
+    deck(148214059).finalTies=[[3471.2,725.7,34.2068,-.14,-.055,false,2,9]];
     // The two 3 m ramp meshes flare to meet a 6.1 m carriageway. Keep
     // the flared edges on the surveyed deck instead of ground + 4.4.
     for(const id of [1536223981,1561367040])deck(id).liningHalfWidth=6;
@@ -123,7 +173,7 @@
     deck(31821617).finalTies=[[-1309.6,2121.3,0,0,0,true,2,6]];
     for(const id of [85392422,156335556])deck(id).finalTies=[[-1698.2,2274.3,0,0,0,true,2.6,10.5]];
     // Re-seat pier caps on the corrected spans, including the Harcourt merge.
-    const fits=new Map([160554420,664762490,28110765,84832500,722645931,85243294,148784057]
+    const fits=new Map([925402237,925402146,925402168,925402164,925402155,925402162,909080887,909080880,909080895,909080873,909080891,925402143,925402144,160554420,664762490,28110765,84832500,722645931,85243294,148784057]
       .map(id=>[deck(id).id,deck(id).l]));
     for(const pier of data.piers)if(fits.has(pier[5]))pier[6]=fits.get(pier[5]);
     for(const id of [148784057,85243299])deck(id).liningHalfWidth=6;
@@ -349,7 +399,7 @@
   };
   data.terrain.fitSummits=function(values){
     const {x,z,nx,step}=this;
-    for(const [cx,cz,rise,r] of [[-3474,2639,15,68],[-3597,1791,3,32],[-2529,2211,5,42],[-2205,3800,5,45],[-4652,2109,2,18]]){
+    for(const [cx,cz,rise,r] of [[3463,715,-1.6,11],[-3474,2639,15,68],[-3597,1791,3,32],[-2529,2211,5,42],[-2205,3800,5,45],[-4652,2109,2,18]]){
       const m=Math.round((cx-x)/step),n=Math.round((cz-z)/step),w=Math.ceil(r/step);
       for(let a=m-w;a<=m+w;a++)for(let b=n-w;b<=n+w;b++){
         const t=Math.hypot(x+a*step-cx,z+b*step-cz)/r;
@@ -416,13 +466,19 @@
   const previousBottom=north.bounds[3],previousOutside=map.outsideExtension;
   north.bounds=[...north.bounds.slice(0,3),Math.max(previousBottom,data.bounds[3])];
   const [left,top,right,bottom]=data.bounds;
-  data.onIsland=(x,z)=>x>=left&&x<=right&&z>=(x>1900?420:x>40?1000:top)&&z<=bottom;
+  data.onIsland=(x,z)=>x>=left&&x<=right&&z>=(x>2190?top:x>1900?420:x>40?1000:420)&&z<=bottom;
   // The eastbound motorway ends beyond the last exit. This player-only
   // return point is never an edge in the routing or traffic graph.
-  map.boundaryReturn={
-    approaches:new Set([664374785,706932463,909080864,909080872,909080873,909080876,909080890,909080891,909080892]),
-    layer:1, x:2409, z:487, road:'kdt909080889', radius:115
-  };
+  map.boundaryReturns=[{
+    approaches:new Set([924379609,924379607,240143174,924379615,924379614,86463841,925402248,925402250]),
+    layer:0, x:5240, z:880, road:'kdt925402244', radius:150
+  },{
+    approaches:new Set([641466721]),
+    layer:2, x:5270, z:1188, road:'kdt290633066', radius:55
+  },{
+    approaches:new Set([250755954,250756888]),
+    layer:0, x:5190, z:1318, road:'kdt84469782', radius:54
+  }];
   const yards=data.restrictedYards.map(ring=>{
     const xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1]);
     return {ring,w:Math.min(...xs),e:Math.max(...xs),n:Math.min(...zs),s:Math.max(...zs)};

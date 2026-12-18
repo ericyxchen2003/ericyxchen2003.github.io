@@ -762,3 +762,88 @@
 - [古蹟辦遊艇會調查](https://www.amo.gov.hk/filemanager/amo/common/form/2014_Archaeological_investigation_report_RHKYC_FINAL.pdf#page=7)、[泳池資料](https://www.lcsd.gov.hk/clpss/tc/webApp/Swimming.do?swpId=4)、[伊利沙伯體育館](https://www.lcsd.gov.hk/tc/qes/contactus.html)、[南華體育會](https://scaa.org.hk/contacts/)、[警隊博物館](https://www.police.gov.hk/museum/tc/index.html)用於核對設施及路口。[甘道兒童遊樂場](https://www.lwb.gov.hk/files/download/accessibility/AO_list/LCSD%28LS%29.pdf#page=63)與[雅栢苑](https://www.rvd.gov.hk/doc/tc/urban.pdf#page=345)依政府名冊。電車核對[香港電車](https://www.hktramways.com/tc/schedules-fares/)現有走線。
 - dist/wan-nine-renew.js 沿用 16 個 wx 地標部件，新增 7 個指定輪廓，另在 95 個沿街部件和 48 個山居部件共用近遠景批次。場館看台、帆旗、攤位、岩叢和花架等為遊戲化設計。山徑及山頂只供觀景。新增 9 個沿路停靠點，保留舊有 22 個 wx 編號。地圖中金馬倫山地區指向金馬麟山道盡頭。
 - 黃泥涌峽道下切及大潭水塘道橋側步道標高以遊戲車身淨空校正。tools/check_wan_nine_remake.cjs 驗證目的地、路線、泊位及橋下淨空，tools/check_ho_man_tin_clearance.cjs --wan-nine 掃描分區車道。
+
+## 佐敦谷（2026-12-18）
+
+- 依[佐敦谷](https://zh.wikipedia.org/wiki/佐敦谷)的地名、舊邨用地與水道關係區分谷底遊樂場、游泳池和山上公園。依[康文署公園資料](https://www.lcsd.gov.hk/tc/pps/playmap/jvp.html)及[模型車場資料](https://www.lcsd.gov.hk/clpss/tc/webApp/Facility/Details.do?ftid=48)表現新清水灣道入口、草坪及模型車場。網球場共用平台，泳池、水道、模型車場彎道、建築立面和招牌為遊戲化造型。
+- 道路、場地、行人橋、巴士站和水道採用 [OpenStreetMap 貢獻者資料](https://www.openstreetmap.org/copyright)，對照[運輸署道路中心線](https://portal.csdi.gov.hk/server/rest/services/common/td_rcd_1638949160594_2844/MapServer/10)。使用[地政總署建築資料](https://portal.csdi.gov.hk/server/rest/services/common/landsd_rcd_1637211194312_35158/MapServer/0)、正射影像、5 米數碼地形模型及九龍灣、啟德、牛池灣批次的周邊高程點。新清水灣道橋頭按行車淨空調順，東面及振華道以南只接至遊戲圖界。
+- [運輸署的士站資料](https://data.gov.hk/en-data/dataset/hk-td-tis_37-taxi-stands/resource/29635792-e286-402d-92bb-dc8586c649f7)對應彩禧路、福淘街、佐敦谷北道和彩榮路。站位按車身及街道設施留出駛離空間，地標停靠點取可通車路段。
+- tools/build_jordan_valley.py 和 tools/build_jordan_valley_places.py 生成路網、建築與街景。地表採用第 21 號圖幅，球場線、泳池和水道隨地表分塊載入。tools/check_jordan_valley.cjs 檢查跨區往返、泊位連接、橋面及車輪高差。
+- 這批資料有 130 段道路，與相鄰圖幅共用 11 個平面座標。運輸署中心線雙向抽查涵蓋 81 段主要道路及 8 處層級轉換。遊戲至中心線 506/508 點在 10 米內且方向相符，兩點在新清水灣道與利安道交界，一點偏離約 14 米，一點走向有別。
+- 反向比對的差異集中在路口、回車處及邊界。佐敦谷北道 43/44、彩霞道 53/54，兩處近路口角度不同。彩禧路 29/31、彩榮路 58/62，回車處採用 OSM 線形。振華道 109/123，近安華街兩點方向不符，其餘十二點在南界外。利安道 51/53、新清水灣道 413/418，東界外各兩點，新清水灣道另有三點在利安道交界方向不符。安華街 14/14。
+- 以 tools/build_turns.py 重算涉及 jv 路段的轉向限制及的士專用道。行人橋沿用 tools/export_footbridge_map.cjs 和 tools/fit_footbridges.py 的合圖標高，保留接縫共用平台，112704694 只由近樓端連接同一門口，避免兩條接駁重疊。
+
+## 牛頭角（2026-12-18）
+
+- 依[牛頭角](https://zh.wikipedia.org/wiki/牛頭角)、[房委會上邨介紹](https://hos.housingauthority.gov.hk/50A/TreasureHunt/tc/upperngautaukok.html)、[房協花園大廈](https://www.hkhs.com/tc/housing_archive/id/19/scheme/4)及[港鐵屋邨遊](https://www.mtr.com.hk/ch/customer/main/tours-iconic-estate.html)區分上、下邨、花園大廈、玉蓮臺和樂華。樂華南邨停車場天台用帶圓孔的牆身和格柵，僅在近景載入。立面顏色、門面、天台構件的尺寸和朝向均為近似。牛頭角站以站外及地面出入口為主，沒有站內行車。
+- [OpenStreetMap 貢獻者資料](https://www.openstreetmap.org/copyright)供道路、轉向、站口、行人橋及巴士站，配合[地政總署建築資料](https://portal.csdi.gov.hk/server/rest/services/common/landsd_rcd_1637211194312_35158/MapServer/0)、正射影像、5 米數碼地形模型及鄰區高程點。牛頭角站前、創業街樓底車道入口、觀塘道橋坡及康寧道接縫按行車淨空調整。東、南面接到現有圖界，未延伸至整個觀塘。按[運輸署的士站資料](https://data.gov.hk/en-data/dataset/hk-td-tis_37-taxi-stands/resource/29635792-e286-402d-92bb-dc8586c649f7)設創業街及海濱道兩站，停車位置已留車身淨空。
+- [運輸署道路中心線](https://portal.csdi.gov.hk/server/rest/services/common/td_rcd_1638949160594_2844/MapServer/10)以 10 米及切線方向抽查。遊戲主路匹配 826/842。反向計入沿用的舊街道，觀塘道 430/430、功樂道 109/109、振華道 100/100、定安街 46/46、海濱道 5/5。牛頭角道 282/298，其中玉蓮臺以東一段兩套資料中心線相差約 10 至 11.5 米，保留連續的 OSM 雙向道路。其餘牛頭角道、雅麗道（15/17）、偉業街（96/102）及創業街（31/32）的差異集中在彎位和路口的線形與角度。未由匹配率推斷轉向或高度。
+- tools/ngau_tau_kok_neighbors.cjs 取舊街接點及地形，tools/build_ngau_tau_kok.py、tools/build_ngau_tau_kok_places.py 生成圖幅、建築及街景。地表編號 22。tools/check_ngau_tau_kok.cjs 覆蓋新站、屋邨及跨區駕駛。
+
+## 觀塘（2026-12-18）
+
+- 以[觀塘](https://zh.wikipedia.org/wiki/觀塘)所述市中心、工業商貿區和海旁為主，連至翠屏和麗港城。按[創紀之城五期 apm](https://www.kwuntong.org.hk/tc/c5_13.html)的玻璃圓筒及[康文署觀塘海濱花園](https://www.lcsd.gov.hk/tc/parks/ktp/)的貨物裝卸主題處理近景。站蓋、商場外牆、吊機裝置、鋪地及夜景屬遊戲近似，沒有室內及列車服務。未延伸至完整觀塘行政區或東區海底隧道。
+- [OpenStreetMap 貢獻者](https://www.openstreetmap.org/copyright)供道路、轉彎限制、站口、行人橋及巴士站。地政總署[建築資料](https://portal.csdi.gov.hk/server/rest/services/common/landsd_rcd_1637211194312_35158/MapServer/0)、正射影像、5 米模型及鄰區高程點供圖幅和地表。觀塘道下通道、觀塘繞道匝道和偉發道橋下的縱坡及淨空經推算調整。按[運輸署的士站資料](https://data.gov.hk/en-data/dataset/hk-td-tis_37-taxi-stands/resource/29635792-e286-402d-92bb-dc8586c649f7)設佳廉道、茜發道過海站及翠屏道、月華街普通站，遊戲停靠點已按車身淨空微調。
+- 以[運輸署道路中心線](https://portal.csdi.gov.hk/server/rest/services/common/td_rcd_1638949160594_2844/MapServer/10)按 10 米及切線方向對照，遊戲主路匹配 2057/2071。14 個差異中 13 個距離在 10 米內但方向未達門檻，另 1 個在開源道近車站路口約 10.1 米。反向連舊路計算，觀塘道 216/216、月華街 101/101、鴻圖道 77/77。開源道 81/83、協和街 255/259、翠屏道 107/108、偉業街 295/300 的差異均在距離內但角度不符。海濱道西端 61/66、觀塘繞道碼頭段及匝道 545/551、茶果嶺道麗港城沿線和東南圖界 171/184，除角度差異外，分別有 1、3、6 個點相差約 10.4 至 13.1 米，保留連續的遊戲車道。平面抽查不代表實測標高或轉向。
+- tools/kwun_tong_neighbors.cjs 提取舊路網、地形及建築，tools/build_kwun_tong.py、tools/build_kwun_tong_places.py 生成圖幅和街景，地表編號 23。tools/check_kwun_tong.cjs 覆蓋目的地往返、車道輪跡及跨區駕駛。
+
+## 秀茂坪（2026-12-18）
+
+- 依[秀茂坪](https://zh.wikipedia.org/wiki/秀茂坪)辨認屋邨、山坡和公共設施，範圍由曉光街及秀明道延伸至寶達、安達和安泰。按房委會的[安達商場](https://www.housingauthority.gov.hk/tc/commercial-properties/shopping-centres/list-of-shopping-centres/details/on-tat/index.html)區分南北翼，參考[安泰商場資料](https://www.housingauthority.gov.hk/common/pdf/commercial-properties/shopping-centres/shopping-centres-under-construction/On%20Tai%20Shopping%20Centre_brochure%2020180406.pdf)。外牆、入口、坡地平台及橋面高度為遊戲近似。未建室內及將軍澳隧道。
+- [OpenStreetMap 貢獻者](https://www.openstreetmap.org/copyright)供道路、轉彎限制、行人橋及巴士站。地政總署[建築資料](https://portal.csdi.gov.hk/server/rest/services/common/landsd_rcd_1637211194312_35158/MapServer/0)、正射影像、5 米地形及鄰區高程點供圖幅和地表。按[運輸署的士站資料](https://data.gov.hk/en-data/dataset/hk-td-tis_37-taxi-stands/resource/29635792-e286-402d-92bb-dc8586c649f7)設安翠街、安茵街、寶達公共運輸交匯處、秀明道、聯合醫院五個普通站。醫院停靠點沿秀雅道調整，寶達採用站內專道。
+- [運輸署道路中心線](https://portal.csdi.gov.hk/server/rest/services/common/td_rcd_1638949160594_2844/MapServer/10)以 10 米距離和切線方向核對，遊戲主路匹配 1590/1624。20 處在距離內但方向不同，秀茂坪道近連德道 13 處及寶琳路 1 處相差約 11–13 米。反向連既有道路計，秀茂坪道 424/433、秀明道 141/144、曉光街 159/160、寶琳路 147/155、安秀道 463/472、安健道 191/209、安茵街 80/80、安翠街 49/49、秀雅道 26/36、將軍澳道 271/275。超出距離的點集中於安健道斜坡、秀雅道醫院彎位和通道、寶琳路及秀明道轉彎。上述差異保留 OSM 的連續車路，不能據此確認現場車道走線或轉向。
+- tools/sau_mau_ping_neighbors.cjs 讀取觀塘、佐敦谷等鄰區。tools/build_sau_mau_ping.py 和 tools/build_sau_mau_ping_places.py 生成圖幅和街景，tools/sau_mau_ping_imagery.py 生成影像，地表編號 24。tools/check_sau_mau_ping.cjs 驗證新站與地點、專屬模型歸屬、跨區導航、坡道及車輪高差。
+
+## 藍田（2026-12-18）
+
+- 依[藍田](https://zh.wikipedia.org/wiki/%E8%97%8D%E7%94%B0_%28%E9%A6%99%E6%B8%AF%29)辨認滙景、啟田、德田、平田、興田、廣田與公園山坡。參照[港鐵站圖](https://www.mtr.com.hk/archive/en/services/leaflet_2016/LAT.pdf)及[藍田公共圖書館](https://www2.hkpl.gov.hk/tc/locations/kwun-tong/library/lam-tin.html)整理車站、商場和綜合大樓。遊戲只呈現外觀，地面入口與停車點按車輛可達的位置選取。這次沒有開通東區海底隧道或將軍澳隧道。
+- [OpenStreetMap 貢獻者](https://www.openstreetmap.org/copyright)供道路、轉彎限制、行人橋及巴士站。地政總署[建築資料](https://portal.csdi.gov.hk/server/rest/services/common/landsd_rcd_1637211194312_35158/MapServer/0)、正射影像、5 米地形及鄰區高程點供圖幅和地表。依[運輸署的士站資料](https://data.gov.hk/en-data/dataset/hk-td-tis_37-taxi-stands/resource/29635792-e286-402d-92bb-dc8586c649f7)設藍田公共運輸交匯處、安田街、碧雲道、德田街四個普通站。秀雅道聯合醫院站沿原車道調整 4 米，留出掉頭空間。
+- [運輸署道路中心線](https://portal.csdi.gov.hk/server/rest/services/common/td_rcd_1638949160594_2844/MapServer/10)按 10 米距離和切線方向核對，遊戲主路 705/730。連德道 24 個樣點相距約 10–15.4 米，另有一個在距離內但方向不同。反向連既有道路計，啟田道 138/139、碧雲道 178/179、連德道 71/94、鯉魚門道 274/277、安田街 95/96、慶田街 35/35、德田街 84/85、平田街 22/22、匯景道 57/57。保留 OSM 連續線形，橋面和接坡按遊戲淨空調整，未作現場測量。
+- tools/lam_tin_neighbors.cjs 讀取觀塘和秀茂坪等舊圖幅。tools/build_lam_tin.py、tools/build_lam_tin_places.py 生成地形路網和街景。tools/lam_tin_imagery.py 生成影像，地表編號 25。tools/check_lam_tin.cjs 核對地點、模型歸屬、的士站、雙向行駛及車輪高差。
+
+## 油塘（2026-12-18）
+
+- 按[油塘](https://zh.wikipedia.org/wiki/%E6%B2%B9%E5%A1%98)梳理港鐵站、山坡屋邨、工業區及海旁住宅。大本型的石色外牆、藍綠玻璃及天台球場參照[房委會年報](https://www.housingauthority.gov.hk/mini-site/haar1213/pdf/en/HKHA%20Annual%20Report%202012-2013.pdf#page=55)。建築外觀、招牌、停泊船及接坡均為遊戲簡化表達。
+- [OpenStreetMap 貢獻者](https://www.openstreetmap.org/copyright)供街道、海岸、轉向、天橋及站點，按[鯉魚門徑回旋處](https://www.openstreetmap.org/node/1273448041)補順時針行車軌跡。地政總署[建築資料](https://portal.csdi.gov.hk/server/rest/services/common/landsd_rcd_1637211194312_35158/MapServer/0)、正射影像和 5 米地形配合鄰區高程點。依[運輸署的士站資料](https://data.gov.hk/en-data/dataset/hk-td-tis_37-taxi-stands/resource/29635792-e286-402d-92bb-dc8586c649f7)在大本型和鯉魚門徑各設一個普通站。沿用藍田版本已收錄的油塘站出口與巴士站。
+- 對照[運輸署道路中心線](https://portal.csdi.gov.hk/server/rest/services/common/td_rcd_1638949160594_2844/MapServer/10)，以 10 米及切線方向為準，遊戲主路 828/829，茶果嶺道接觀塘一點偏 12.6 米。反向連既有道路計，油塘道 88/99（西段三點偏 14.8 至 30.9 米，其餘方向有別）、茶果嶺道 368/371（近高輝道分支三點約 10.0 至 10.1 米）、高超道 212/215、鯉魚門道 133/139、碧雲道 71/76、高輝道 93/94（後四條未合點在 10 米內但切線方向有別），四山街 64/64、崇信街 36/36、欣榮街 27/27。保留連通的車道，不延伸至將軍澳或開通東隧。
+
+## 觀塘區七區立面重製
+
+按[九龍灣](https://zh.wikipedia.org/wiki/%E4%B9%9D%E9%BE%8D%E7%81%A3)、[佐敦谷](https://zh.wikipedia.org/wiki/%E4%BD%90%E6%95%A6%E8%B0%B7)、[牛頭角](https://zh.wikipedia.org/wiki/%E7%89%9B%E9%A0%AD%E8%A7%92)、[觀塘](https://zh.wikipedia.org/wiki/%E8%A7%80%E5%A1%98)、[秀茂坪](https://zh.wikipedia.org/wiki/%E7%A7%80%E8%8C%82%E5%9D%AA)、[藍田](https://zh.wikipedia.org/wiki/%E8%97%8D%E7%94%B0_%28%E9%A6%99%E6%B8%AF%29)、[油塘](https://zh.wikipedia.org/wiki/%E6%B2%B9%E5%A1%98)核對地區、屋邨、商場及公共設施。沿用原區的測繪輪廓、標高、站點與道路。以下資料用於外觀取捨，窗格、照明、廣告、植物與門廊均為遊戲簡化設計。
+
+- 九龍灣 MegaBox 的紅色量體與圓形玻璃參考 [Wong Tung](https://www.wongtung.com/en/projects/enterprise-square-5-megabox/) 和 [JERDE](https://www.jerde.com/projects/8156/megabox)。佐敦谷保留淘大商場與泳池出入口的不同標高，分別以金屬豎肋和淺色雨篷強調入口。
+- 牛頭角樂華南邨停車場天台的連續藍色圓洞參考[現場照片](https://www.explorest.com/places/hong-kong/ngau-tau-kok/circular-structure-at-lok-wah-south-estate-garage-rooftop)。觀塘裕民坊參考[平台綠化與玻璃立面](https://www.oshc.org.hk/oshc_data/files/AwardsCampaigns/OH/2021/OHA2021-22_proceeding.pdf#page=67)，apm 用原創靜態屏幕圖案。
+- [秀茂坪商場](https://dw-media.tkww.hk/epaper/wwp/20241202/b01-1202.pdf#page=1)重點為藍綠色弧面與坡道入口，[藍田綜合大樓](https://www.hanison.com.hk/pdf/reports/2012727172226_1.pdf#page=13)為直立招牌及退台。油塘大本型的採光頂、空中花園及球場參考[房委會建築介紹](https://hos.housingauthority.gov.hk/50A/TreasureHunt/tc/domain-architecture.html)。
+
+## 觀塘區補圖及沿岸重製 · 2026-12-19
+
+地名和範圍參考[平山](https://zh.wikipedia.org/wiki/%E5%B9%B3%E5%B1%B1_%28%E9%A6%99%E6%B8%AF%29)、[茶寮坳](https://zh.wikipedia.org/wiki/%E8%8C%B6%E5%AF%AE%E5%9D%B3)、[四順](https://zh.wikipedia.org/wiki/%E5%9B%9B%E9%A0%86)、[安達臣道發展計劃](https://zh.wikipedia.org/wiki/%E5%AE%89%E9%81%94%E8%87%A3%E9%81%93%E7%99%BC%E5%B1%95%E8%A8%88%E5%8A%83)、[晒草灣](https://zh.wikipedia.org/wiki/%E6%99%92%E8%8D%89%E7%81%A3)、[茶果嶺](https://zh.wikipedia.org/wiki/%E8%8C%B6%E6%9E%9C%E5%B6%BA)、[觀塘仔灣](https://zh.wikipedia.org/wiki/%E8%A7%80%E5%A1%98%E4%BB%94%E7%81%A3)、[鯉魚門](https://zh.wikipedia.org/wiki/%E9%AF%89%E9%AD%9A%E9%96%80)、[三家村](https://zh.wikipedia.org/wiki/%E4%B8%89%E5%AE%B6%E6%9D%91_%28%E4%B9%9D%E9%BE%8D%29)。茶寮坳標示山口，四順標示屋邨群。觀塘仔灣與油塘灣共用地名索引。山徑、海傍道及漁村內街只引導至外圍公路。
+
+- [平山、彩雲道一帶](https://www.housingauthority.gov.hk/mini-site/haar1011/tc/common/download/07-business_review_ch2.pdf#page=10)以山脊和彩興路為定位。[順利與順安](https://www.districtcouncils.gov.hk/wts/doc/2024_2027/tc/dc_meetings_doc/28966/DC_M9_016.pdf#page=9)連接清水灣道、新清水灣道、利安道及順緻街。安達臣道範圍以安達、安泰為主，銜接安秀道和山口，未包括整片[石礦場發展用地](https://www.cedd.gov.hk/sc/our-projects/major-projects/index-id-67.html)。
+- 晒草灣按[康文署場地](https://www.lcsd.gov.hk/clpss/tc/webApp/PhoneAddress.do)及運動場地圖整理。茶果嶺補上[海濱平台](https://www.greening.gov.hk/filemanager/greening/en/content_94/Tree_Landscape_Map_Augmented_Final_20250617.pdf#page=14)和[天后廟](https://www.ctc.org.hk/temple/%E8%8C%B6%E6%9E%9C%E5%B6%BA%E5%A4%A9%E5%90%8E%E5%BB%9F/)的麻石外牆、凹入門面和平脊。鯉魚門參照旅發局的[海鮮街牌坊](https://www.discoverhongkong.com/tc/place-to-go/travel.guide-lei-yue-mun-seafood-district.html)和旅遊事務署的[海旁燈塔](https://www.tourism.gov.hk/LYMProject/tc/ip3.html)。沿岸外觀、招牌、遊樂場鋪面、燈塔與廟前石壆作簡化表現。
+- [OpenStreetMap 貢獻者](https://www.openstreetmap.org/copyright)供路網、行人連接及轉向資料，配合地政總署[建築資料](https://portal.csdi.gov.hk/server/rest/services/common/landsd_rcd_1637211194312_35158/MapServer/0)、正射影像及 5 米地形。高程點沿用佐敦谷、秀茂坪相鄰圖幅，橋面及接駁坡度經推算。[運輸署的士站資料](https://data.gov.hk/en-data/dataset/hk-td-tis_37-taxi-stands/resource/29635792-e286-402d-92bb-dc8586c649f7)對應利安道利溢樓及利明樓兩站。
+- 對照[運輸署道路中心線](https://portal.csdi.gov.hk/server/rest/services/common/td_rcd_1638949160594_2844/MapServer/10)，以 10 米及切線方向檢查，遊戲主要道路 271/283 點符合。清水灣道分岔及折返處 9 點距離偏差 11.5 至 19 米，另有 3 點方向不符。反向比對利安道 19/19、新清水灣道 59/59、安秀道 70/71、順緻街 3/3、清水灣道 105/106，兩個方向不符的樣點位於安秀道交界。順利邨道及順安道在新增地界內沒有可比對的署方樣點，未計作通過。
+
+## 九龍街景中的港鐵列車
+
+- 觀塘綫沿[觀塘道](https://zh.wikipedia.org/wiki/%E8%A7%80%E5%A1%98%E9%81%93)架空，從彩虹方向洞口經[九龍灣](https://www.mtr.com.hk/archive/ch/services/layouts/kob.pdf)、[牛頭角](https://www.mtr.com.hk/archive/ch/services/maps/ntk.pdf)及[觀塘站](https://www.mtr.com.hk/archive/en/services/layouts/kwt.pdf)至藍田方向的引道。月台和站廳分層，列車外形參照港鐵[市區綫八卡列車](https://www.mtr.com.hk/ch/corporate/projects/projects_ops_improve_train.html)。
+- [東鐵綫](https://www.hyd.gov.hk/tc/road_and_railway/railway_network/er/index.html)選取九龍塘、界限街、旺角東以南至何文田和紅磡北面的露天段。[九龍塘站](https://zh.wikipedia.org/wiki/%E4%B9%9D%E9%BE%8D%E5%A1%98%E7%AB%99_%28%E9%A6%99%E6%B8%AF%29)的地面月台行走[九卡列車](https://www.mtr.com.hk/archive/corporate/en/press_release/PR-20-029-C.pdf)，觀塘綫在該站地下通過。
+- 雙線平面走向取自[OpenStreetMap 貢獻者](https://www.openstreetmap.org/copyright)的鐵路資料，按 ODbL 使用。按遊戲地形、行車天橋及隧道淨空調整標高、支柱和洞口，四段共約 6.15 公里。地底及上蓋內部省略。列車為街景模擬，每方向約 96 或 104 秒一班，停站約 13 秒，遊戲時間凌晨 1 時 20 分至 5 時 45 分停止發車。實際班次以港鐵公布為準。
+
+## 北角、炮台山與寶馬山（2026-12-19）
+
+- 街區分界及地標選取參考[北角](https://zh.wikipedia.org/wiki/北角)、[炮台山](https://zh.wikipedia.org/wiki/炮台山)及[寶馬山](https://zh.wikipedia.org/wiki/寶馬山)。遊戲從天后向東延伸至渣華道東端、北角政府合署一帶，山上經雲景道、天后廟道及寶馬山道到校園徑。地區名稱按行車位置近似劃分。
+- 平面線位、單行方向、轉向限制、軌道及前皇都戲院輪廓源自 [OpenStreetMap 貢獻者](https://www.openstreetmap.org/copyright)，依 ODbL 使用。地政總署的樓宇、高程和正射影像，以及運輸署的道路中心線與的士站資料，沿用本頁所列來源及使用條款。和富道、城市花園道為市區站，北角道為過海站。步行區、碼頭及校園使用附近公路落客點。
+- 參照香港電車[東行](https://hktramways.com/images/googleMap/HK-tram-route-map-EB.pdf)及[西行](https://hktramways.com/images/googleMap/HK-tram-route-map-WB.pdf)路線圖。石塘咀往北角班次經春秧街到北角總站，直行班次沿英皇道至圖幅邊緣。停站時間、月台尺寸和車距為遊戲設定。
+- 外觀參考[油街實現](https://www.archsd.gov.hk/tc/exhibition/8516_Phase_II_Development_of_Oil_Street_Art_Space.html)、[前皇都戲院文物評估](https://www.aab.gov.hk/filemanager/aab/common/historicbuilding/cn/N46_Appraisal_Chin.pdf)、[北角碼頭](https://fpf.ccidahk.gov.hk/tc/location/detail.php?id=856)、[東岸板道](https://www.info.gov.hk/gia/general/202512/28/P2025122800075.htm)及[香港樹仁大學校園設施](https://www.hksyu.edu/tc/campus/Campus-facilities)。戲院採用歷史外觀。拱架、浮雕、檔口、校舍細節及板道以簡化幾何表現，商戶招牌為示意。部分路面、碼頭和天橋高度已按遊戲地形調整。
+
+## 七姊妹（2026-12-19）
+
+- 地名和地標參考[七姊妹](https://zh.wikipedia.org/wiki/七姊妹_(香港))。從電照街到英皇道與渣華道交界，沿用北角的地政總署及運輸署資料、[OpenStreetMap 貢獻者](https://www.openstreetmap.org/copyright)的道路與設施位置（ODbL）及香港電車[東行](https://hktramways.com/images/googleMap/HK-tram-route-map-EB.pdf)、[西行](https://hktramways.com/images/googleMap/HK-tram-route-map-WB.pdf)路線。
+- 另參考[香港郵政](https://ec-ship.hongkongpost.hk/platform/data/CDA_Appendix_C1.pdf#page=2)、[香港殯儀館](https://www.hongkongfuneralhome.com/tc/?c=contact)及康文署的[籃球場](https://www.lcsd.gov.hk/tc/facilities/facilitieslist/facilities.php?ftid=11)和[乒乓球檯](https://www.lcsd.gov.hk/clpss/tc/webApp/Facility/Details.do?ftid=45)資料。街區界線、門面、燈光、球場佈局和落客位置按遊戲需要簡化，部分目的地在附近街口落客。
+
+## 鰂魚涌、康山與太古城（2026-12-19）
+
+- 地名和選景參考[鰂魚涌](https://zh.wikipedia.org/wiki/鰂魚涌)、[康山](https://zh.wikipedia.org/wiki/康山)及[太古城](https://zh.wikipedia.org/wiki/太古城)。從渣華道東端經英皇道、康山道到太古城道，北至海濱，南至柏架山道自然徑入口及康怡花園一帶。遊戲分界按街道和山勢近似劃定。東區走廊過太古城交匯處後設停車返回功能，東區海底隧道未開放。
+- 道路、單行方向、轉向、行人天橋、軌道、球場及滅火輪輪廓取自 [OpenStreetMap 貢獻者](https://www.openstreetmap.org/copyright)，依 ODbL 使用。沿用地政總署的樓宇輪廓、高程、正射影像及運輸署的道路中心線和的士站資料。新增太古城中心二期外太古城道市區站。按香港電車[東行](https://hktramways.com/images/googleMap/HK-tram-route-map-EB.pdf)、[西行](https://hktramways.com/images/googleMap/HK-tram-route-map-WB.pdf)站序延伸至太古城道，保留北角折返線。
+- 商場與山徑地標另參考[太古地產](https://www.swireproperties.com/zh-hk/portfolio/current-developments/taikoo-place-and-cityplaza/cityplaza/cityplaza-mall/)及[古物古蹟辦事處](https://www.amo.gov.hk/tc/about-us/online-articles/20231026/index.html)。幕牆、住宅窗台、屋頂、展船上層、招牌和夜燈均為程序化近似造型。高架路面、合流坡度及球場平台高度由資料推算。公園與展覽館使用附近公路落客點，行人通道不供車輛通行。
