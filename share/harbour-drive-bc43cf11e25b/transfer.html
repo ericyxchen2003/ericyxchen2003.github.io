@@ -1,0 +1,47 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>香港的士模擬器 · 匯出存檔</title>
+<style>
+body{background:#08201f;color:#fff9e9;font:17px/1.75 system-ui;margin:12vh auto;padding:24px;max-width:620px}
+h1{font-size:34px;margin:4px 0}small{letter-spacing:3px;color:#f8c451}p{color:#b9d1ca}
+button{font:inherit;font-weight:700;background:#f8c451;color:#08201f;border:0;border-radius:8px;padding:10px 24px;cursor:pointer}
+textarea{background:#112f2d;border:1px solid #41635e;color:#80e5bd;width:95%;padding:14px;margin:16px 0;border-radius:8px}strong{color:#80e5bd}
+</style>
+<small>HARBOUR DRIVE　/　UNITY</small><h1>帶着你的車回到香港街頭</h1>
+<p>請使用曾在本站駕駛的瀏覽器與使用者設定檔。此頁只讀取本站舊版的司機存檔，不會修改原有進度。</p>
+<button id="read">讀取本機存檔</button><p id="msg" role="status"></p>
+<section hidden id="result"><strong id="brief"></strong><textarea readonly rows="4" id="code" aria-label="轉移碼"></textarea><button id="copy">複製轉移碼</button>
+<p>在 Unity 空白車庫中按「匯入網頁存檔」，選擇「貼上並匯入」。進行中的訂單與車輛位置不會轉移。</p></section>
+<script>
+const el=id=>document.getElementById(id);
+el('read').onclick=()=>{
+  const fail=()=>el('msg').textContent='找不到可用存檔。請核對使用者、瀏覽器及本機版來源，及原本的遊戲網址。';
+  el('result').hidden=true;
+  try{
+    const req=indexedDB.open('harbour-drive-career');
+    req.onupgradeneeded=()=>req.transaction.abort();
+    req.onerror=fail;
+    req.onsuccess=()=>{
+      const db=req.result;
+      try{
+        const r=db.transaction('driver','readonly').objectStore('driver').get('wallet');
+        r.onerror=fail;
+        r.onsuccess=()=>{
+          const w=r.result;
+          if(!w||!Number.isFinite(w.minute)||!Number.isSafeInteger(w.balance))return fail();
+          const {balance,minute,vehicle,checkpointStandId,lastSwitchDay,peakRent}=w;
+          el('brief').textContent=vehicle+'    /    HK$ '+(balance/100).toFixed(2);
+          el('code').value='HD1.'+btoa(JSON.stringify({balance,minute,vehicle,checkpointStandId,lastSwitchDay,peakRent}));
+          el('result').hidden=false;el('msg').textContent='';
+        };
+      }catch{fail()}finally{db.close()}
+    };
+  }catch{fail()}
+};
+el('copy').onclick=async()=>{
+  el('code').select();
+  try{await navigator.clipboard.writeText(el('code').value);el('msg').textContent='已複製，請返回 Unity 車庫。'}
+  catch{el('msg').textContent='已選取轉移碼，請按 ⌘C 或 Ctrl+C 複製。'}
+};
+</script></html>
