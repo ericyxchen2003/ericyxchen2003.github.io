@@ -42,7 +42,8 @@
     try {
       for(let i=0;;i++){
         try {
-          const r=await fetch('data/'+name+'.bin',{cache:i?'reload':'default'});
+          const version=name==='start0'||name==='start1'?'?v=ramp1':'';
+          const r=await fetch('data/'+name+'.bin'+version,{cache:i?'reload':'default'});
           if(!r.ok)throw Error(name+' '+r.status);
           return new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
         } catch(e) {
@@ -80,10 +81,16 @@
     return poll('group'+n,async()=>{
       const names=index.groups[['start','world','inspect'][n]];
       let count=0;
-      const progress=()=>{if(n===0)status('正在載入香港街道及車站',.53+.44*count/names.length);};
+      const progress=()=>{
+        if(n===0)status('正在載入香港街道及車站',.53+.44*count/names.length);
+        if(n===1)window.HD.worldProgress=count/(names.length+1);
+      };
       progress();
       await Promise.all(names.map(async name=>{unpackFiles(await unpack(name));count++;progress();}));
-      if(n===1)fs.writeFile(root+'carriages.bin',await unpack('carriages'));
+      if(n===1){
+        fs.writeFile(root+'carriages.bin',await unpack('carriages'));
+        count++;progress();
+      }
       ready.add(n);
       if(!n)status('正在準備車庫',.99);
     });
@@ -164,16 +171,22 @@
     const link=document.createElement('a');link.href=url;link.download='map.js';link.click();
     setTimeout(()=>URL.revokeObjectURL(url),30000);
   }
-  window.HD={mobile,group,cell,chart,paint,motor,queued,mute,download,
+  window.HD={mobile,group,cell,chart,paint,motor,queued,mute,download,worldProgress:0,
     read(){try{return localStorage.getItem(saveKey);}catch(e){fail(e);return null;}},
     store(s){try{localStorage.setItem(saveKey,s);return 1;}catch(e){console.error(e);return 0;}}
   };
   document.querySelector('#retry').onclick=()=>location.reload();
   canvas.addEventListener('webglcontextlost',()=>fail(Error('WebGL context lost')));
   if(!index||!window.DecompressionStream||!window.createUnityInstance)return fail(Error('Browser or loader unavailable'));
+  // Keep Retina text and geometry at display resolution on laptop screens.
+  // Bound the extra backing store on large desktops, even in a small window.
+  const ratio=window.devicePixelRatio||1;
+  const desktopLimit=Math.sqrt(5800000/Math.max(1,screen.width*screen.height));
+  const pixelRatio=mobile?Math.min(1.5,ratio,1440/Math.max(screen.width,screen.height))
+                         :Math.min(ratio,2,Math.max(1,desktopLimit));
   createUnityInstance(canvas,{
-    dataUrl:'Build/Web.data.unityweb?v=mobile1',frameworkUrl:'Build/Web.framework.js.unityweb?v=mobile1',codeUrl:'Build/Web.wasm.unityweb?v=mobile1',
+    dataUrl:'Build/Web.data.unityweb?v=ramp1',frameworkUrl:'Build/Web.framework.js.unityweb?v=ramp1',codeUrl:'Build/Web.wasm.unityweb?v=ramp1',
     streamingAssetsUrl:'StreamingAssets',companyName:'Harbour Drive',productName:'Harbour Drive',
-    productVersion:'1.0',devicePixelRatio:mobile?Math.min(1.5,window.devicePixelRatio,1440/Math.max(screen.width,screen.height)):1,autoSyncPersistentDataPath:true
+    productVersion:'1.0',devicePixelRatio:pixelRatio,autoSyncPersistentDataPath:true
   },p=>status('正在啟動 Unity',p*.52)).catch(fail);
 })();
