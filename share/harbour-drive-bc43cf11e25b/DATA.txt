@@ -27,7 +27,7 @@
 
 ## 來源及使用條款
 
-- 道路、海岸、公園、碼頭及街道點位 © OpenStreetMap contributors。遊戲資料中衍生自 OSM 的 `roads`、`land`、`parks`、`piers`、`paths`、`plazas` 和 `nodes` 由 [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 授權。可由 [map.js](map.js) 取得上述資料。[OpenStreetMap 版權說明](https://www.openstreetmap.org/copyright)
+- 道路、海岸、公園、碼頭及街道點位 © OpenStreetMap contributors。遊戲資料中衍生自 OSM 的 `roads`、`land`、`parks`、`piers`、`paths`、`plazas` 和 `nodes` 由 [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/) 授權。可由 [map.js](dist/map.js) 取得上述資料。[OpenStreetMap 版權說明](https://www.openstreetmap.org/copyright)
 - 建築圖徵及其高度來自香港特別行政區政府地政總署「建築物」數據集，經空間數據共享平台（CSDI）取用及加工。香港特別行政區政府及地政總署擁有原數據的知識產權，數據按現狀提供。本遊戲由開發者自行製作。[CSDI 建築物圖層](https://portal.csdi.gov.hk/server/rest/services/common/landsd_rcd_1637211194312_35158/MapServer/0) · [CSDI 使用條款](https://portal.csdi.gov.hk/csdi-webpage/doc/TNC)
 - 高程來源為香港特別行政區政府地政總署「數碼地形模型」。香港 1980 方格網 EPSG:2326 的原始樣點經坐標轉換，供遊戲取樣。[地政總署原始 ASC 資料](https://data.gov.hk/en-data/dataset/hk-landsd-openmap-5m-grid-dtm/resource/620c4f4f-eac4-472f-9074-dffa2ad596fd)
 - 尖沙咀海濱地標的分布、建築輪廓參考香港旅遊發展局的海濱步行介紹。[香港旅遊發展局尖沙咀海濱導覽](https://www.discoverhongkong.com/eng/attractions/top-things-to-see-and-do-around-tsim-sha-tsui-promenade.html)
@@ -65,6 +65,10 @@
 尖沙咀天星碼頭的雙指布局和配色參考香港電影服務統籌科的[碼頭實景](https://fpf.ccidahk.gov.hk/en/location/detail.php?id=162)。半島酒店前庭、柱廊和立面參考[酒店公司公開資料](https://www.hkexnews.hk/listedco/listconews/sehk/2016/0401/ltn201604011654.pdf)。
 
 交通燈的綠、黃、紅及紅黃相位和停車提示參考香港運輸署[道路使用者守則](https://www.td.gov.hk/en/road_safety/road_users_code/index/chapter_8_the_language_of_the_road/traffic_lights_for_drivers_and_riders/index.html)。
+
+## 離線重建遊戲地圖
+
+在專案目錄以 Python 3 執行 `python3 tools/build_district.py`，需要 NumPy 和 Shapely 2.1 或以上版本。生成器讀取隨附的 `tools/survey.json.gz`，當中包含校正前的地圖及地政總署高程點快照，產出 `dist/map.js`。以瀏覽器開啟 `dist/index.html` 即可行駛。
 
 ## 尖沙咀街景與建築參考
 
@@ -307,6 +311,8 @@
 
 [民政事務總署](https://www.had.gov.hk/tc/public_services/community_halls_centres.htm)的樂歡樓社區會堂與雲華街南區社區中心分開導航，另參照[衞生署](https://www.dh.gov.hk/tc_chi/useful/files/List_of_AO_for_publication_DH.pdf#page=11)的伍若瑜健康院、[康文署球場資料](https://www.lcsd.gov.hk/clpss/sc/webApp/Facility/Details.do?ftid=3)及[慈雲山觀音佛堂](https://www.gohk.gov.hk/tc/spots/spot_detail.php?spot=Kwun+Yum+Temple%2C+Tsz+Wan+Shan)。學校、屋邨、球場、寺院和發射塔為簡化外觀，沒有室內樓層或上山行車捷徑。
 
+沿用三幅圖的測量輪廓及路網。121 個建築編號交由 tsz-wan-shan-models.js 生成近景與遠景。中央遊樂場、樂華街及配水庫球場參考 OpenStreetMap 圖徵 263782192–263782200 與地形重建水平平台，擋牆及欄杆作場景示意。蒲崗村道公園共用西側落客點，醫院、滙豪山及蒲崗村道體育館沿用鄰區資料。道路中心線按運輸署樣本抽核，寧華街沒有可比樣本，另用遊戲路網試駕。
+
 2026 年 11 月 28 日整理。由黃大仙和鑽石山接入慈雲山道、惠華街及沙田坳道，山體涵蓋慈雲山發射站和沙田坳道沿線。圖幅沿用兩個鄰區的已建街段，新增 28 段車行路，按 OSM 的單行、禁轉及通行資料接駁。地面及建築按地政總署五米數碼地形、正射影像、測量高程及建築輪廓製作。道路接坡和天橋高度依遊戲車輪、車頂及相鄰街段擬合。[OSM 貢獻者](https://www.openstreetmap.org/copyright) · [地政總署數碼地形](https://www.landsd.gov.hk/tc/spatial-data/open-data/kf_dtm.html) · [運輸署道路中心線](https://portal.csdi.gov.hk/server/rest/services/common/td_rcd_1638949160594_2844/MapServer/10)
 
 惠華街的士站採用運輸署第 184 號記錄。地圖可導航至慈雲山中心、六個慈字頭屋苑、沙田坳邨、慈雲山邨中央遊樂場、蒲崗村道公園和法藏寺旁的行山入口。公園兩個人造草球場、單車徑及其架空段依場地位置建模。麥理浩徑第五段及衛奕信徑第五段在本圖幅內的山徑供觀景；的士在山下的行山入口落客。山頂的數碼電視發射塔、屋邨配色、商場入口和夜間照明均為遊戲簡化外觀。[運輸署的士站](https://portal.csdi.gov.hk/csdi-webpage/metadata/td_rcd_1697081907714_17556/html) · [康文署蒲崗村道公園](https://www.lcsd.gov.hk/tc/parks/pkvrp/) · [沙田坳道行山徑](https://www.gohk.gov.hk/en/spots/spot_detail.php?spot=Shatin+Pass+Road+%28Hiking+Trail%29) · [通訊辦數碼電視發射站資料](https://www.ofca.gov.hk/filemanager/ofca/en/content_1087/tv_frequency_digital_en.pdf)
@@ -411,19 +417,20 @@
 
 可駕駛範圍從薄扶林道、般咸道向東，接干德道、羅便臣道、馬己仙峽道、麥當勞道、梅道及寶雲道的行車段。西半山與中半山沿用同一個港島路網，從西營盤、中環及金鐘既有的士站上山。姻緣石及藍塘道位於本圖以東，司徒拔道以東的住宅區留待灣仔區擴圖。[香港政府地理資訊地圖](https://www.map.gov.hk/gm/) · [香港地方誌・姻緣石](https://www.gohk.gov.hk/tc/spots/spot_detail.php?spot=Lovers%27+Rock)
 
-道路走向與單行方向取自 OpenStreetMap，另比對運輸署道路中心線。地形採用地政總署數碼地形模型及正射影像，房屋採用建築物輪廓及標高。己連拿利附近的疊層步道、波老道橋及羅便臣道合流處按遊戲車寬及淨空校正，垂直尺寸為近似。地圖目的地使用可駛抵的道路。些利街的扶梯及寶雲道限制車輛的步行段保留為行人設施。[運輸署半山自動扶梯資料](https://www.td.gov.hk/en/transport_in_hong_kong/pedestrians/hillside_escalator/) · [香港空間數據共享平台](https://portal.csdi.gov.hk/)
+道路走向與單行方向取自 OpenStreetMap，另比對運輸署道路中心線。地形採用地政總署數碼地形模型及正射影像，房屋採用建築物輪廓及標高。己連拿利附近的疊層步道、波老道橋及羅便臣道合流處按遊戲車寬及淨空校正，垂直尺寸為近似。地圖目的地使用可駛抵的道路。些利街的扶梯及寶雲道限制車輛的步行段保留為行人設施。梅道的運輸署中心線另包括嘉富麗苑的屋苑車道，遊戲只接通公共街道路段。[運輸署半山自動扶梯資料](https://www.td.gov.hk/en/transport_in_hong_kong/pedestrians/hillside_escalator/) · [香港空間數據共享平台](https://portal.csdi.gov.hk/)
 
 香港大學本部大樓、甘棠第、舊英童學校及堅道明愛大廈等按原址製作。明愛徐誠斌學院標示堅道舊址。香港大學鐘樓、教堂十字形屋頂和歷史建築立面均作簡化。山頂纜車屬獨立鐵路，用軌道和中途站牌表示；街頭雙層電車沿現有北岸走廊行駛。[古蹟辦港大文物徑](https://www.amo.gov.hk/tc/heritage-trails/hku-heritage-sights-and-sites/hku-heritage/index.html) · [古蹟辦甘棠第](https://www.amo.gov.hk/tc/historic-buildings/monuments/hong-kong-island/monuments_98/index.html) · [山頂纜車路線](https://www.td.gov.hk/filemanager/en/content_13/peaktram_e.pdf) · [香港電車路線圖](https://www.hktramways.com/tc/interactive-map)
 
-## 中西區山嶺及上環舊街
+## 中西區山脊、蘇豪區及太平山區
 
-青洲及小青洲只展示地形。摩星嶺、沙灣坳、龍虎山、西高山、太平山、爐峰峽、歌賦山、奇力山與半山共用港島路網。上環的太平山區與太平山頂分開標示。蘇豪區、太平山街和普慶坊的商舖外觀為遊戲創作。
+2026 年 12 月 13 日補圖。沿用西半山、中半山及馬己仙峽的路網，青洲、小青洲維持純地形。新增摩星嶺、沙灣坳（沙灣峽）、龍虎山、西高山、太平山、爐峰峽、奇力山及歌賦山的地形或街道細節。太平山區指上環太平山街及普慶坊一帶，與太平山頂分開搜尋。蘇豪區補士丹頓街、伊利近街和卑利街的臨街商舖。
 
-山頂公共交通總站在山頂廣場下層，與中環的山頂纜車站分開。山徑目的地會引導至鄰近的可行車道路。山頂纜車以軌道及站牌表示。山坡、橋底、總站高度及建築外觀經簡化。[山頂凌霄閣](https://www.thepeak.com.hk/zh-hant/the-peak-experience/the-peak-tower-overview) · [龍虎山郊野公園](https://www.afcd.gov.hk/tc_chi/country/cou_vis/cou_vis_cou/cou_vis_cou_lfs/cou_vis_cou_lfs.html) · [山頂環迴步行徑](https://www.discoverhongkong.com/tc/place-to-go/travel.guide-peak-circle-walk.html)
+- 地形取自地政總署 5 米數碼地形模型、正射影像及[建築物輪廓](https://portal.csdi.gov.hk/server/rest/services/common/landsd_rcd_1637211194312_35158/MapServer/0)。道路及步徑取自 [OpenStreetMap](https://www.openstreetmap.org/copyright)。按幾何合併[運輸署道路中心線](https://portal.csdi.gov.hk/server/rest/services/common/td_rcd_1638949160594_2844/MapServer/10)的相鄰圖幅，避免跨批次 OBJECTID 重用。摩星嶺道、加列山道、歌賦山道和白加道方向及位置比對全部在 10 米內。山頂道有 1 個抽樣點不符，柯士甸山道有 31 個，主要為未開放的私家路段。橋底淨空、陡坡接縫和下層車道高度按遊戲車身估算。
+- [運輸署的士站資料](https://data.gov.hk/en-data/dataset/hk-td-tis_37-taxi-stands/resource/29635792-e286-402d-92bb-dc8586c649f7)的第 26 號站落在山頂廣場下層的士候客通道，使用普通市區站規則。按車道中心線調整約 10 米，地面採約 397.2 米。公共巴士月台、停車場、私人車道及步行段不作捷徑。山頂站與中環花園道的山頂纜車站分開。參考[山頂交通](https://www.thepeak.com.hk/zh-hant/getting-to-the-peak/transportation)及[凌霄閣](https://www.thepeak.com.hk/zh-hant/the-peak-experience/the-peak-tower-overview)。弧形觀景台、裙樓、山頂廣場、明德國際醫院及指示牌為簡化模型。
+- 參考漁護署[龍虎山郊野公園](https://www.afcd.gov.hk/tc_chi/country/cou_vis/cou_vis_cou/cou_vis_cou_lfs/cou_vis_cou_lfs.html)、[西高山段](https://enjoyleisure.afcd.gov.hk/zh-HK/activities/fisheries/peak-trail-high-west-section-87)及[旅發局環山步道](https://www.discoverhongkong.com/tc/place-to-go/travel.guide-peak-circle-walk.html)。登山目的地設於行車段附近，保留克頓道山徑及環山步道為步行用途。山頂纜車延伸軌道及站牌，與[香港電車](https://www.hktramways.com/en/plan-your-ride/)北岸路線分開。街景行人維持靜止。
+- 道路覆核使用 tools/check_island_arterials.py，tools/check_central_drives.cjs 覆蓋新增 15 處的雙向導航，以及山頂公園、奇力山、歌賦山、馬己仙峽、摩星嶺、沙灣坳、龍虎山、蘇豪區及太平山區等十條模擬行程。
 
-圖資沿用 [OpenStreetMap 貢獻者](https://www.openstreetmap.org/copyright)、香港特別行政區政府地政總署數碼地形模型、正射影像及建築物資料、運輸署道路網及[的士站資料](https://data.gov.hk/en-data/dataset/hk-td-tis_37-taxi-stands/resource/29635792-e286-402d-92bb-dc8586c649f7)。
-
-山頂及奇力山以南的遠景，依地政總署地形模型簡化，供遠望時銜接山坡。可駕駛範圍以上落客點和遊戲道路為準。
+山頂與奇力山南面的地圖邊緣，以同一數碼地形模型取樣，另建 75 米網格的遠景山坡。高處的外緣向遠方漸降，海岸和山脊線均為概略顯示。此遠景只供觀賞，不影響道路、碰撞、訂單或地圖邊界。沿山路的補植位置按林地、公園和道路退距估算，避開行車線、行人徑與建築。
 
 ## 灣仔 · Wan Chai
 
@@ -476,6 +483,7 @@
 - 依[渣甸山](https://zh.wikipedia.org/wiki/%E6%B8%A3%E7%94%B8%E5%B1%B1)及[跑馬地](https://zh.wikipedia.org/wiki/%E8%B7%91%E9%A6%AC%E5%9C%B0)分開標示山頂、山腰住宅區和黃泥涌谷地。白建時道、睦誠道、畢拉山道接大坑道。山頂只供辨認，金督馳馬徑在畢拉山道口落客。香港仔隧道及南區不在本次開放範圍。
 - 道路、轉向、球場及[馬場內外圈](https://www.openstreetmap.org/relation/8049450)採用 [OpenStreetMap 貢獻者資料](https://www.openstreetmap.org/copyright)。以[運輸署道路中心線](https://portal.csdi.gov.hk/server/rest/services/common/td_rcd_1638949160594_2844/MapServer/10)、[地政總署地形及影像](https://www.map.gov.hk/)和[樓宇輪廓](https://portal.csdi.gov.hk/server/rest/services/common/landsd_rcd_1637211194312_35158/MapServer/0)輔助定位。看台入口參考[香港賽馬會交通指南](https://member.hkjc.com/member/chinese/about-membership/driving-and-parking/happy-valley-racecourse.aspx?e=map-entrance-E)。看台分層、跑道寬度、場燈、坡道及住宅立面為遊戲近似。
 - [運輸署的士站資料](https://data.gov.hk/en-data/dataset/hk-td-tis_37-taxi-stands/resource/29635792-e286-402d-92bb-dc8586c649f7)第 86 號設於載德街友誼大廈旁。渣甸山未另設虛構站。依香港電車[東行](https://hktramways.com/images/googleMap/HK-tram-route-map-EB.pdf)和[西行](https://hktramways.com/images/googleMap/HK-tram-route-map-WB.pdf)線路核對跑馬地支線及總站。電車按現有遊戲邊界折返，班次與候車時間為模擬值，渣甸山不鋪電車軌。
+- 馬場內圈由 OSM 26640339、563648711 合併，練習圈為 577447240。跑馬地兩條支線共用總站代碼 HVT，兩個停車點分軌。載德街站隨單向車流出站，源遠街盡頭不加自動掉頭。司徒拔道彎位以三條縱向採樣線核對坡度。
 
 ## 灣仔區海旁、街市、運動場與山峽（2026-12-14）
 
@@ -505,6 +513,10 @@
 - 依照[佐敦條目](https://zh.wikipedia.org/wiki/%E4%BD%90%E6%95%A6)列出的 19 處地點，重做佐敦道、彌敦道交界、白加士街、吳松街及官涌一帶。文華新村、中港薈與香港童軍中心、戲曲中心納入鄰區接駁。伊利沙伯醫院、槍會山軍營外圍、九龍公園及廟街沿用已有場景。沿用本地地政總署樓宇輪廓、高程與 © OpenStreetMap contributors 的道路及商舖位置。
 - [港鐵佐敦站街道圖](https://www.mtr.com.hk/archive/ch/services/maps/jor.pdf)及[站內圖](https://www.mtr.com.hk/archive/en/services/layouts/jor.pdf)用於核對附近設施、出口及英文名。出口標誌與地面構築物按可見街面調整，沒有站內空間。新增目的地選取鄰近可行車街道，部分須步行到入口。
 - [古物古蹟辦事處](https://www.amo.gov.hk/tc/historic-buildings/monuments/kowloon/monuments_116/index.html)記錄的九龍佑寧堂紅磚、尖拱、瓦頂與塔樓，[油尖旺區議會公園入口相片](https://www.districtcouncils.gov.hk/ytm/doc/2012_2015/tc/committee_meetings_doc/TTC/2975/YTM_TTC_2012_43_TC.pdf#page=13)、[裕華國貨](https://www.discoverhongkong.com/tc/travel-guide/qts/shops-results/shops-details.id2162.%E8%A3%95%E8%8F%AF.html)、[九龍木球會](https://kcc.org.hk/contact-us/)、[佐敦道官立小學](https://www.jrgps.edu.hk/)和[德信學校](https://www.taksun.edu.hk/)作為造型或地址參考。遊戲內入口、招牌、窗格、球場及夜燈為簡化設計，部分街舖為虛構。
+
+- `dist/jordan-models.js` 依 85 個建築編號接管 90 個分件。文華新村八座共 24 件。官涌市政大廈及九龍佑寧堂的地圖名稱統一用字。原有場景另保留童軍中心及戲曲中心的專屬建模。志和街近南京街、長樂街兩處轉彎按車頭掃掠修正 256946 號裙樓西緣，向內移 1.65 米，沿用原道路、轉向和碰撞規則。
+- `dist/jordan-guide.js` 新增 21 個街邊目的地。核對運輸署的士站資料第 190、191、197、198、207、209、214 號，原站位及過海類別不變。佐敦、尖沙咀、油麻地的 HUD 分界是遊戲用近似位置。寶靈街中段和南京街行人段維持禁車。
+- 用 `node tools/check_jordan.cjs` 驗證樓宇分件歸屬、7 個站位、目的地路層、28 段模擬駕駛及志和街必經路口。相同區域的 12 條道路以本地 OSM 來源編號比對 212 段單行標記。運輸署中心線的平面抽樣只用於排查差異，不能證明所有轉向或淨空。
 
 ## 油麻地 · 2026-12-14
 
@@ -538,6 +550,13 @@
 - 渡船角沿用現在的街廓，沒有復建舊渡輪碼頭。八文樓的退台與街巷參考[香港商報相片](https://www.hkcd.com/content_app/2022-08/13/content_1358968.html)，更新門廳、地舖、豎招牌與窗式冷氣機。京士柏依[運動場設施資料](https://www.kingspark.com.hk/facilities)分設三個欖球場，另補曲棍球場、輸血服務中心、帝庭園與君頤峰。紅磡灣重畫兩座碼頭、海韻軒、海灣軒、One HarbourGate、海濱南岸與維港・星岸。
 - 新增 34 個路旁目的地，公園內、觀景台和碼頭沒有加入的士路網。文化道與紅鸞道的轉彎位已修正，博物館道盡頭加入迴旋處。巴士月台布置、店舖名稱、外牆裝飾、燈光、球場及觀景台標高均為遊戲設計或估算。
 
+### 重製核對
+
+- 專用繪製模組 `dist/ytm-seven-models.js` 處理 73 個既有建築 ID、78 個輪廓分件。另在原模組修改八文樓 24 個分件、訊號塔、M+、香港故宮及廣東道酒店入口。外牆與夜燈按地塊合併，遠景略去細節。沿用原站號、車租、收費與派單規則。
+- 33 條道路在局部座標範圍 x −1600 至 2350、z −1900 至 320 內，以約 10 米間距對照運輸署中心線，容差 10 米、切線夾角餘弦絕對值至少 0.85。遊戲至中心線 3330/3408 點匹配，反向 3446/3597。差異集中於南丁格爾路、渡船街、梳士巴利道及柯士甸道西等。檢查反映平面位置，未涵蓋所有支線、層級及轉向。541 段可對照本地 OSM 快照的單雙向設定一致，另 133 段缺同 ID 道路或由遊戲另建。
+- `dist/west-kowloon.js` 按運輸署中心線 33342 至 33344 補博物館道順時針迴旋處，保留原支路 ID。`dist/taxi-ranks.js` 調整 279107 及 266051 的轉角和通道輪廓，碰撞與繪圖共用。無新增的士站。
+- 執行 `node tools/check_ytm_seven.cjs` 核對模型歸屬、34 個地點的落客道路與雙向規劃，西九龍站、尖沙咀及紅磡一帶 93、102、190、191、192、204、205、211 號站的路層及過海標記，以及 49 段模擬行車。白蘭軒道和緬甸臺盡頭的回程從已朝向出口的車位開始，未測窄街原地調頭。
+
 ## 深水埗舊區及南昌一帶重製 · 2026-12-14
 
 - 依[深水埗地區條目](https://zh.wikipedia.org/wiki/%E6%B7%B1%E6%B0%B4%E5%9F%97)選定舊區、南昌站和長沙灣、石硤尾交界。荔枝角、美孚等沿用原有街景。建築沿用本地地政總署輪廓、標高與 OSM 底圖。參考[旅發局深水埗街區資料](https://www.discoverhongkong.com/tc/neighbourhoods/sham-shui-po.html)區分鴨寮街電子檔、福華街電腦、福榮街玩具、汝州街珠仔、基隆街鈕扣、南昌街花邊及大南街皮革。店舖字樣、商品陳列、裝飾與燈光為遊戲設計，僅重製外觀。
@@ -556,6 +575,9 @@
 - 以[石硤尾](https://zh.wikipedia.org/wiki/%E7%9F%B3%E7%A1%A4%E5%B0%BE)為地區索引，按現有測繪輪廓和高度重繪 135 個建築編號、138 個部分。南山邨的綠色住宅、平台和三色攀爬架參考[港鐵屋邨遊](https://www.mtr.com.hk/ch/customer/main/tours-iconic-estate.html)。石硤尾邨第十九及二十座與平台熟食檔、白田商場對照房委會[石硤尾商場](https://www.housingauthority.gov.hk/tc/commercial-properties/shopping-centres/list-of-shopping-centres/details/shek-kip-mei/index.html)及[白田商場](https://www.housingauthority.gov.hk/tc/commercial-properties/shopping-centres/list-of-shopping-centres/details/pak-tin/index.html)資料。美荷樓主體沿用深水埗專屬模型。
 - 依[港鐵站圖](https://tnews.mtr.com.hk/alert/AltTrans/leaflet/SKM.pdf#page=1)區分 A、B1、B2、C 及 B1 升降機。按[香港公共圖書館](https://www.hkpl.gov.hk/tc/locations/sham-shui-po/library/shek-kip-mei.html)標示服務設施大樓七樓。大坑西邨參考[市建局重建項目](https://www.ura.org.hk/f/publication/8155/URA_AR24-25_CHI.pdf#page=49)，利用舊有樓座加圍板及棚網示意過渡期。立面細節、燈光、店名及工程進度均為遊戲表現。戶外運動場按既有輪廓分兩級調平，與周邊坡地漸接，標高為近似值。
 - 目的地由 12 增至 36 個。平台、商場、重建地盤與校園在外圍道路上落客。保留白雲街和大坑西街兩站，距站點資料分別約 4.2 與 6.5 米。沿用路網和既有車資。20 條道路每 10 米與運輸署中心線作 10 米容差及方向核對，遊戲向資料 1,289 / 1,305、資料向遊戲 1,342 / 1,405 命中。差異集中於白雲街商場內部道路和南昌街等位置，沒有根據差異直接補畫車道。可對照本地 OSM 的 199 段方向一致。
+- 區內自動檢查覆蓋 22,262 個行車位置、3,645 個高架車輪接觸點、227 個共用道路節點、34 處跨區連接和 408 個地形接縫樣本。沒有發現阻擋或超出 18 厘米容差的高架接觸點。`node tools/check_skm_remake.cjs` 核對建築歸屬、12 片運動場、車站出口及 36 個目的地，模擬行車 47 段。另跑白雲街站 → 賽馬會創意藝術中心 → 石硤尾街市 → 南山商場 → 大坑西街站，各段約 497、551、778、910 米。平台從開發版自由鏡頭觀賞。
+- 地形、道路、街景、串流 27 項，營運 3 項，出車和橫屏 2 項檢查通過。Chrome 離線驗證 140 個站的出車空間、石硤尾 7 個搜尋詞及往創意藝術中心的導航起步。圖集 34 個視角、136 張遊戲畫面，含同機位日夜及重製前後。
+- 白雲街起步短測，33 輛交通車，480 幀約 8 秒、25 米。Chrome 模擬橫屏流暢檔 844×390，末幀繪製呼叫 385 → 380，三角形 302,083 → 314,859，回收後 JS 堆均為 238 MiB。桌面 1100×690 分別為 629 → 624、912,161 → 923,922、兩次均為 253 MiB。兩組前後幀間隔 P50、P95、P99 均約 17 毫秒。橫屏選站至顯示駕駛介面三次樣本中位數由 4.81 秒升至 6.33 秒，新版範圍 4.81 至 6.36 秒。未量度整個分頁和顯示記憶體，未作 iPhone Safari 真機長途測試。
 
 ## 又一村重製 · 2026-12-14
 
@@ -701,9 +723,13 @@
 
 站口依[港鐵街道圖](https://www.mtr.com.hk/archive/ch/services/maps/shw.pdf)命名，E4 和 E5 共用林士街落客點。對照[電車路線](https://www.hktramways.com/en/interactive-map/)及現有路網保留西港城回轉線。古玩、南北行、海味、找換店陳列、匯價及商號為遊戲美術設定。公園、古蹟與商場為外觀近似，行人路及門廊沒有開放為行車道。
 
-## 中環（2026 年 12 月 16 日）
+## 中環街區重製（2026 年 12 月 16 日）
 
-參考[中環](https://zh.wikipedia.org/wiki/中環)、[中環街市](https://www.centralmarket.hk/tc/conservation)、[香港大會堂](https://www.amo.gov.hk/tc/historic-buildings/monuments/hong-kong-island/monuments_132/index.html)及[都爹利街石階及煤氣路燈](https://www.amo.gov.hk/tc/historic-buildings/monuments/hong-kong-island/monuments_08/index.html)。站口及沿線交通參照[港鐵](https://www.mtr.com.hk/archive/ch/services/maps/cen.pdf)、[香港電車](https://www.hktramways.com/en/interactive-map/)、[OpenStreetMap 貢獻者](https://www.openstreetmap.org/copyright)、地政總署及運輸署資料。街景、店號和夜間燈光為遊戲演繹，保留原圖郵政總局外觀。車道標高及上落客點經遊戲調整。
+沿用原有中環圖幅、地政總署建築底圖、OSM 有向道路和運輸署的士站。按[中環條目](https://zh.wikipedia.org/wiki/中環)、[滙豐總行](https://www.about.hsbc.com.hk/news-and-media/the-fourth-generation-hsbc-main-building-marks-40th-anniversary)、[香港大會堂](https://www.amo.gov.hk/tc/historic-buildings/monuments/hong-kong-island/monuments_132/index.html)、[中環街市](https://www.centralmarket.hk/tc/conservation)及[都爹利街石階及煤氣路燈](https://www.amo.gov.hk/tc/historic-buildings/monuments/hong-kong-island/monuments_08/index.html)修訂辨識特徵。樓面分格、天窗、鐘面、招牌、煤氣燈、獅像及商舖陳列為遊戲近似。保留原圖郵政總局外觀，建築標示不代表現時服務狀態。
+
+沿[電車路線](https://www.hktramways.com/en/interactive-map/)保留德輔道中東、西行及上環、金鐘接駁。依[港鐵街道圖](https://www.mtr.com.hk/archive/ch/services/maps/cen.pdf)及原站口資料保留中環站、香港站分流。81 個地圖目的地用行車路段定位，樓型仍用原輪廓。石階、碼頭、商場只送至附近街道。8 個既有的士站不變。
+
+道路資料對照原中環 combined 圖幅。16 條道路遊戲至運輸署中心線方向匹配 1,292 / 1,292，反向 1,542 / 1,612。未匹配樣本保留作核查，沒有把支線全部接成可行車路。林士街天橋分流、民寶街下方繞道、紅棉路與堅尼地道、纜車徑、舊山頂道髮夾彎等以遊戲車身淨空、坡度和接縫重新擬合。標高不作工程用途。
 
 
 ## 金鐘及添馬重製（2026 年 12 月 17 日）
@@ -837,10 +863,13 @@
 - 參照香港電車[東行](https://hktramways.com/images/googleMap/HK-tram-route-map-EB.pdf)及[西行](https://hktramways.com/images/googleMap/HK-tram-route-map-WB.pdf)路線圖。石塘咀往北角班次經春秧街到北角總站，直行班次沿英皇道至圖幅邊緣。停站時間、月台尺寸和車距為遊戲設定。
 - 外觀參考[油街實現](https://www.archsd.gov.hk/tc/exhibition/8516_Phase_II_Development_of_Oil_Street_Art_Space.html)、[前皇都戲院文物評估](https://www.aab.gov.hk/filemanager/aab/common/historicbuilding/cn/N46_Appraisal_Chin.pdf)、[北角碼頭](https://fpf.ccidahk.gov.hk/tc/location/detail.php?id=856)、[東岸板道](https://www.info.gov.hk/gia/general/202512/28/P2025122800075.htm)及[香港樹仁大學校園設施](https://www.hksyu.edu/tc/campus/Campus-facilities)。戲院採用歷史外觀。拱架、浮雕、檔口、校舍細節及板道以簡化幾何表現，商戶招牌為示意。部分路面、碼頭和天橋高度已按遊戲地形調整。
 
+本次相對舊圖新增 341 段道路、1,191 個樓宇編號及 24 個目的地。港島資料生成器使用合併後的舊區及東區資料。重建時保留寶馬山總站外側四段迴車路，排除兩段巴士專用通道。皇都戲院用 OSM 427345195 簡化輪廓補缺。道路、建築及站點回歸可用 `node tools/check_north_point.cjs`、`node tools/check_ho_man_tin_clearance.cjs --north-point` 和 `node tools/check_island_trams.cjs`。
+
 ## 七姊妹（2026-12-19）
 
-- 地名和地標參考[七姊妹](https://zh.wikipedia.org/wiki/七姊妹_(香港))。從電照街到英皇道與渣華道交界，沿用北角的地政總署及運輸署資料、[OpenStreetMap 貢獻者](https://www.openstreetmap.org/copyright)的道路與設施位置（ODbL）及香港電車[東行](https://hktramways.com/images/googleMap/HK-tram-route-map-EB.pdf)、[西行](https://hktramways.com/images/googleMap/HK-tram-route-map-WB.pdf)路線。
-- 另參考[香港郵政](https://ec-ship.hongkongpost.hk/platform/data/CDA_Appendix_C1.pdf#page=2)、[香港殯儀館](https://www.hongkongfuneralhome.com/tc/?c=contact)及康文署的[籃球場](https://www.lcsd.gov.hk/tc/facilities/facilitieslist/facilities.php?ftid=11)和[乒乓球檯](https://www.lcsd.gov.hk/clpss/tc/webApp/Facility/Details.do?ftid=45)資料。街區界線、門面、燈光、球場佈局和落客位置按遊戲需要簡化，部分目的地在附近街口落客。
+- 按[七姊妹](https://zh.wikipedia.org/wiki/七姊妹_(香港))的地名範圍，從電照街向東至英皇道、渣華道交界，沿百福道山麓近似劃界。沿用北角原有地政總署樓宇輪廓、高程、[OpenStreetMap](https://www.openstreetmap.org/copyright) 及運輸署路網與的士站資料，沒有改變單行方向或開放行人通道。英皇道沿用香港電車[東行 73E 至 79E](https://hktramways.com/images/googleMap/HK-tram-route-map-EB.pdf)及[西行 22W 至 28W](https://hktramways.com/images/googleMap/HK-tram-route-map-WB.pdf)各四站，七姊妹道無電車。
+- [香港郵政](https://ec-ship.hongkongpost.hk/platform/data/CDA_Appendix_C1.pdf#page=2)的英皇道 770 號模範邨 C 座地舖及 [OSM 郵局位置](https://www.openstreetmap.org/node/2014726468)用於定位民康樓入口。[香港殯儀館](https://www.hongkongfuneralhome.com/tc/?c=contact)面向英皇道。健康村遊樂場參考[康文署籃球場](https://www.lcsd.gov.hk/tc/facilities/facilitieslist/facilities.php?ftid=11)和[場地輪廓](https://www.openstreetmap.org/way/148214052)，北角街市天台參考[康文署乒乓球檯](https://www.lcsd.gov.hk/clpss/tc/webApp/Facility/Details.do?ftid=45)及[天台範圍](https://www.openstreetmap.org/way/1448540595)。
+- north-point.js 接管 50 個已有樓體和基座，沿用分塊近遠景、窗燈和招牌圖集。外牆、樓層分隔、店舖、球場平台及夜燈為遊戲近似。沿用 np-healthy。郵局及酒店取英皇道西行、殯儀館取渣華道回彎處作附近落客點，避開東界以外未開放的迴程及民新街盡頭掉頭。落客點只供遊戲使用。
 
 ## 鰂魚涌、康山與太古城（2026-12-19）
 
@@ -863,9 +892,11 @@
 
 - 依遊戲內最終縱坡，延長中環東行管道及博覽道附近匝道在填海地底的海面裁切範圍。只調整地下水面網格，保留海岸線、路面、導航與收費。
 
-### 筲箕灣至港島鯉魚門 · 2026-12-21
+### 筲箕灣、愛秩序灣、阿公岩及港島鯉魚門 · 2026-12-21
 
-街道、電車及海岸取自 [OpenStreetMap 貢獻者](https://www.openstreetmap.org/copyright)（ODbL），配合香港地政總署地形、樓宇、正射影像及運輸署道路與的士站資料。另參照[香港電車](https://www.hktramways.com/tc/interactive-map/)、[香港抗戰及海防博物館](https://hk.waranddefence.museum/tc/web/mcd/about-us.html)和[鯉魚門公園](https://www.lcsd.gov.hk/tc/camp/p_lymp.html)。東大街商舖、避風塘泊船、堡壘、站台及閘前迴車位置均為遊戲化重現。鯉魚門公園及博物館在公共道路旁上下車。
+- 接續西灣河圖幅。道路、電車、禁轉、步橋及防波堤參照 [OpenStreetMap 貢獻者](https://www.openstreetmap.org/copyright)（ODbL），核對地政總署建築物、高程及正射影像、運輸署中心線及的士站。新增圖幅保留九龍岸採樣權，東區走廊覆蓋愛秩序灣整段大彎及東喜道分流。杏花邨方向為地圖邊界，沒有跨海捷徑。柴灣道保留 88521223 往 100133136 的禁掉頭，100133126 閘前迴車弧為模擬的士轉向所作估算，並非新增公共支路。博物館和公園以鄰近車路落客。
+- 選景參照[筲箕灣](https://zh.wikipedia.org/wiki/筲箕灣)、[愛秩序灣](https://zh.wikipedia.org/wiki/愛秩序灣)、[阿公岩](https://zh.wikipedia.org/wiki/阿公岩)、[鯉魚門](https://zh.wikipedia.org/wiki/鯉魚門)、[天后廟](https://www.gohk.gov.hk/tc/spots/spot_detail.php?spot=Tin+Hau+Temple%2C+Shau+Kei+Wan)、[海防博物館導覽圖](https://hk.waranddefence.museum/documents/PDF/1.-Visit/MCD_guidemap_final_zh_CN.pdf)及[鯉魚門公園](https://www.lcsd.gov.hk/tc/camp/p_lymp.html)。廟脊、街舖、接待大堂至堡壘的通道、帳篷頂、營房立面、泊船及站台位置按遊戲視距簡化。室內及軍事遺跡步道不作車路。
+- [香港電車東行](https://hktramways.com/images/googleMap/HK-tram-route-map-EB.pdf)及[西行](https://hktramways.com/images/googleMap/HK-tram-route-map-WB.pdf)。四條現有行車路徑在筲箕灣回環，經過西灣河車廠的正線不駛入車廠側線。沿用 36 號愛賢街的士站。驗收用 check_shau_kei_wan.cjs、check_island_trams.cjs 及 check_ho_man_tin_clearance.cjs --north-point。
 
 ## 2026-12-21 柴灣、柴灣坳及杏花邨
 
