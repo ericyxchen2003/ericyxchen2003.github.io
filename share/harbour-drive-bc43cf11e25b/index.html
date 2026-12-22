@@ -13,6 +13,22 @@ progress{appearance:none;width:100%;height:5px;border:0;border-radius:6px;overfl
 progress::-webkit-progress-bar{background:transparent}progress::-webkit-progress-value{background:#ffcc60}
 aside{display:flex;justify-content:space-between;gap:12px;color:#d6e5dd;margin-top:14px;font-size:15px}
 button{background:#ffcc60;color:#0c201f;font:bold 16px system-ui;border:0;border-radius:7px;padding:10px 20px;margin-top:20px}
+html,body{overflow:hidden;overscroll-behavior:none;height:100%;touch-action:none}
+canvas{touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#rotate{display:none}
+html.handheld canvas{
+  left:env(safe-area-inset-left,0px);top:env(safe-area-inset-top,0px);
+  width:calc(100% - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px));
+  height:calc(100% - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px))
+}
+@media (orientation:portrait){
+  .handheld #loader[hidden] ~ #rotate{display:grid;position:fixed;inset:0;place-content:center;text-align:center;justify-items:center;
+    background:radial-gradient(ellipse at 50% 95%,#23534c,transparent 78%),#0c201f}
+  #rotate svg{width:98px;color:#ffcc60}
+  #rotate strong{margin:24px 0 10px;font-size:25px}
+  #rotate span{color:#bdd4ca;font-size:15px;line-height:1.8}
+}
+@media (max-height:450px){section{width:min(76vw,440px)}h1{font-size:38px}p{font-size:15px;margin-bottom:24px}}
 </style>
 <canvas id="unity-canvas" tabindex="0" aria-label="香港的士模擬器"></canvas>
 <main id="loader"><section>
@@ -21,7 +37,11 @@ button{background:#ffcc60;color:#0c201f;font:bold 16px system-ui;border:0;border
 <progress max="1" value="0" aria-label="載入進度"></progress>
 <aside role="status"><span id="stage">正在啟動 Unity</span><span id="percent">0%</span></aside>
 <button id="retry" hidden>重新載入</button></section></main>
+<div id="rotate" role="status">
+<svg viewBox="0 0 96 80" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="26" width="78" height="44" rx="8"/><path d="M77 44v8M19 16Q41 -4 64 13M54 14l11 1-2-11"/></svg>
+<strong>請將手機橫放</strong><span>如畫面沒有轉動，請關閉直向鎖定<br>左手轉向 · 右手控制油門與煞車</span>
+</div>
 <script src="data/catalog.js"></script>
-<script src="Build/Web.loader.js"></script>
-<script src="client.js"></script>
+<script src="Build/Web.loader.js?v=mobile1"></script>
+<script src="client.js?v=mobile1"></script>
 </html>
