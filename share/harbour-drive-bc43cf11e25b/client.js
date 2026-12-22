@@ -4,6 +4,17 @@
   const charts=new Set(index.charts), masks=new Set(index.paint), blocks=new Map();
   const jobs=new Map(), pending=[], ready=new Set(), decoder=new TextDecoder();
   const loader=document.querySelector('#loader'), canvas=document.querySelector('canvas');
+  const mobile=/Android|iPhone|iPod|iPad/.test(navigator.userAgent)||
+    (navigator.maxTouchPoints>0&&(matchMedia('(pointer:coarse)').matches||navigator.platform==='MacIntel'));
+  if(mobile){
+    document.documentElement.classList.add('handheld');
+    // Keep gestures on the game surface even when browser chrome collapses.
+    for(const type of ['touchstart','touchmove','touchend']){
+      canvas.addEventListener(type,event=>{if(event.cancelable)event.preventDefault();},{passive:false});
+    }
+    canvas.addEventListener('contextmenu',event=>event.preventDefault());
+    canvas.addEventListener('gesturestart',event=>event.preventDefault(),{passive:false});
+  }
   let fs,active=0,failed=false;
   function status(msg,value) {
     if(failed)return;
@@ -50,7 +61,7 @@
       if(name.includes('..')||name.startsWith('/')||p+size>bytes.length)throw Error('Invalid asset '+name);
       const path=root+name;
       fs.mkdirTree(path.substring(0,path.lastIndexOf('/')));
-      fs.writeFile(path,bytes.subarray(p,p+size));p+=size;
+      fs.writeFile(path,bytes.subarray(p,p+size),{canOwn:true});p+=size;
     }
   }
   function group(n,FS) {
@@ -59,7 +70,11 @@
       for(const dir of ['Charts','Districts','Art'])fs.mkdirTree(root+dir);
       fs.writeFile(root+'cells.bin',new Uint8Array(Int32Array.from(Object.keys(index.cells),Number).buffer));
     }
-    if(n===3){loader.hidden=true;canvas.focus();return 1;}
+    if(n===3){
+      // The decoded road graph now lives in C#. Free the large transport copy.
+      if(fs.analyzePath(root+'network.bin').exists)fs.unlink(root+'network.bin');
+      loader.hidden=true;canvas.focus();return 1;
+    }
     const sea=n===1?cell(9999*65536+9999):1;
     if(ready.has(n))return sea;
     return poll('group'+n,async()=>{
@@ -120,7 +135,7 @@
       const bytes=await unpack('m/'+group),view=new DataView(bytes.buffer),block=new Map();
       for(let p=0;p<bytes.length;p+=4+size)block.set(view.getInt32(p,true),bytes.subarray(p+4,p+4+size));
       blocks.set(group,block);
-      if(blocks.size>8)blocks.delete(blocks.keys().next().value);
+      if(blocks.size>(mobile?5:8))blocks.delete(blocks.keys().next().value);
     });
     const block=blocks.get(group),tile=block?.get(x*65536+z);
     if(block){blocks.delete(group);blocks.set(group,block);}
@@ -149,7 +164,7 @@
     const link=document.createElement('a');link.href=url;link.download='map.js';link.click();
     setTimeout(()=>URL.revokeObjectURL(url),30000);
   }
-  window.HD={group,cell,chart,paint,motor,queued,mute,download,
+  window.HD={mobile,group,cell,chart,paint,motor,queued,mute,download,
     read(){try{return localStorage.getItem(saveKey);}catch(e){fail(e);return null;}},
     store(s){try{localStorage.setItem(saveKey,s);return 1;}catch(e){console.error(e);return 0;}}
   };
@@ -157,8 +172,8 @@
   canvas.addEventListener('webglcontextlost',()=>fail(Error('WebGL context lost')));
   if(!index||!window.DecompressionStream||!window.createUnityInstance)return fail(Error('Browser or loader unavailable'));
   createUnityInstance(canvas,{
-    dataUrl:'Build/Web.data.unityweb',frameworkUrl:'Build/Web.framework.js.unityweb',codeUrl:'Build/Web.wasm.unityweb',
+    dataUrl:'Build/Web.data.unityweb?v=mobile1',frameworkUrl:'Build/Web.framework.js.unityweb?v=mobile1',codeUrl:'Build/Web.wasm.unityweb?v=mobile1',
     streamingAssetsUrl:'StreamingAssets',companyName:'Harbour Drive',productName:'Harbour Drive',
-    productVersion:'1.0',devicePixelRatio:1,autoSyncPersistentDataPath:true
+    productVersion:'1.0',devicePixelRatio:mobile?Math.min(1.5,window.devicePixelRatio,1440/Math.max(screen.width,screen.height)):1,autoSyncPersistentDataPath:true
   },p=>status('正在啟動 Unity',p*.52)).catch(fail);
 })();
