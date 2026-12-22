@@ -2,7 +2,28 @@
 (function (global) {
   "use strict";
   const colours = ["#557a88", "#d2c8ae", "#f1efe0", "#31464e", "#738579", "#51667a"];
-  const count = 26;
+  // One shared fleet. The last column spreads night service over near,
+  // middle and far slots without changing the model of a moving vehicle.
+  const fleet = [
+    ['bus','kmb', 0], ['comfort',null,1], ['modely','#e6e8eb',10], ['sedan',null,2],
+    ['sedan',null,16], ['hybrid',null,18], ['sedan',null,14],
+    ['sedan',null,3], ['bus','citybus',21], ['mifa7',null,4], ['modely','#244888',5],
+    ['minibus','green',11], ['sedan',null,22], ['comfort',null,15], ['minibus','red',6],
+    ['modely','#20242b',17], ['bus','kmb',12], ['hybrid',null,7], ['sedan',null,13],
+    ['modely','#a31f33',8], ['sedan',null,20], ['mifa7',null,23], ['minibus','green',19],
+    ['modely','#8a929a',24], ['bus','kmb',25], ['comfort',null,9]
+  ];
+  // Game minutes, interpolated across midnight. Peak = the original 26.
+  const demand = [[0,13],[120,10],[300,10],[360,16],[450,26],[570,26],
+    [660,20],[900,20],[1020,26],[1170,26],[1260,19],[1380,14],[1440,13]];
+  function targetCount(minutes) {
+    if (!Number.isFinite(minutes)) return fleet.length;
+    const t = (minutes % 1440 + 1440) % 1440;
+    for (let i=1; i<demand.length; i++) {
+      const [end,b] = demand[i], [start,a] = demand[i-1];
+      if (t <= end) return Math.round(a+(b-a)*(t-start)/(end-start));
+    }
+  }
   const drawDistance = 380, recycleDistance = 470;
   const braking = 2.9; // comfortable deceleration in m/s²
   const key = p => p[0] + "/" + p[1];
@@ -78,7 +99,7 @@
     return hash >>> 0;
   }
 
-  function create(map, sim, signals) {
+  function create(map, sim, signals, minutes) {
     const rules = sim.rules, graph = roadGraph(map, rules), { edges, junctions } = graph;
     const vehicles = [], tracks = [];
     const tramService=map===global.HKMAP ? global.HKTrams?.create(sim,signals) : null;
@@ -140,7 +161,7 @@
       }
       return localEdges;
     }
-    const mode = { taxi: 1, bus: 2, sedan: 4 };
+    const mode = { taxi: 1, bus: 2, sedan: 4, minibus: 4 };
     function lane(edge, along, vehicle) {
       const index = Math.min(edge.laneCount - 1, Math.floor(vehicle.laneChoice * edge.laneCount));
       const side = edge.half - edge.laneWidth * (index + 0.5);
@@ -175,7 +196,7 @@
         const edge = track.edge, next = chooseNext(edge, vehicle, track.turnState);
         if (!next) { append(track, lane(edge, edge.len, vehicle)); track.atEnd = true; return; }
         const dot = Math.max(-1, Math.min(1, edge.dx * next.dx + edge.dz * next.dz));
-        const trim = (vehicle.kind === "bus" ? 10 : 6.8) * (0.26 + 0.74 * Math.sqrt((1 - dot) / 2));
+        const trim = (vehicle.kind === "bus" ? 10 : vehicle.kind === "minibus" ? 8.5 : 6.8) * (0.26 + 0.74 * Math.sqrt((1 - dot) / 2));
         const tail = Math.min(trim, edge.len * 0.38, edge.len - track.along);
         const head = Math.min(trim, next.len * 0.38);
         const nextTurn = rules.advance(track.turnState, next.token, mode[vehicle.kind]);
@@ -212,6 +233,7 @@
       for (const edge of nearbyEdges(player, far)) {
         if (!(masks[edge.id] & mode[vehicle.kind])) continue;
         if (edge.len < (vehicle.kind === "bus" ? 15 : 7) || (vehicle.kind === "bus" && edge.road.w < 7)) continue;
+        if (vehicle.kind === "minibus" && (edge.len < 10 || edge.road.w < 5.8)) continue;
         const mid = lane(edge, edge.len / 2, vehicle), radius = distance(mid, player);
         if (radius < near || radius > far) continue;
         sum += Math.min(edge.len, 75);
@@ -237,18 +259,19 @@
       return false;
     }
     const player = sim.state;
-    for (let i = 0; i < count; i++) {
-      const kind = i % 8 === 0 ? "bus" : i % 4 === 1 ? "taxi" : "sedan";
-      const vehicle = { id: i, kind, laneChoice: kind === "bus" ? 0.12 : random(), color: kind === "sedan" ? colours[i % colours.length] : undefined,
-        ...HKDriving.footprint(kind === "bus" ? "bus" : "sedan"),
-        cruiseFraction: kind === "bus" ? .90 + random() * .09 : .93 + random() * .07 };
-      if(kind==='bus')vehicle.operator=i%24===8?'citybus':'kmb';
+    let target = targetCount(minutes);
+    for (const [i, [model, variant, priority]] of fleet.entries()) {
+      const kind = ['comfort','hybrid','mifa7'].includes(model) ? 'taxi' : model === 'modely' ? 'sedan' : model;
+      const vehicle = { id:i, kind, model, priority, active:false, x:0, z:0, yaw:0, speed:0, layer:0,
+        laneChoice: kind === 'bus' ? .12 : random(), ...HKDriving.footprint(model),
+        cruiseFraction: kind === 'bus' ? .90 + random() * .09 : .93 + random() * .07 };
+      if (kind === 'sedan') vehicle.color = variant || colours[i % colours.length];
+      else if (variant) vehicle.operator = variant;
       const da = i < 7 ? [22, 94] : i < 16 ? [84, 204] : [160, 350];
-      // A restored game can start under open water with no surface roads.
-      // Keep the fixed render slots so the fleet can return after the exit.
-      if (player.layer < 0) {
-        vehicles.push(Object.assign(vehicle,{active:false,x:0,z:0,yaw:0,speed:0,layer:0}));
-      } else if (spawn(vehicle, player, ...da) || spawn(vehicle, player, 15, 500)) vehicles.push(vehicle);
+      if (!(player.layer < 0) && priority < target) {
+        if (!spawn(vehicle, player, ...da)) spawn(vehicle, player, 15, 500);
+      }
+      vehicles.push(vehicle);
     }
     const allVehicles=vehicles.concat(trams);
     sim.setTraffic(allVehicles);
@@ -274,10 +297,10 @@
     }
     function collide(p, vehicle, player, margin = 0) {
       const level=p.edge.road.l;
-      const body={layer:level,x:p.x,z:p.z,yaw:p.yaw,kind:vehicle.kind,halfLength:vehicle.halfLength+margin,halfWidth:vehicle.halfWidth};
+      const body={layer:level,x:p.x,z:p.z,yaw:p.yaw,kind:vehicle.kind,height:vehicle.height,halfLength:vehicle.halfLength+margin,halfWidth:vehicle.halfWidth};
       if(sim.trafficOverlap(player.x,player.z,player.yaw,player.layer||0,body))return true;
       return allVehicles.some(other => other !== vehicle && sim.trafficOverlap(p.x,p.z,p.yaw,level,other,
-        vehicle.halfLength+margin,vehicle.halfWidth,vehicle.kind==='bus'?4.45:1.75));
+        vehicle.halfLength+margin,vehicle.halfWidth,vehicle.height));
     }
     function tryLaneChange(v, track, player) {
       // Scan early enough to move one lane before a stationary queue.
@@ -395,7 +418,7 @@
         const pose = sample(track, Math.min(m, exit));
         if (!pose) break;
         path.push({ at: Math.min(m, exit), x: pose.x, z: pose.z, yaw: pose.yaw, layer: pose.edge.road.l,
-          kind: v.kind, halfLength: v.halfLength + junctionPadding, halfWidth: v.halfWidth + .12 });
+          kind: v.kind, height: v.height, halfLength: v.halfLength + junctionPadding, halfWidth: v.halfWidth + .12 });
         x0 = Math.min(x0, pose.x); x1 = Math.max(x1, pose.x);
         z0 = Math.min(z0, pose.z); z1 = Math.max(z1, pose.z);
       }
@@ -403,7 +426,7 @@
       return { first, entry, exit, path, x0: x0 - pad, x1: x1 + pad, z0: z0 - pad, z1: z1 + pad };
     }
     function bodyOverlap(a, b, halfLength = a.halfLength) {
-      return sim.trafficOverlap(a.x, a.z, a.yaw, a.layer, b, halfLength, a.halfWidth, a.kind === 'bus' ? 4.45 : 1.75);
+      return sim.trafficOverlap(a.x, a.z, a.yaw, a.layer, b, halfLength, a.halfWidth, a.height);
     }
     function conflicts(a, b) {
       if (a.x0 > b.x1 || b.x0 > a.x1 || a.z0 > b.z1 || b.z0 > a.z1) return false;
@@ -474,7 +497,8 @@
       return radius > recycleDistance ||
         (radius > keep && tracks[v.id].stopped > 19 && v.waitingForSignal == null);
     }
-    function step(dt, player = sim.state) {
+    function step(dt, player = sim.state, gameMinutes) {
+      if (gameMinutes !== undefined) target = targetCount(gameMinutes);
       dt = Math.min(0.15, Math.max(0, dt));
       if (!dt) return;
       const teleport = Math.hypot(player.x - lastX, player.z - lastZ) > 35;
@@ -491,24 +515,28 @@
       // A long crossing can leave the entire pool on the opposite shore.
       // After emerging, refill beyond sight one slot at a time.
       if (underground) { exitIndex = 0; exitTimer = 0; }
-      else if (teleport) exitIndex = vehicles.length;
       const emerging = !underground && exitIndex < vehicles.length;
-      if (emerging) exitTimer -= dt;
+      exitTimer -= dt;
+      // Recycle at most one slot per interval, even if time skips a shift.
+      // Teleports on the surface rebuild the scene, never the portal queue.
+      const reset = teleport && !underground && !emerging;
       for (const v of vehicles) {
-        if (teleport && underground && v.active && distance(v, player) < 12) v.active = false;
-        if (!underground && teleport) {
-          const radius = distance(v, player);
-          if (!v.active || radius > 175 || radius < 12) spawn(v, player, v.id < 7 ? 22 : 90, v.id < 7 ? 100 : 330);
-        } else if (emerging) {
-          if (exitTimer <= 0 && vehicles[exitIndex] === v) {
-            exitIndex++;
-            if (!v.active || canRecycle(v, distance(v, player), drawDistance)) {
-              spawn(v, player, drawDistance + 12, recycleDistance - 12, true);
-              exitTimer = .24;
-            }
+        const radius = distance(v, player);
+        const wanted = v.priority < target;
+        if (emerging && exitTimer <= 0 && vehicles[exitIndex] === v) {
+          exitIndex++;
+          if (wanted && (!v.active || canRecycle(v, radius, drawDistance))) {
+            spawn(v, player, drawDistance + 12, recycleDistance - 12, true);
+            exitTimer = .24;
           }
-        } else if (recycle && !underground && (!v.active || canRecycle(v, distance(v, player), 130))) {
-          spawn(v, player, 145, 320, true);
+        }
+        if (teleport && radius < 12) v.active = false;
+        if (!wanted) {
+          if (!underground && (reset || radius > drawDistance)) v.active = false;
+        } else if (reset) {
+          if (!v.active || radius > 175) spawn(v, player, v.id < 7 ? 22 : 90, v.id < 7 ? 100 : 330);
+        } else if (recycle && !underground && !emerging && exitTimer <= 0 && (!v.active || canRecycle(v, radius, 130))) {
+          if (spawn(v, player, drawDistance + 12, recycleDistance - 12, true)) exitTimer = .24;
         }
         if (!v.active) continue;
         let track = tracks[v.id];
@@ -526,7 +554,8 @@
           // needs the same cornering speed whichever road it connects to.
           if (bend > .01) desired = Math.min(desired, Math.sqrt(2.4 * bendDistance / bend));
         }
-        const gap = 2.0 + speed * 0.35;
+        // Leave room to reverse after a stop in a bore.
+        const gap = (v.layer < 0 ? 6 : 2) + speed * 0.35;
         const lookahead = Math.max(9, gap + speed * speed / 6);
         for (let ahead = 1; ahead <= lookahead + 2.5; ahead += 2.5) {
           const p = sample(track, ahead);
@@ -568,7 +597,7 @@
     }
     return { vehicles:allVehicles, step };
   }
-  global.HKTraffic = { create, drawDistance, signature, bake(map, sim) {
+  global.HKTraffic = { create, drawDistance, targetCount, signature, bake(map, sim) {
     return { signature: signature(map), modes: compileAccess(roadGraph(map, sim.rules), sim.rules) };
   } };
 })(typeof window === "object" ? window : globalThis);

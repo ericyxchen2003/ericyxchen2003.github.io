@@ -83,6 +83,13 @@ window.HKCartography=(()=>{
       entries.push({...p,key:p.id,kind:'taxi',destination:p,alias:[p.alias,region,nearby,p.crossHarbour?'过海的士站 過海站 过海站':'','出租车站 的士站 taxi rank'].join(' '),priority:34});
     }
     const sights=[...(window.HKKowloonSevenGuide?.sights||[]),...(window.HKKowloonElevenGuide?.sights||[]),...(window.HKStonecuttersGuide?.sights||[])];
+    const shelter=window.HKKennedyTown?.skwShelter||[];
+    if(shelter.length){
+      const gate=entries.find(e=>e.key==='skw-prom');
+      sights.push({key:'skw-shelter',name:'筲箕灣避風塘',en:'Shau Kei Wan Typhoon Shelter',
+        alias:'筲箕湾避风塘 愛秩序灣 防波堤 爱秩序湾',kind:'sight',priority:56,x:6100,z:1297,
+        destination:gate?.destination,street:gate?.name});
+    }
     if(window.HKKennedyTownSites?.race)sights.push({key:'jl-summit',scenicOnly:true,priority:65,kind:'island',name:'渣甸山觀景台',en:"Jardine's Lookout · Summit",alias:'渣甸山观景台 港島徑第五段 衛奕信徑第二段 行山',x:2920,z:3283,notice:'山頂步道 · 車輛止步'});
     if(window.HKKennedyTownSites?.reservoir)sights.push(
       {key:'wx-summit',scenicOnly:true,priority:65,kind:'island',name:'金馬倫山山頂',en:'Mount Cameron · Summit',alias:'金马伦山山顶 山峰',x:527,z:3720,notice:'山頂山徑 · 車輛止步'},
@@ -183,6 +190,8 @@ window.HKCartography=(()=>{
       return overview=[...cells.values()];
     }
     const areas=(rows)=>rows.map(p=>({box:extent(p.p),path:geometry(p.p,p.holes,true),kind:p.kind}));
+    const breakwaters=areas(shelter);
+    const crests=areas(shelter.map(arm=>({p:arm.crest})));
     const land=areas(map.land),parks=areas(map.parks),piers=areas(map.piers),plazas=areas((map.plazas||[]).filter(p=>p.p?.length));
     const rings=window.HKKennedyTownSites?.race;
     if(rings)parks.push(...areas([{p:rings[0],holes:[rings[1]],kind:'wood'},...HKKennedyTownSites.bayCourts.filter(f=>f.p[0][1]>2200)]));
@@ -200,6 +209,13 @@ window.HKCartography=(()=>{
       const bounds=map.bounds;c.fillStyle='#aed9e7';c.fillRect(bounds[0],bounds[1],bounds[2]-bounds[0],bounds[3]-bounds[1]);
       c.lineJoin=c.lineCap='round';
       for(const p of land)if(visible(p.box,box)){c.strokeStyle='#a2ccd8';c.lineWidth=3/k;c.stroke(p.path);c.fillStyle=p.kind==='wood'?washes.wood:'#f3f2ed';c.fill(p.path,'evenodd');}
+      for(const p of breakwaters)if(visible(p.box,box)){
+        c.strokeStyle='#8fb5b5';c.lineWidth=1.5/k;c.stroke(p.path);
+        c.fillStyle='#c5d2bd';c.fill(p.path);
+      }
+      if(k>.32)for(const p of crests)if(visible(p.box,box)){
+        c.fillStyle='#f4f0de';c.fill(p.path);
+      }
       for(const p of piers)if(visible(p.box,box)){c.fillStyle='#e2dfd4';c.fill(p.path,'evenodd');}
       for(const p of plazas)if(visible(p.box,box)){c.fillStyle='#ede6dc';c.fill(p.path,'evenodd');}
       for(const p of parks)if(visible(p.box,box)){c.fillStyle=washes[p.kind]||'#c9dfc0';c.fill(p.path,'evenodd');}

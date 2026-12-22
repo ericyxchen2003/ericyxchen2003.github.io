@@ -4,10 +4,10 @@
   async function boot(){
     const wallet=await HKWallet.open();
     const map=window.HKMAP,height=HKWorld.groundSampler(map.terrain),sim=HKDriving.create(map,height);
-    const service=HKTaxiService.create(map,sim),taxi=service.state;
+    const service=HKTaxiService.create(map,sim,Math.random,point=>districtAt(point)[0]),taxi=service.state;
     sim.state.taxi=taxi;sim.state.vehicle=wallet.vehicle;sim.taxiStands=service.stands;sim.tollPoints=service.tollPoints;
     const dayClock=HKDayCycle.createClock();
-    const hired=()=>taxi.phase==='hired';
+    const hired=()=>taxi.phase==='hired'||taxi.phase==='pickup'||!!service.platform.queued;
     const signals=HKSignals.create(map);
     let world, preparing;
     const game=$('game'),menu=$('titleMenu'),loading=$('loading');
@@ -31,37 +31,17 @@
       syncOrientation();
       if(active)world?.resize();
     }
-    const film=$('menuFilm'),motionButton=$('menuMotion'),reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
-    let motionOverride=null;
-    function syncMenuFilm(){
-      const enabled=motionOverride??(!reducedMotion.matches&&!HKScenery.compact);
-      const label=enabled?'暫停背景動畫':'播放背景動畫';
-      motionButton.title=label;motionButton.setAttribute('aria-label',label);
-      motionButton.querySelector('use').setAttribute('href',enabled?'#i-pause':'#i-play');
-      if(menu.hidden||menu.inert||document.hidden||!enabled){
-        film.pause();
-        // Keep the packed movie available for the menu, release decoded
-        // frames and the media pipeline before building the driving scene.
-        if((menu.hidden||panel==='map')&&film.hasAttribute('src')){
-          film.classList.remove('ready');film.removeAttribute('src');film.load();
-        }
-        return;
-      }
-      if(!film.hasAttribute('src'))film.src=HKScenery.url(film.dataset.src,'video/mp4',film.dataset.src);
-      film.play().catch(error=>{
-        if(error.name==='NotAllowedError'){motionOverride=false;syncMenuFilm();}
-      });
-    }
-    film.addEventListener('playing',()=>film.classList.add('ready'));
-    film.addEventListener('error',()=>{film.classList.remove('ready');motionButton.hidden=true;});
-    motionButton.onclick=()=>{motionOverride=!(motionOverride??(!reducedMotion.matches&&!HKScenery.compact));syncMenuFilm();};
-    reducedMotion.addEventListener('change',()=>{motionOverride=null;syncMenuFilm();});
-    document.addEventListener('visibilitychange',syncMenuFilm);
+    const syncMenuFilm=HKTitleScenes.create(menu,wallet);
     let started=false,frameId=0,prev=0;
     let dragId=null,dragX=0,dragLook=0;
     const keys={},touch={},held=()=>({throttle:keys.KeyW||keys.ArrowUp||touch.throttle,brake:keys.KeyS||keys.ArrowDown||touch.brake,left:keys.KeyA||keys.ArrowLeft||touch.left,right:keys.KeyD||keys.ArrowRight||touch.right,handbrake:keys.Space});
     let panel='',toastTimer=0,lastCollision=0,arrived=false,uiTimer=0,districtMap=null,lastFocus=null,blockedFrames=0;
     syncOrientation();
+    const driverPhone=HKDriverPhone.create(service,dayClock,clearInputs,toast,()=>{
+      setGuideStand(null);arrived=false;hud();
+      const next=service.platform.queued;
+      toast(next?'已預接 · 送達後前往'+next.from.name+'接客':'已接單 · 前往'+taxi.target.name+'接客');
+    },(time,status,mark,online)=>world?.setPhoneDisplay(time,status,mark,online));
     function showPixels(){
       if(panel!=='graphics')return;
       const canvas=$('world');
@@ -195,14 +175,16 @@
       sim.state.vehicle=wallet.vehicle;
       world?.setVehicle(wallet.vehicle.id);
     }
-    function settled(result,fare=0,fareFine=0,redLightFine=0,tunnel='隧道'){
+    function settled(result,fare=0,fareFine=0,redLightFine=0,tunnel='隧道',nextStop){
       if(!hired()&&sim.state.vehicle.id!==wallet.vehicle.id)applyVehicle();
       if(result.record.minute>dayClock.totalMinutes)dayClock.startAt(result.record.minute);
       showWallet();
       const messages=[];
       if(fare){
         HKSound.payment();
-        messages.push('車資入帳 +'+HKWallet.format(fare),'可在地圖上免費傳送至最近的的士站。');
+        messages.push('車資入帳 +'+HKWallet.format(fare));
+        if(nextStop)messages.push('下一單 · 前往'+nextStop+'接客');
+        else messages.push('可在地圖上免費傳送至最近的的士站。');
       }
       if(result.transferCents)messages.push('已扣傳送費 '+HKWallet.format(result.transferCents));
       if(result.tollCents)messages.push('易通行 · '+tunnel+'已扣 '+HKWallet.format(result.tollCents));
@@ -215,9 +197,9 @@
       if(!started||confirmClear.disabled)return;
       const minute=dayClock.totalMinutes;
       savedMinute=Math.floor(minute);
-      const tunnel=service.tollName;
+      const tunnel=service.tollName,nextStop=service.platform.queued?.from.name;
       wallet.settle(minute,fare,fareFine+redLightFine,{checkpointStandId,tollCents}).then(result=>{
-        if(!handleExternalReset(result))settled(result,fare,fareFine,redLightFine,tunnel);
+        if(!handleExternalReset(result))settled(result,fare,fareFine,redLightFine,tunnel,nextStop);
       });
     }
     const restDialog=$('restDialog');
@@ -273,16 +255,16 @@
       return result.resetElsewhere;
     }
     function resetToMenu(message){
-      started=false;savedMinute=null;
+      driverPhone.close();started=false;savedMinute=null;
       dayClock.startAt(HKDayCycle.defaultStart);
-      service.clear();service.setExploring(false);setGuideStand(null);sim.reset();arrived=false;
+      service.clear();service.setExploring(false);service.platform.setOnline(false);setGuideStand(null);sim.reset();arrived=false;
       applyVehicle();
       restDialog.close();clearDialog.close();loading.hidden=true;
       showWallet();showMenu();$('saveNotice').textContent=message;
     }
     $('clearSave').onclick=()=>{
       $('saveNotice').textContent='';$('clearSaveError').hidden=true;
-      clearDialog.showModal();cancelClear.focus();
+      clearDialog.showModal();syncMenuFilm();cancelClear.focus();
     };
     cancelClear.onclick=()=>clearDialog.close();
     clearDialog.oncancel=event=>{if(confirmClear.disabled)event.preventDefault();};
@@ -311,6 +293,7 @@
       if(document.hidden)openPause();
     }
     function showPanel(name,kicker,title){
+      driverPhone.close();
       districtMap?.close();$('overlay').dataset.panel=name;clearInputs();if(!panel)lastFocus=document.activeElement;panel=name;menu.inert=true;$('panelKicker').textContent=kicker;$('panelTitle').textContent=title;$('overlay').hidden=false;$('panelBody').replaceChildren();$('closePanel').focus({preventScroll:true});
       $('closePanel').setAttribute('aria-label',name==='map'&&!started?'返回主選單':'關閉');syncMenuFilm();
     }
@@ -345,7 +328,7 @@
         toggle.setAttribute('aria-checked',String(taxi.exploring));
         note.textContent=hired()?'載客中，送達後才可開啟。':
           (taxi.phase==='waiting'?'開啟後會取消候客。\n':'')+
-          '不接單、免罰款，可穿過路旁設施。\n車租、隧道費及傳送費照常收取。';
+          'Harbour Go 停用，退出後需重新上線。\n不接單、免罰款，可穿過路旁設施。\n車租、隧道費及傳送費照常收取。';
       }
       showMode();
       const guide=addButton('駕駛操作指南','subbtn',openHelp,actions);
@@ -380,18 +363,18 @@
         const file='garage-'+vehicle.id+'.webp';portrait.src=HKScenery.url(file,'image/webp',file);
         const make=vehicle.make??'Toyota';
         find('.garage-showroom header span').textContent=make;
-        portrait.alt=make+' '+vehicle.name+' 市區的士';
+        portrait.alt=make+' '+vehicle.name+(vehicle.platformOnly?' 私家車':' 市區的士');
         find('.garage-rent').textContent='HK$'+vehicle.dailyRent/100;
         const fee=HKTaxiService.luggageRate/100;
         find('.garage-luggage').textContent=vehicle.luggageChance?'HK$'+fee+'／件':'無附加費';
-        find('.garage-terms').textContent=vehicle.compareOfferChance?'較容易接到長程高車資訂單。每程最多可接載兩件收費行李，每件 HK$'+fee+'。':vehicle.luggageChance?'可在的士站接載攜帶大件行李的乘客，每件行李可額外收取 HK$'+fee+'。':'在的士站候客，按跳錶車資結算。';
+        find('.garage-terms').textContent=vehicle.platformOnly?'打開手機上線接單，不設站內候客。四個乘客座位，最多兩件收費行李，每件 HK$'+fee+'。':vehicle.compareOfferChance?'較容易接到長程高車資訂單。每程最多可接載兩件收費行李，每件 HK$'+fee+'。':vehicle.luggageChance?'可在的士站接載攜帶大件行李的乘客，每件行李可額外收取 HK$'+fee+'。':'在的士站候客，按跳錶車資結算。';
         const active=vehicle.id===sim.state.vehicle.id;
         const dayLocked=!wallet.canSwitch(dayClock.totalMinutes);
         confirm.disabled=hired()||active||Boolean(rank&&dayLocked);
         if(hired())confirm.textContent='載客中，暫不能換車';
         else if(active)confirm.textContent='使用中';
         else if(!rank)confirm.textContent='前往的士站換車';
-        else confirm.textContent=dayLocked?'下個早上 6 時可換車':'使用這輛的士';
+        else confirm.textContent=dayLocked?'下個早上 6 時可換車':vehicle.platformOnly?'使用這輛私家車':'使用這輛的士';
       }
       for(const vehicle of HKWallet.vehicles){
         const button=addButton('','garage-option',()=>preview(vehicle),options);
@@ -410,7 +393,7 @@
           if(handleExternalReset(result))return;
           applyVehicle();settled(result);blockedFrames=0;
           if(result.switchBlocked){preview(selected);return;}
-          if(taxi.phase==='waiting')service.clear();
+          if(taxi.phase==='waiting'||service.platform.online)service.clear();
           guideVehicle=null;
           if(garageFromPause)openPause();
           else{closePanel();hud();toast('已換用 '+sim.state.vehicle.name);}
@@ -478,12 +461,14 @@
       let title='',detail='',metric='',estimate='';
       if(receipt){
         title='已送達'+taxi.target.name;metric=HKWallet.format(taxi.totalFare);
-        detail=taxi.fine?'超出參考價上限 · 罰款 '+HKWallet.format(taxi.fine):'乘客已下車 · 行程完成';
+        detail=taxi.order?'Harbour Go · 實收入帳':taxi.fine?'超出參考價上限 · 罰款 '+HKWallet.format(taxi.fine):'乘客已下車 · 行程完成';
       }else if(hired()){
-        title='送乘客前往'+taxi.target.name;
+        const pickup=taxi.phase==='pickup';
+        title=(pickup?'接客 · ':'送乘客前往')+taxi.target.name;
         const near=service.nearDrop(),matching=r?.target===taxi.target;
         metric=matching?'餘下 '+metres(r.remaining):near?'已到達下客位':'';
-        detail=near?'請靠邊停定，讓乘客下車。':matching&&r.arrived?'請駛入綠色下客位。':turnAdvice(r)||'正在重新規劃行車路線…';
+        const action=pickup?'上':'下';
+        detail=near?'請靠邊停定，讓乘客'+action+'車。':matching&&r.arrived?'請駛入綠色'+action+'客位。':turnAdvice(r)||'正在重新規劃行車路線…';
       }else if(stand){
         if(inBay){
           title=waiting?'在'+stand.name+'候客':stand.name;
@@ -492,11 +477,13 @@
             detail='請保持停車，等候乘客上車。';
           }else if(!parked)detail='請在 TAXI 候客位停定。';
           else if(guideVehicle&&stand===guideStand)detail='選「換車」以使用 '+guideVehicle.name+'。';
+          else if(sim.state.vehicle.platformOnly)detail=taxi.exploring?'探索中 · Harbour Go 已停用。':service.platform.online?'Harbour Go 在線 · 可打開手機挑單。':'Model Y · 打開手機登入 Harbour Go 接單。';
           else if(taxi.exploring)detail='探索中 · 在暫停選單關閉探索模式即可候客。';
+          else if(service.platform.online)detail='Harbour Go 在線 · 打開手機挑單，離線後可在本站候客。';
           else if(!service.openForHire(stand,dayClock.minutes))detail=stand.id==='rank-83'?
             '本站每日 07:00–10:00、16:00–19:00 候客，其他時間可到銅鑼灣道站。':'過海站每日 12:00 至翌日 06:00 候客，可到附近時代廣場站接單。';
         }else{
-          title='前往'+stand.name+(guideVehicle?'換車':taxi.exploring?'':'載客或休息');
+          title='前往'+stand.name+(guideVehicle?'換車':taxi.exploring||sim.state.vehicle.platformOnly?'':'載客或休息');
           const matching=r?.target===stand;
           if(matching){
             // The navigation line ends at the street centre. In the final
@@ -513,9 +500,13 @@
       }
       if(hired()||receipt){
         const fees=[];
-        if(receipt&&(taxi.luggage||taxi.tunnelFee))fees.push('跳錶 '+HKWallet.format(taxi.fare));
+        if(taxi.order){
+          const o=taxi.order;
+          if(receipt)fees.push('一口價 '+HKWallet.format(o.fare),'平台 15% −'+HKWallet.format(o.commission));
+          else fees.push('Harbour Go '+o.rate.toFixed(2)+'×','扣佣後 '+HKWallet.format(o.net));
+        }else if(receipt&&(taxi.luggage||taxi.tunnelFee))fees.push('跳錶 '+HKWallet.format(taxi.fare));
         if(taxi.luggage)fees.push('行李 '+taxi.luggage+' 件 +'+HKWallet.format(taxi.luggageFee));
-        if(taxi.tunnelFee||(!receipt&&taxi.oppositeShore)){
+        if(taxi.phase!=='pickup'&&(taxi.tunnelFee||(!receipt&&taxi.oppositeShore))){
           const expected=taxi.tunnelFee===0;
           const tunnel=expected?(HKTaxiService.crossingName(r)||'隧道'):taxi.tunnelName;
           fees.push((expected?'預計':'')+tunnel+'費'+' '+HKWallet.format(expected?HKTaxiService.harbourToll:taxi.tunnelFee));
@@ -530,7 +521,7 @@
       }
       $('rankActions').hidden=!parked;
       const waitBtn=$('waitBtn');
-      if(waitBtn.hidden!==taxi.exploring)waitBtn.hidden=taxi.exploring;
+      waitBtn.hidden=taxi.exploring||service.platform.online||!!sim.state.vehicle.platformOnly;
       const disabled=taxi.exploring||!service.openForHire(parked,dayClock.minutes);
       if(waitBtn.disabled!==disabled)waitBtn.disabled=disabled;
       if(waitBtn.getAttribute('aria-pressed')!==String(waiting)){
@@ -675,6 +666,7 @@
         return;
       }
       if(panel==='map'&&e.target instanceof HTMLInputElement&&e.code!=='Escape')return;
+      if(!panel&&driverPhone.key(e))return;
       if(e.target===headlightSelect&&['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Enter','Home','End'].includes(e.code))return;
       if(e.code==='Space'&&e.target.closest?.('#rankGuide button'))return;
       if(!panel&&driveKeys.includes(e.code)){e.preventDefault();keys[e.code]=true;return;}
@@ -730,6 +722,15 @@
       clearInputs();world.resetCamera();arrived=false;edgeReturn.hidden=true;
       toast('已返回東區走廊西行線');
     };
+    function districtAt(s){
+      const inTaiKokTsui=window.HKTaiKokTsui && window.HKTaiGuide?.contains(s.x,s.z);
+      const cultural=window.HKWestKowloon&&s.x< -810&&s.z> -747;
+      const westKowloon=window.HKWestKowloon&&s.x< -365&&s.z< -680&&s.z> -1600;
+      return s.layer===-13?['東區海底隧道（東隧）','EASTERN HARBOUR CROSSING']:
+        s.layer===-5?['海底隧道（紅隧）','CROSS-HARBOUR TUNNEL']:
+        s.layer===-12?['中環及灣仔繞道','CENTRAL–WAN CHAI BYPASS']:
+        s.layer===-7?['西區海底隧道','WESTERN HARBOUR CROSSING']:window.HKWTSEightGuide?.districtAt(s.x,s.z)??window.HKKowloonSevenGuide?.districtAt(s.x,s.z)??window.HKKowloonElevenGuide?.districtAt(s.x,s.z)??window.HKSSPSixGuide?.districtAt(s.x,s.z)??window.HKKennedyTownGuide?.districtAt(s.x,s.z)??window.HKFourShunGuide?.districtAt(s.x,s.z)??window.HKYauTongGuide?.districtAt(s.x,s.z)??window.HKLamTinGuide?.districtAt(s.x,s.z)??window.HKSauMauPingGuide?.districtAt(s.x,s.z)??window.HKKwunTongGuide?.districtAt(s.x,s.z)??window.HKNgauTauKokGuide?.districtAt(s.x,s.z)??window.HKJordanValleyGuide?.districtAt(s.x,s.z)??window.HKKowloonBayGuide?.districtAt(s.x,s.z)??window.HKNgauChiWanGuide?.districtAt(s.x,s.z)??window.HKTszWanShanGuide?.districtAt(s.x,s.z)??window.HKDiamondHillGuide?.districtAt(s.x,s.z)??window.HKSanPoKongGuide?.districtAt(s.x,s.z)??window.HKWongTaiSinGuide?.districtAt(s.x,s.z)??window.HKLokFuGuide?.districtAt(s.x,s.z)??window.HKStonecuttersGuide?.districtAt(s.x,s.z)??window.HKLaiChiKokGuide?.districtAt(s.x,s.z)??window.HKCheungShaWanGuide?.districtAt(s.x,s.z)??window.HKShekKipMeiGuide?.districtAt(s.x,s.z)??window.HKShamShuiPoGuide?.districtAt(s.x,s.z)??window.HKKaiTakGuide?.districtAt(s.x,s.z)??window.HKKowloonTongGuide?.districtAt(s.x,s.z)??window.HKKowloonCityGuide?.districtAt(s.x,s.z)??window.HKYTMGuide?.districtAt(s.x,s.z)??window.HKHoManTinGuide?.districtAt(s.x,s.z)??window.HKToKwaWanGuide?.districtAt(s.x,s.z)??(window.HKTsimGuide?.east(s.x,s.z)?['尖沙咀東','TSIM SHA TSUI EAST']:window.HKHungGuide?.districtAt(s.x,s.z))??(cultural?['西九文化區','WEST KOWLOON CULTURAL DISTRICT']:westKowloon?['西九龍','WEST KOWLOON']:inTaiKokTsui?['大角咀','TAI KOK TSUI']:window.HKYauGuide?.contains(s.x,s.z)?['油麻地','YAU MA TEI']:window.HKJordanGuide?.contains(s.x,s.z)?['佐敦','JORDAN']:s.z>-955?['尖沙咀','TSIM SHA TSUI']:s.z>-1490?['佐敦','JORDAN']:s.z>-2140?['油麻地','YAU MA TEI']:!window.HKMKGuide.prince(s.x,s.z)?['旺角','MONG KOK']:['太子','PRINCE EDWARD']);
+    }
     function hud(){
       const time=HKDayCycle.format(dayClock.minutes);
       if($('gameTime').textContent!==time)$('gameTime').textContent=time;
@@ -742,19 +743,14 @@
       if(edgeReturn.hidden===atEdge)edgeReturn.hidden=!atEdge;
       if(atEdge){
         edgeReturn.disabled=Math.abs(s.speed)>.1;
-        hudText(edgeReturn,edgeReturn.disabled?'前方為太古城地圖邊界 · 停車可返回西行線':'太古城地圖邊界 · 返回西行線');
+        hudText(edgeReturn,edgeReturn.disabled?'前方為西灣河地圖邊界 · 停車可返回西行線':'西灣河地圖邊界 · 返回西行線');
       }
       hudText($('speed'),v);hudText($('gear'),s.gear);
+      driverPhone.update(time,!!panel);
       hudText($('streetName'),s.roadName);hudText($('streetEn'),s.roadEn);
       hudText($('odo').firstChild,(s.odometer/1000).toFixed(2)+' ');
       bars.forEach((el,i)=>el.classList.toggle('on',i<Math.ceil(v/120*bars.length)));
-      const inTaiKokTsui=window.HKTaiKokTsui && window.HKTaiGuide?.contains(s.x,s.z);
-      const cultural=window.HKWestKowloon&&s.x< -810&&s.z> -747;
-      const westKowloon=window.HKWestKowloon&&s.x< -365&&s.z< -680&&s.z> -1600;
-      const district=s.layer===-13?['東區海底隧道（東隧）','EASTERN HARBOUR CROSSING']:
-        s.layer===-5?['海底隧道（紅隧）','CROSS-HARBOUR TUNNEL']:
-        s.layer===-12?['中環及灣仔繞道','CENTRAL–WAN CHAI BYPASS']:
-        s.layer===-7?['西區海底隧道','WESTERN HARBOUR CROSSING']:window.HKWTSEightGuide?.districtAt(s.x,s.z)??window.HKKowloonSevenGuide?.districtAt(s.x,s.z)??window.HKKowloonElevenGuide?.districtAt(s.x,s.z)??window.HKSSPSixGuide?.districtAt(s.x,s.z)??window.HKKennedyTownGuide?.districtAt(s.x,s.z)??window.HKFourShunGuide?.districtAt(s.x,s.z)??window.HKYauTongGuide?.districtAt(s.x,s.z)??window.HKLamTinGuide?.districtAt(s.x,s.z)??window.HKSauMauPingGuide?.districtAt(s.x,s.z)??window.HKKwunTongGuide?.districtAt(s.x,s.z)??window.HKNgauTauKokGuide?.districtAt(s.x,s.z)??window.HKJordanValleyGuide?.districtAt(s.x,s.z)??window.HKKowloonBayGuide?.districtAt(s.x,s.z)??window.HKNgauChiWanGuide?.districtAt(s.x,s.z)??window.HKTszWanShanGuide?.districtAt(s.x,s.z)??window.HKDiamondHillGuide?.districtAt(s.x,s.z)??window.HKSanPoKongGuide?.districtAt(s.x,s.z)??window.HKWongTaiSinGuide?.districtAt(s.x,s.z)??window.HKLokFuGuide?.districtAt(s.x,s.z)??window.HKStonecuttersGuide?.districtAt(s.x,s.z)??window.HKLaiChiKokGuide?.districtAt(s.x,s.z)??window.HKCheungShaWanGuide?.districtAt(s.x,s.z)??window.HKShekKipMeiGuide?.districtAt(s.x,s.z)??window.HKShamShuiPoGuide?.districtAt(s.x,s.z)??window.HKKaiTakGuide?.districtAt(s.x,s.z)??window.HKKowloonTongGuide?.districtAt(s.x,s.z)??window.HKKowloonCityGuide?.districtAt(s.x,s.z)??window.HKYTMGuide?.districtAt(s.x,s.z)??window.HKHoManTinGuide?.districtAt(s.x,s.z)??window.HKToKwaWanGuide?.districtAt(s.x,s.z)??(window.HKTsimGuide?.east(s.x,s.z)?['尖沙咀東','TSIM SHA TSUI EAST']:window.HKHungGuide?.districtAt(s.x,s.z))??(cultural?['西九文化區','WEST KOWLOON CULTURAL DISTRICT']:westKowloon?['西九龍','WEST KOWLOON']:inTaiKokTsui?['大角咀','TAI KOK TSUI']:window.HKYauGuide?.contains(s.x,s.z)?['油麻地','YAU MA TEI']:window.HKJordanGuide?.contains(s.x,s.z)?['佐敦','JORDAN']:s.z>-955?['尖沙咀','TSIM SHA TSUI']:s.z>-1490?['佐敦','JORDAN']:s.z>-2140?['油麻地','YAU MA TEI']:!window.HKMKGuide.prince(s.x,s.z)?['旺角','MONG KOK']:['太子','PRINCE EDWARD']);
+      const district=districtAt(s);
       hudText(districtName,district[0]);hudText(districtEn,district[1]);
       const signal=world.currentSignal;
       $('signalHUD').hidden=!signal;
@@ -766,15 +762,16 @@
         hudText($('signalAdvice'),text[signal.phase]);
         hudText($('signalMetres'),Math.max(0,Math.round(signal.distance)));
       }
-      const waiting=taxi.phase==='waiting',receipt=taxi.phase==='receipt',money=HKWallet.format(receipt?taxi.totalFare:taxi.fare);
+      const waiting=taxi.phase==='waiting',receipt=taxi.phase==='receipt',money=HKWallet.format(receipt?taxi.totalFare:taxi.order?.fare??taxi.fare);
       updateTask();
-      hudText($('taxiBadge'),taxi.exploring?'探索':hired()?'載客':waiting?'候客':'空車');
+      hudText($('vehicleClass'),s.vehicle.platformOnly?'Model Y':'市區的士');
+      hudText($('taxiBadge'),taxi.exploring?'探索':taxi.phase==='pickup'?'接客':hired()?'載客':waiting?'候客':service.platform.online?'在線':s.vehicle.platformOnly?'離線':'空車');
       $('taxiBadge').classList.toggle('exploring',taxi.exploring);
       $('taxiReadout').hidden=!hired()&&!receipt;
-      hudText($('taxiCaption'),receipt?'本程車資':'跳錶車資');
+      hudText($('taxiCaption'),receipt?(taxi.order?'本程實收':'本程車資'):taxi.order?'一口價':'跳錶車資');
       hudText($('taxiValue'),money);
-      $('referenceReadout').hidden=!hired()&&!receipt;
-      if(hired()||receipt)hudText($('referenceValue'),HKWallet.formatRange(taxi.minimumFare,taxi.referenceFare));
+      $('referenceReadout').hidden=!!taxi.order||(!hired()&&!receipt);
+      if(!taxi.order&&(hired()||receipt))hudText($('referenceValue'),HKWallet.formatRange(taxi.minimumFare,taxi.referenceFare));
 
     }
     window.addEventListener('resize',()=>{syncOrientation();showPixels();blockedFrames=0;});
@@ -793,12 +790,15 @@
     function tick(now){
       const tickStart=performance.now();
       const elapsed=Math.max(0,(now-prev)/1000),dt=Math.min(.10,elapsed);prev=now;
-      const input=held();
+      const input=driverPhone.open?{handbrake:true}:held();
       if(!panel){
         dayClock.advance(elapsed);world.setTime(dayClock.minutes);
         signals.step(dt);sim.step(dt,input);
         const event=service.step(elapsed,dayClock.minutes);
         maintainRankRoute(elapsed);
+        if(event==='invite')HKSound.invite();
+        if(event==='nextPickup'){setGuideStand(null);arrived=false;}
+        if(event==='pickupFailed')toast('未能規劃下一單接客路線，已恢復在線等單');
         if(event==='pickup'){setGuideStand(null);arrived=false;HKSound.pickup();toast('乘客已上車 · 前往'+taxi.target.name,4);}
         world.frame(dt,true,input.brake||input.handbrake,(keys.KeyQ?1:0)-(keys.KeyE?1:0)+dragLook,elapsed,lastTickMs,tickStart);blockedFrames=0;
         const redLightFine=world.redCrossed?service.fineCents():0;

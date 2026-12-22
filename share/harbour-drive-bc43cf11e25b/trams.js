@@ -16,14 +16,14 @@ window.HKTrams=(()=>{
     }
     const stops=raw.stops.filter(([i])=>i!==0).map(([i,ref])=>({d:arc[i],ref}));
     const turnRef=raw.terminus==='HVE'?'HVT':raw.terminus;
-    return {pose,stops,turnRef,end:arc.at(-1),turn:stops.find(s=>s.ref===turnRef).d,terminus:raw.terminus};
+    return {pose,stops,loop:p[0][0]===p.at(-1)[0]&&p[0][1]===p.at(-1)[1],turnRef,end:arc.at(-1),turn:stops.find(s=>s.ref===turnRef).d,terminus:raw.terminus};
   }
   function create(sim,signals){
     const routes=HKKennedyTownSites.tramRuns.map(service),vehicles=[];
     function position(v,d){
       v.d=d;Object.assign(v,v.route.pose(d));v.outbound=d>v.route.turn+.2;
     }
-    for(const [routeIndex,fraction] of [[0,.17],[4,.487],[2,.04],[1,.976],[3,.35],[5,.49],[6,.52]]){
+    for(const [routeIndex,fraction] of [[0,.17],[4,.487],[2,.9998],[1,.976],[3,.35],[5,.49],[6,.52]]){
       const route=routes[routeIndex],v={id:'tram-'+vehicles.length,kind:'tram',number:[24,82,118,36,96,103,132][vehicles.length],
         route,layer:0,height:4.9,halfLength:4.45,halfWidth:1.0,active:false,speed:0,dwell:0};
       position(v,route.end*fraction);v.next=route.stops.filter(s=>s.d<=v.d).length;vehicles.push(v);
@@ -61,7 +61,7 @@ window.HKTrams=(()=>{
         if(move>0&&!blocked(v,r.pose(v.d+move),player,all))position(v,v.d+move);
         else v.speed=0;
         if(stop && stop.d-v.d<.035){v.next++;v.dwell=stop.ref==='WTD'?45:stop.ref===r.turnRef?12:5;v.speed=0;}
-        if(r.end-v.d<.035 && (r.terminus==='WST'||r.terminus==='CBT'||r.terminus==='HVT')){
+        if(r.end-v.d<.035 && r.loop){
           // Closed circuit. Stay on the platform throughout the terminus layover.
           v.speed=0;v.dwell=12;v.next=0;position(v,0);
         }else if(r.end-v.d<.035){
@@ -134,7 +134,7 @@ window.HKTrams=(()=>{
     // Side view of the trailing trolley pole and its contact shoe.
     shell.quad([-.025,4.66,-1.2],[-.025,4.74,-1.2],[.025,5.62,2.9],[.025,5.55,2.9],'#454a42');
     box(0,5.61,2.92,.13,.10,.32,metal);shell.finish();lights.finish('night');
-    const destinations={HVT:[['跑馬地','HAPPY VALLEY'],['堅尼地城','KENNEDY TOWN']],HVE:[['跑馬地','HAPPY VALLEY'],['筲箕灣','SHAU KEI WAN']],CBT:[['銅鑼灣','CAUSEWAY BAY'],['堅尼地城','KENNEDY TOWN']],WMT:[['西港城','WESTERN MARKET'],['筲箕灣','SHAU KEI WAN']],KTT:[['堅尼地城','KENNEDY TOWN'],['筲箕灣','SHAU KEI WAN']],WST:[['石塘咀','SHEK TONG TSUI'],['北角','NORTH POINT']],WTD:[['屈地街車廠','WHITTY ST DEPOT'],['東行','EASTBOUND']]};
+    const destinations={HVT:[['跑馬地','HAPPY VALLEY'],['堅尼地城','KENNEDY TOWN']],HVE:[['跑馬地','HAPPY VALLEY'],['筲箕灣','SHAU KEI WAN']],CBT:[['銅鑼灣','CAUSEWAY BAY'],['堅尼地城','KENNEDY TOWN']],WMT:[['西港城','WESTERN MARKET'],['筲箕灣','SHAU KEI WAN']],KTT:[['堅尼地城','KENNEDY TOWN'],['筲箕灣','SHAU KEI WAN']],WST:[['石塘咀','SHEK TONG TSUI'],['北角','NORTH POINT']],WTD:[['屈地街車廠','WHITTY ST DEPOT'],['筲箕灣','SHAU KEI WAN']]};
     const materials=destinations[v.route.terminus].map(([name,en])=>destination(name,en,v.number));
     const board=new THREE.Mesh(new THREE.PlaneGeometry(1.85,.54),materials[0]);board.rotation.y=Math.PI;board.position.set(0,2.81,-4.385);g.add(board);
     g.userData.destination=outbound=>{board.material=materials[Number(outbound)];};

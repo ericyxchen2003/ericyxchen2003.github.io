@@ -80,7 +80,8 @@ window.HKDistrictMap=(()=>{
           const label=(q.r.n||q.r.en)+(q.r.franchisedBusLane?' · 巴士專線':''),[x,y]=project(q.x,q.z);
           if(!onScreen(x,y,16)||(!q.rank&&v.k<.9)||used.get(label)?.some(p=>Math.hypot(x-p[0],y-p[1])<300))continue;
           const size=q.rank>1?11:10,font='500 '+size+'px sans-serif';ctx.font=font;
-          let a=q.angle;if(a>Math.PI/2)a-=Math.PI;if(a<-Math.PI/2)a+=Math.PI;
+          // Keep street names upright even after several full turns.
+          const a=Math.atan(Math.tan(q.angle-(v.yaw??0)));
           const wide=ctx.measureText(label).width+6;
           if(wide>q.length*v.k*.96||!reserve(x,y,Math.abs(Math.cos(a))*wide+Math.abs(Math.sin(a))*size+6,Math.abs(Math.sin(a))*wide+Math.abs(Math.cos(a))*size+6))continue;
           text(label,x,y,q.rank>1?'#806845':'#778184',font,a);
@@ -488,8 +489,8 @@ window.HKDistrictMap=(()=>{
           text('VICTORIA HARBOUR',seaX,seaY+16,'#51849a','600 9px sans-serif');
         }
         if(v.k>.45){
-          const [px,py]=project(5268,896);
-          if(onScreen(px,py,12)&&reserve(px,py,153,18))text('太古城 · 地圖邊界',px,py,'#706d66','550 12px sans-serif');
+          const [px,py]=project(5810,1753);
+          if(onScreen(px,py,12)&&reserve(px,py,153,18))text('西灣河 · 地圖邊界',px,py,'#706d66','550 12px sans-serif');
         }
         drawStreetNames(roads);
         if(!picking&&onScreen(carX,carY,-24))drawVehicle(ctx,carX,carY,sim.state.yaw,1);
@@ -563,36 +564,48 @@ window.HKDistrictMap=(()=>{
     const ctx=canvas.getContext('2d'),buffer=document.createElement('canvas'),base=buffer.getContext('2d');
     const controls=[...canvas.parentElement.querySelectorAll('.north,.miniCredit,.maplabel')];
     const pins=atlas.pins.slice().sort((a,b)=>Number(b.kind==='taxi')-Number(a.kind==='taxi')||b.priority-a.priority);
+    const north=canvas.parentElement.querySelector('.north span');
     const nodes=new Map(),pad=32;
     let cached=null,lastFrame=null,roads=[],controlBoxes=[],nearbyPins=[];
     return function draw(){
       const w=canvas.clientWidth,h=canvas.clientHeight;
       if(!w||!h)return;
       const {x,z,yaw}=sim.state,k=w/308,dpr=Math.min(window.devicePixelRatio||1,2);
+      // A square with a diagonal's worth of coverage fits every heading.
+      const side=Math.ceil(Math.hypot(w,h))+2*pad;
       const resized=!cached||cached.w!==w||cached.h!==h||cached.dpr!==dpr;
       const route=sim.route?.arrived?null:sim.route;
       if(!resized&&lastFrame.x===x&&lastFrame.z===z&&lastFrame.yaw===yaw&&lastFrame.route===route)return;
       if(resized){
         canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
-        buffer.width=Math.ceil((w+2*pad)*dpr);buffer.height=Math.ceil((h+2*pad)*dpr);
+        buffer.width=buffer.height=Math.ceil(side*dpr);
         controlBoxes=controls.map(el=>[el.offsetLeft-1,el.offsetTop-1,el.offsetLeft+el.offsetWidth+1,el.offsetTop+el.offsetHeight+1]);
       }
       // Repaint a small surrounding area only when the vehicle approaches its edge.
       if(resized||Math.abs(x-cached.x)*k>=pad-1||Math.abs(z-cached.z)*k>=pad-1){
-        roads=atlas.paint(base,{x,z,k,dpr,w:w+2*pad,h:h+2*pad});
+        roads=atlas.paint(base,{x,z,k,dpr,w:side,h:side});
         // Include the entire padded buffer, in the same priority order.
         // A pin cannot enter the viewport before we rebuild this shortlist.
-        nearbyPins=pins.filter(p=>Math.abs(p.x-x)*k<=w/2+pad&&Math.abs(p.z-z)*k<=h/2+pad);
+        nearbyPins=pins.filter(p=>Math.abs(p.x-x)*k<=side/2&&Math.abs(p.z-z)*k<=side/2);
         cached={x,z,w,h,dpr};
       }
-      const sx=(pad+(x-cached.x)*k)*dpr,sy=(pad+(z-cached.z)*k)*dpr;
+      // Rotate the cached north-up streets around the car. Project overlays
+      // separately so the pins and text remain legible in screen space.
+      const cos=Math.cos(yaw),sin=Math.sin(yaw);
+      const sx=side/2+(x-cached.x)*k,sy=side/2+(z-cached.z)*k;
       ctx.setTransform(dpr,0,0,dpr,0,0);
-      ctx.drawImage(buffer,sx,sy,w*dpr,h*dpr,0,0,w,h);
-      const project=(px,pz)=>[(px-x)*k+w/2,(pz-z)*k+h/2];
+      ctx.save();ctx.translate(w/2,h/2);ctx.rotate(-yaw);
+      ctx.drawImage(buffer,-sx,-sy,buffer.width/dpr,buffer.height/dpr);
+      ctx.restore();
+      north.style.transform='rotate('+(-yaw)+'rad)';
+      const project=(px,pz)=>{
+        const dx=(px-x)*k,dz=(pz-z)*k;
+        return [w/2+cos*dx+sin*dz,h/2-sin*dx+cos*dz];
+      };
       const occupied=[...controlBoxes,[w/2-13,h/2-13,w/2+13,h/2+13]];
       const end=drawRoute(ctx,route,project,.72);
       if(end)occupied.push([end[0]-6,end[1]-6,end[0]+6,end[1]+6]);
-      const {reserve,onScreen,drawStreetNames}=labelLayout(ctx,{w,h,k},project,true,occupied);
+      const {reserve,onScreen,drawStreetNames}=labelLayout(ctx,{w,h,k,yaw},project,true,occupied);
       const visible=new Set();
       for(const p of nearbyPins){
         const [px,py]=project(p.x,p.z);
@@ -603,7 +616,7 @@ window.HKDistrictMap=(()=>{
       }
       for(const [id,node] of nodes)if(!visible.has(id)){node.remove();nodes.delete(id);}
       drawStreetNames(roads);
-      drawVehicle(ctx,w/2,h/2,yaw,.74);
+      drawVehicle(ctx,w/2,h/2,0,.74);
       lastFrame={x,z,yaw,route};
     };
   }

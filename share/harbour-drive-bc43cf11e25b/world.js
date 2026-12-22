@@ -111,7 +111,7 @@ window.HKWorld = (() => {
         const westHalo=p===grid.cheungShaWan?20:p===grid.lokFu||p===grid.wongTaiSin?0:halo;
         const bytes=atob(p.cm), values=p.unsigned?new Uint16Array(p.nx*p.nz):new Int16Array(p.nx*p.nz);
         for(let i=0;i<values.length;i++)values[i]=bytes.charCodeAt(i*2)|(bytes.charCodeAt(i*2+1)<<8);
-        if(p===grid.kennedyTown){p.fitSmithfield?.(values);p.fitCentral?.(values);p.fitSummits?.(values);p.fitPavilions?.(values);}
+        if(p===grid.kennedyTown){p.fitSmithfield?.(values);p.fitCentral?.(values);p.fitSummits?.(values);p.fitPavilions?.(values);p.fitSaiWanHo?.(values);}
         if(p===grid.shekKipMei)p.fitPlots?.(values);
         if(p===grid.hungHom)p.fitApproaches?.(values);
         if(p===grid.kowloonTong)window.HKShekKipMeiParks?.levelCourts?.(p,values);
@@ -137,7 +137,7 @@ window.HKWorld = (() => {
         if(localSurveys)for(const s of localSurveys){
           if(x<s.left||x>s.right||z<s.top||z>s.bottom||s.westOfNorth&&x===s.right)continue;
           const p=s.p;
-          if(p===grid.kennedyTown&&z<(x>2190?40:x>1900?420:x>40?1000:420))continue;
+          if(p===grid.kennedyTown&&z<(x>=6300?1000:x>2190?40:x>1900?420:x>40?1000:420))continue;
           if(p===grid.shamShuiPo&&x>=-850&&z>=-4120||p===grid.wongTaiSin&&x<2750&&z> -5270)continue;
           const y=triangle(s.values,p.nx,p.nz,(x-p.x)/p.step,(z-p.z)/p.step)*.01;
           if(p===grid.kennedyTown&&x>2383&&x<2405&&z>4274&&z<4336)return p.gapCutting?.(x,z,y)??y;
@@ -844,8 +844,9 @@ window.HKWorld = (() => {
       yield;
     }
   }
-  function seaWall(map,height,scene){
+  function seaWall(map,height,scene,inTunnel){
     const batch=new Batch(),light=color('#afa99b'),dark=color('#788986');
+    window.HKNorthPoint?.skyline(batch,color);
     // Extend the scenery beyond the drivable sheets, stitching the edges
     // to fitted terrain. Both ridges share the existing seawall draw.
     for(const ridge of [window.HKKennedyTown?.ridgeBackdrop,window.HKWongTaiSin?.ridgeBackdrop]){
@@ -866,8 +867,12 @@ window.HKWorld = (() => {
     for(const area of [...map.land,...map.piers]){for(const ring of [area.p,...(area.holes||[])])for(let i=0;i<ring.length;i++){
       const a=ring[i],b=ring[(i+1)%ring.length],n=Math.max(1,Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1])/7));
       if(map.extensionEdge?.(a,b)||map.bounds.some((v,k)=>Math.abs(a[k%2]-v)<.1&&Math.abs(b[k%2]-v)<.1))continue;
-      for(let k=0;k<n;k++){const p=[lerp(a[0],b[0],k/n),lerp(a[1],b[1],k/n)],q=[lerp(a[0],b[0],(k+1)/n),lerp(a[1],b[1],(k+1)/n)];
-        batch.quad([p[0],-1,p[1]],[q[0],-1,q[1]],[q[0],height(...q)-.08,q[1]],[p[0],height(...p)-.08,p[1]],light,[0,0,1,1],dark);}
+      for(let k=0;k<n;k++){
+        const p=[lerp(a[0],b[0],k/n),lerp(a[1],b[1],k/n)],q=[lerp(a[0],b[0],(k+1)/n),lerp(a[1],b[1],(k+1)/n)];
+        const bottom=inTunnel.seaWallBase(p,q),left=height(...p)-.08,right=height(...q)-.08;
+        if(bottom>=Math.max(left,right))continue;
+        batch.quad([p[0],bottom,p[1]],[q[0],bottom,q[1]],[q[0],Math.max(bottom,right),q[1]],[p[0],Math.max(bottom,left),p[1]],light,[0,0,1,1],dark);
+      }
     }}batch.mesh(flatBatch(),scene,false);
   }
   function waterGeometry(tunnel){
@@ -1474,9 +1479,9 @@ window.HKWorld = (() => {
       }
       for(let k=0;k<j.p.length;k++)batch.idx.push(index,index+1+k,index+1+(k+1)%j.p.length);
     }
-    for(const [x,z,survey,angle,width,id,fitLayer] of map.terrain.relief?.piers||[]){
+    for(const [x,z,survey,angle,width,id,fitLayer,footing] of map.terrain.relief?.piers||[]){
       const deck=fitLayer?height.surface(x,z,fitLayer,id):survey;
-      const bottom=height(x,z)-.18,top=deck-.78,shaft=top-bottom-.48;
+      const bottom=footing??(height(x,z)-.18),top=deck-.78,shaft=top-bottom-.48;
       if(shaft<1.1)continue;
       props.add('box',x,bottom+shaft/2,z,1.16,shaft,1.5,'#90958e',angle);
       props.add('box',x,top-.24,z,1.38,.48,width,'#92978e',angle);
@@ -1548,7 +1553,7 @@ window.HKWorld = (() => {
     }});
     return {nearest,releaseSearch,updateRoads,streetLights:HKStreetLights.build(map,height,scene,props,hasSpace,sharedRoad)};
   }
-  // Temporary, planting-only index. A bore can sit above, below or across
+  // Temporary index shared by the seawall and planting. A bore can sit above, below or across
   // the terrain sheet at its mouth. Compare the plant volume with the lined
   // passage, leaving real trees over deep tunnels undisturbed.
   function tunnelClearance(roads,height){
@@ -1566,7 +1571,7 @@ window.HKWorld = (() => {
           }
       }
     }
-    return (x,y,z,h)=>{
+    const inTunnel=(x,y,z,h)=>{
       const rows=bins.get(key(cell(x),cell(z)));if(!rows)return false;
       for(const {r,a,b,w} of rows){
         const dx=b[0]-a[0],dz=b[1]-a[1],t=limit(((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1),0,1);
@@ -1577,9 +1582,26 @@ window.HKWorld = (() => {
       }
       return false;
     };
+    // A shoreline can cross a shallow tube several times. Test the entire
+    // wall span (at most 7 m) against the same profiles used by north.js.
+    // Keep the exposed part of the quay above the 5.55 m tunnel crown.
+    inTunnel.seaWallBase=(p,q)=>{
+      const x=(p[0]+q[0])/2,z=(p[1]+q[1])/2;
+      const rows=bins.get(key(cell(x),cell(z)));
+      let bottom=-1;
+      if(!rows)return bottom;
+      const radius=Math.hypot(q[0]-x,q[1]-z);
+      for(const {r,a,b,w} of rows){
+        if(!r.covered||r.boreStation===undefined)continue;
+        const dx=b[0]-a[0],dz=b[1]-a[1],t=limit(((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz||1),0,1);
+        if((x-a[0]-dx*t)**2+(z-a[1]-dz*t)**2<=(w+radius)**2)
+          bottom=Math.max(bottom,Math.max(a[2],b[2])+5.65);
+      }
+      return bottom;
+    };
+    return inTunnel;
   }
-  function greenery(map,height,nearest,props,hasSpace,life,registerPost){
-    const inTunnel=tunnelClearance(map.roads,height);
+  function greenery(map,height,nearest,props,hasSpace,life,registerPost,inTunnel){
     const rand=rng(489),podium=map.elementsDeck;
     const deckBounds=podium&&new T.Box2().setFromPoints(podium.p.map(p=>new T.Vector2(...p)));
     function tree(x,z,scale,planted=false){
@@ -1963,7 +1985,7 @@ window.HKWorld = (() => {
     group.position.set(x,0,z);group.rotation.y=rotation;scene.add(group);return group;
   }
   function trafficLamps(system,scene,height,props,hasSpace){
-    const black='#303a37',pole='#687772',faces=system.heads,positions=new T.Object3D();
+    const black='#303a37',pole='#687772',faces=system.lampHeads,positions=new T.Object3D();
     // The lens faces approaching traffic. Only its front cap is visible outside the housing.
     const bulbGeometry=new T.CircleGeometry(.116,HKScenery.compact?8:12);
     if(!HKScenery.compact)bulbGeometry.attributes.position.setZ(0,.032);
@@ -2108,7 +2130,7 @@ window.HKWorld = (() => {
     function fitVehicle(model,kind){
       if(!models.has(kind)){
         const batch=new Batch();
-        const custom=kind==='mifa7'?HKMifa7:kind==='hybrid'?HKComfortHybrid:null;
+        const custom=kind==='modely'?HKModelY:kind==='mifa7'?HKMifa7:kind==='hybrid'?HKComfortHybrid:null;
         if(custom)for(const side of [-1,1])for(const tail of [false,true]){
           const panels=custom.lampPanels(side,tail,true);
           for(const panel of panels)batch.quad(...panel,color(tail?'#ca3733':'#fff3cf'));
@@ -2116,6 +2138,10 @@ window.HKWorld = (() => {
         const lights=custom?[]:
           kind==='player'?[[.588,.687,-2.387,.28,.12],[.652,.621,2.377,.18,.074]]:
           kind==='bus'?[[.91,.77,-5.90,.33,.12],[.95,.82,5.86,.18,.16]]:
+          kind==='npc-minibus'?[[.685,.803,-3.535,.298,.135],[.839,.87,3.538,.126,.105]]:
+          kind==='npc-hybrid'?[[.565,.724,-2.263,.336,.16],[.674,1.066,2.251,.121,.103]]:
+          kind==='npc-mifa7'?[[.70,.65,-2.493,.162,.081],[.39,1.019,2.45,.78,.04]]:
+          kind==='npc-modely'?[[.628,.544,-2.42,.15,.044],[.346,.981,2.426,.692,.034]]:
           [[.55,.75,-2.25,.36,.13],[.607,.772,2.335,.31,.073]];
         for(const [x,y,z,w,h] of lights)for(const side of [-1,1]){
           const a=side*x-w/2,b=a+w,lo=y-h/2,hi=y+h/2;
@@ -2124,7 +2150,7 @@ window.HKWorld = (() => {
         models.set(kind,batch.mesh(material,new T.Group(),false,false));
       }
       streetLights.bind(model);
-      if(kind==='player'||kind==='hybrid'||kind==='mifa7'){
+      if(kind==='player'||kind==='hybrid'||kind==='mifa7'||kind==='modely'){
         playerLens??=new T.Mesh(models.get(kind).geometry,playerMaterial);
         playerLens.geometry=models.get(kind).geometry;model.add(playerLens);
         return;
@@ -2291,7 +2317,7 @@ window.HKWorld = (() => {
             }
             if(!hasSpace(x,z))continue;
             const y=height(x,z);
-            const station=window.HKWestExits?.[Math.round(sourceX*10)+','+Math.round(sourceZ*10)] || (island && (sourceX>2080?['天后','Tin Hau']:sourceX>1160?['銅鑼灣','Causeway Bay']:sourceX>0?(sourceZ>1830?['灣仔','Wan Chai']:['會展','Exhibition Centre']):sourceX>-700?['金鐘','Admiralty']:sourceX>-1550?(sourceZ<1440?['香港','Hong Kong']:['中環','Central']):sourceX>-2200?['上環','Sheung Wan']:sourceX>-3120?['西營盤','Sai Ying Pun']:sourceX>-3900?['香港大學','HKU']:['堅尼地城','Kennedy Town']));
+            const station=window.HKWestExits?.[Math.round(sourceX*10)+','+Math.round(sourceZ*10)] || (island && (sourceX>=6750?(sourceZ<2550?['杏花邨','Heng Fa Chuen']:['柴灣','Chai Wan']):sourceX>=5900?['筲箕灣','Shau Kei Wan']:sourceX>2080?['天后','Tin Hau']:sourceX>1160?['銅鑼灣','Causeway Bay']:sourceX>0?(sourceZ>1830?['灣仔','Wan Chai']:['會展','Exhibition Centre']):sourceX>-700?['金鐘','Admiralty']:sourceX>-1550?(sourceZ<1440?['香港','Hong Kong']:['中環','Central']):sourceX>-2200?['上環','Sheung Wan']:sourceX>-3120?['西營盤','Sai Ying Pun']:sourceX>-3900?['香港大學','HKU']:['堅尼地城','Kennedy Town']));
             if(station&&window.HKCoastModels){HKCoastModels.entrance(props,signs,x,y,z,ref,station);continue;}
             props.add('box',x,y+1.70,z,.19,3.4,.19,'#7f8d90');
             props.add('box',x,y+3.05,z,.94,.85,.21,'#a52a39');
@@ -2439,7 +2465,9 @@ window.HKWorld = (() => {
     const water=sea(scene,height.underpass);height.underpass?.draw(scene);
     const tunnelChaseRange=window.HKNorthWorks?.tunnels(scene,height);
     const surfaces=HKStreetSurfaces.create(pavementSpace);
-    yield* landMesh(map,height,scene,ribbons,stream,basePhotos,null,surfaces);seaWall(map,height,scene);
+    yield* landMesh(map,height,scene,ribbons,stream,basePhotos,null,surfaces);
+    const inTunnel=tunnelClearance(map.roads,height);
+    seaWall(map,height,scene,inTunnel);
     yield;
     // Register only ground-supported, solid poles, once at layout time.
     // Streaming and mirror passes must never add or remove colliders.
@@ -2490,7 +2518,7 @@ window.HKWorld = (() => {
     window.HKCoastModels?.landscape(localProps,height,hasSpace);
     window.HKHungModels?.landscape(localProps,height,hasSpace,props);
     yield;
-    greenery(map,height,nearest,localProps,hasSpace,life,registerPost);
+    greenery(map,height,nearest,localProps,hasSpace,life,registerPost,inTunnel);
     if(map===window.HKMAP&&window.HKTimesSquare){
       sim.addStructure(HKTimesSquare.terrace);
       HKTimesSquare.plant(life);
@@ -2531,9 +2559,9 @@ window.HKWorld = (() => {
         c.shadowBlur=4;c.beginPath();c.roundRect(15,17,66,158,12);c.fill();
       });
       const contactMat=new T.MeshBasicMaterial({map:contactTex,transparent:true,opacity:.62,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});
-      function addContact(group,bus){
+      function addContact(group,bus,mini){
         group.traverse(o=>{if(o.isMesh)o.castShadow=false;});
-        const blob=new T.Mesh(new T.PlaneGeometry(bus?3.23:2.38,bus?13.75:5.64),contactMat);
+        const blob=new T.Mesh(new T.PlaneGeometry(bus?3.23:mini?2.7:2.38,bus?13.75:mini?8.13:5.64),contactMat);
         blob.rotation.x=-Math.PI/2;blob.position.set(0,.018,.035);group.add(blob);
       }
       addContact(car,false);
@@ -2597,7 +2625,7 @@ window.HKWorld = (() => {
         let level=c.layer??c.l??0;
         if(player&&c.layer==null){const r=sim.nearestRoad(x,z);level=r?.road?.l||0;}
         const axles=player?playerTaxi.axles:null;
-        const front=axles?.front??(c.kind==='tram'?2:c.kind==='bus'?2.9:1.36);
+        const front=axles?.front??(c.kind==='tram'?2:c.kind==='bus'?2.9:c.kind==='minibus'?1.98:1.36);
         const rear=axles?.rear??front,across=axles?.halfTrack??(c.kind==='bus'?.92:.76);
         const wheels=(f,s)=>roadway(x+dx*f-dz*s,z+dz*f+dx*s,level);
         const fr=wheels(front,across),fl=wheels(front,-across),rr=wheels(-rear,across),rl=wheels(-rear,-across);
@@ -2740,8 +2768,16 @@ window.HKWorld = (() => {
         if(resized)resize();
         // The first driving frame has the chosen rank's position and road level.
         if(!traffic&&window.HKTraffic){
-          traffic=HKTraffic.create(map,sim,signals);
-          trafficMeshes=traffic.vehicles.map(v=>{if(v.kind==='tram')return null;const mesh=HKModels.createVehicle(v.kind,v.color,v.operator);addContact(mesh,v.kind==='bus');lights.fitVehicle(mesh,v.kind==='bus'?'bus':'saloon');scene.add(mesh);return mesh;});
+          traffic=HKTraffic.create(map,sim,signals,lastQuarter/4);
+          trafficMeshes=traffic.vehicles.map(v=>{
+            if(v.kind==='tram')return null;
+            const mesh=HKModels.createVehicle(v.kind,v.color,v.operator,v.model);
+            addContact(mesh,v.kind==='bus',v.kind==='minibus');
+            const lens=v.kind==='bus'?'bus':v.model==='comfort'||v.model==='sedan'?'saloon':'npc-'+v.model;
+            lights.fitVehicle(mesh,lens);
+            scene.add(mesh);
+            return mesh;
+          });
         }
         updateDropBay(sim.state.taxi);
         const state=sim.state,p=presets[mode];clock+=dt;
@@ -2757,7 +2793,7 @@ window.HKWorld = (() => {
         const streamMs=performance.now()-streamStart;
         if(forceSnap)warmDeparture(state.x,state.z);
         if(active||forceSnap)life.update(state.x,state.z);
-        if(traffic&&active)traffic.step(dt,state);
+        if(traffic&&active)traffic.step(dt,state,lastQuarter/4);
         for(let i=0;i<trafficMeshes.length;i++){
           const npc=traffic.vehicles[i],visible=npc.active!==false&&Math.hypot(npc.x-state.x,npc.z-state.z)<HKTraffic.drawDistance;
           let mesh=trafficMeshes[i];
@@ -2845,7 +2881,7 @@ window.HKWorld = (() => {
         previousExtra=busy||prepared||mirrored||(shadowPass&&refreshShadow)||!driving;
         if(driving&&!resized&&!(shadowPass&&refreshShadow))drawCost=lerp(drawCost,Math.min(13,mainMs),.12);
       }
-      return {frame,setTime,setVehicle,resize,stream,
+      return {frame,setTime,setVehicle,resize,stream,setPhoneDisplay:driver.setPhoneDisplay,
         prepareDeparture(x,z){updateStops(x,z);decks?.update(x,z);return stream.prepareDeparture(x,z);},get headlightMode(){return lights.mode;},get headlightsOn(){return lights.on;},
         setHeadlights(mode){lights.setHeadlights(mode);lights.follow(car,sim.state.layer<0);},
         get redCrossed(){return redCrossed;},get currentSignal(){return mode===0?currentSignal:null;},resetCamera(){forceSnap=true;currentSignal=null;lastFront=null;},
@@ -2882,7 +2918,7 @@ window.HKWorld = (() => {
     }
     return initializeDriver();
   }
-  return {create,prepare,terrainSampler,groundSampler,tunnelClearance,bakeDecks(map,height,emit){
+  return {create,prepare,terrainSampler,groundSampler,tunnelClearance,waterGeometry,bakeDecks(map,height,emit){
     roadsAndFurniture(map,height,null,null,null,groundRoadRibbons(map.roads),null,null,null,emit);
   },bakeGround(map,emit){
     for(const _ of landMesh(map,groundSampler(map.terrain),null,groundRoadRibbons(map.roads),null,null,emit)){}

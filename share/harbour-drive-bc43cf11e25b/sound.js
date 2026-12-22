@@ -87,14 +87,15 @@ window.HKSound=(()=>{
       lastClock=-1;
       if(!paused)return;
     }
-    if(!paused&&vehicle==='mifa7'){
+    const modelY=vehicle==='modely';
+    if(!paused&&(modelY||vehicle==='mifa7')){
       motor??=createMotor();
       volume.gain.setTargetAtTime(0,t,.035);
       const driving=speed<0?brake&&!throttle:throttle&&!brake;
       const moving=Math.min(1,kmh/4);
-      const pitch=58+1.25*kmh/(1+kmh/120);
+      const pitch=modelY?66+1.58*kmh/(1+kmh/90):58+1.25*kmh/(1+kmh/120);
       motor.rotor.frequency.setTargetAtTime(pitch,t,.12);
-      motor.level.gain.setTargetAtTime(moving*(driving ? .021 : .0038),t,.09);
+      motor.level.gain.setTargetAtTime(moving*(modelY?(driving?.017:.005):(driving?.021:.0038)),t,.09);
       return;
     }
     if(motor)motor.level.gain.setTargetAtTime(0,t,.035);
@@ -121,6 +122,13 @@ window.HKSound=(()=>{
     oscillator.onended=()=>{oscillator.disconnect();envelope.disconnect();};
     oscillator.start(start);oscillator.stop(start+duration);
   }
+  function invite(){
+    if(!enabled||context?.state!=='running')return;
+    const t=context.currentTime;
+    note(t,830,.16,.095,'sine');
+    note(t+.11,1109,.18,.09,'sine');
+    note(t+.23,1661,.32,.075,'sine');
+  }
   function pickup(){
     if(!enabled||context?.state!=='running')return;
     const t=context.currentTime;
@@ -134,5 +142,5 @@ window.HKSound=(()=>{
     note(t+.09,1760,.28,.080,'sine');
     note(t+.09,2850,.11,.024,'sine');
   }
-  return {activate,toggle,step,horn,pickup,payment,get enabled(){return enabled;}};
+  return {activate,toggle,step,horn,invite,pickup,payment,get enabled(){return enabled;}};
 })();

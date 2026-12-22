@@ -25,6 +25,16 @@ HKKennedyTownSites.onTrack=(x,z)=>{
 HKKennedyTownSites.paint=ctx=>{
   ctx.save();
   function path(p){ctx.beginPath();for(const [i,v] of p.entries())i?ctx.lineTo(...v):ctx.moveTo(...v);}
+  // The terminus encloses a paved sitting-out space. Keep the rail bed
+  // and the boarding edge in the baked ground layer, below the steel rails.
+  ctx.save();
+  ctx.fillStyle='#afa593';ctx.beginPath();ctx.arc(6200,2017,11,0,Math.PI*2);ctx.fill();
+  const loop=HKKennedyTownSites.tramRuns.find(r=>r.terminus==='KTT').p;
+  path([...loop.slice(-17),...loop.slice(1,23)]);
+  ctx.lineWidth=4.4;ctx.strokeStyle='#706f64';ctx.stroke();
+  ctx.lineWidth=3.85;ctx.strokeStyle='#545753';ctx.stroke();
+  ctx.fillStyle='#b8ad95';ctx.fillRect(6192,2001.7,15.8,2.55);
+  ctx.restore();
   // The lake is inland at about 220 m. Harbour water is at sea level.
   const {reservoir,cricket}=HKKennedyTownSites;
   ctx.save();

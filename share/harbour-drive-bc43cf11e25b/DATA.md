@@ -844,6 +844,51 @@
 
 ## 鰂魚涌、康山與太古城（2026-12-19）
 
-- 地名和選景參考[鰂魚涌](https://zh.wikipedia.org/wiki/鰂魚涌)、[康山](https://zh.wikipedia.org/wiki/康山)及[太古城](https://zh.wikipedia.org/wiki/太古城)。從渣華道東端經英皇道、康山道到太古城道，北至海濱，南至柏架山道自然徑入口及康怡花園一帶。遊戲分界按街道和山勢近似劃定。東區走廊過太古城交匯處後設停車返回功能，東區海底隧道未開放。
+- 地名和選景參考[鰂魚涌](https://zh.wikipedia.org/wiki/鰂魚涌)、[康山](https://zh.wikipedia.org/wiki/康山)及[太古城](https://zh.wikipedia.org/wiki/太古城)。從渣華道東端經英皇道、康山道到太古城道，北至海濱，南至柏架山道自然徑入口及康怡花園一帶。遊戲分界按街道和山勢近似劃定。東區走廊現已接通西灣河，東區海底隧道可通往九龍。
 - 道路、單行方向、轉向、行人天橋、軌道、球場及滅火輪輪廓取自 [OpenStreetMap 貢獻者](https://www.openstreetmap.org/copyright)，依 ODbL 使用。沿用地政總署的樓宇輪廓、高程、正射影像及運輸署的道路中心線和的士站資料。新增太古城中心二期外太古城道市區站。按香港電車[東行](https://hktramways.com/images/googleMap/HK-tram-route-map-EB.pdf)、[西行](https://hktramways.com/images/googleMap/HK-tram-route-map-WB.pdf)站序延伸至太古城道，保留北角折返線。
 - 商場與山徑地標另參考[太古地產](https://www.swireproperties.com/zh-hk/portfolio/current-developments/taikoo-place-and-cityplaza/cityplaza/cityplaza-mall/)及[古物古蹟辦事處](https://www.amo.gov.hk/tc/about-us/online-articles/20231026/index.html)。幕牆、住宅窗台、屋頂、展船上層、招牌和夜燈均為程序化近似造型。高架路面、合流坡度及球場平台高度由資料推算。公園與展覽館使用附近公路落客點，行人通道不供車輛通行。
+
+## 西灣河（2026-12-21）
+
+- 參考[西灣河](https://zh.wikipedia.org/wiki/西灣河)的舊區、填海區和山坡分佈。太古城東接筲箕灣道、太安街及西灣河街，北至鯉景道、太康街和渡輪碼頭，南沿耀興道接興東邨及耀東邨。東端包含經愛賢街回程的路網，遊戲分界為近似範圍。東區走廊和筲箕灣道在開放範圍末端可停車返回，未開放全段往柴灣的路線。
+- 道路、轉向限制、行人通道及電車軌道取自 [OpenStreetMap 貢獻者](https://www.openstreetmap.org/copyright)，依 ODbL 使用。沿用地政總署樓宇、正射影像及地形高程，按運輸署道路中心線和的士站資料核對。加入鯉景道、嘉亨灣、太祥街過海站、興東邨、耀東邨及回程段愛東商場共六站。嘉亨灣保留有蓋的士通道。電車站參考香港電車[東行](https://hktramways.com/images/googleMap/HK-tram-route-map-EB.pdf)及[西行](https://hktramways.com/images/googleMap/HK-tram-route-map-WB.pdf)路線，電車廠只作路旁目的地。
+- 22 個地點以街道上落點定位。選景另參考[西灣河文娛中心](https://www.lcsd.gov.hk/tc/swhcc/aboutus/locationmap.html)、[香港電影資料館](https://www.filmarchive.gov.hk/tc/web/hkfa/about-us.html)及[運輸署渡輪資料](https://www.td.gov.hk/tc/transport_in_hong_kong/public_transport/ferries/service_details/)。太安樓小食舖、蘇豪東餐廳、碼頭閘口、法院、嘉亨灣、逸濤灣和山坡屋邨按樓體分層製作。招牌、窗格、入口、簷篷及天台設備為遊戲化近似，渡輪目的地為場景標示。
+
+### 三條過海隧道雙向洞口及內壁（2026-12-21）
+
+- 紅隧參照[紅磡入口](https://commons.wikimedia.org/wiki/File:North_portal,_Cross-Harbour_Tunnel,_Hong_Kong.jpg)及[管內照片](https://commons.wikimedia.org/wiki/File:Hk-cross-harbour-tunnel-005.png)。西隧、東隧參照[中信泰富年報公路隧道圖輯](https://www1.hkexnews.hk/listedco/listconews/sehk/2012/0320/ltn20120320521_c.pdf#page=52)及[東隧照片](https://www.hkexnews.hk/listedco/listconews/sehk/2006/0410/0267/cwf105.pdf#page=17)。只作外觀參考，無嵌入相片。
+- 依現有路網分方向接合管道，修順紅隧與西隧兩岸縱坡，保留東隧原有縱斷面。洞口中英文門楣、車道燈、牆磚色帶、反光標記、頂燈、設備櫃及間距為遊戲近似，未按實地逐件測繪。沿用原有收費與行車規則。
+
+### 中環及灣仔繞道海面修正（2026-12-21）
+
+- 依遊戲內最終縱坡，延長中環東行管道及博覽道附近匝道在填海地底的海面裁切範圍。只調整地下水面網格，保留海岸線、路面、導航與收費。
+
+### 筲箕灣至港島鯉魚門 · 2026-12-21
+
+街道、電車及海岸取自 [OpenStreetMap 貢獻者](https://www.openstreetmap.org/copyright)（ODbL），配合香港地政總署地形、樓宇、正射影像及運輸署道路與的士站資料。另參照[香港電車](https://www.hktramways.com/tc/interactive-map/)、[香港抗戰及海防博物館](https://hk.waranddefence.museum/tc/web/mcd/about-us.html)和[鯉魚門公園](https://www.lcsd.gov.hk/tc/camp/p_lymp.html)。東大街商舖、避風塘泊船、堡壘、站台及閘前迴車位置均為遊戲化重現。鯉魚門公園及博物館在公共道路旁上下車。
+
+## 2026-12-21 柴灣、柴灣坳及杏花邨
+
+- 參考[柴灣](https://zh.wikipedia.org/wiki/柴灣)、[柴灣坳](https://zh.wikipedia.org/wiki/柴灣坳)及[杏花邨](https://zh.wikipedia.org/wiki/杏花邨)判讀舊海灣、填海區、山坳與住宅平台的關係。地點按[港鐵杏花邨物業資料](https://www.mtr.com.hk/ch/corporate/properties/il_hengfachuen.html)、[杏花邨站街道圖](https://www.mtr.com.hk/archive/ch/services/maps/hfc.pdf)、[柴灣站街道圖](https://www.mtr.com.hk/archive/ch/services/maps/chw.pdf)和[歷史博物館羅屋民俗館介紹](https://hk.history.museum/tc/web/mh/about-us/law-uk-folk-museum.html)核對。建築為遊戲外觀近似，無室內複製。
+- 延用 OpenStreetMap contributors（ODbL）道路、轉向、步橋、海岸、鐵路及公園資料，結合地政總署建築物、正射影像、地形及運輸署街道中心線、的士站資料。港島增量輸入在 work/chaiwan/combined，合併筲箕灣舊圖幅，與 tools/build_kennedy_town.py 共用。保留原有地圖投影和圖幅大小。新舊原始資料比對增加 364 個道路 ID、901 個建築 ID，舊 ID 均保留。站房重合的 14255124 由 14044536 表現，創富道車廠上層從裙樓頂開始。
+- 東區走廊經阿公岩至杏花邨，柴灣道翻越柴灣坳，兩路均可往返筲箕灣。盛民里迴旋處沿平台調平。柴灣站一帶以街面高度修正鐵路和站房對地形的影響。地圖在小西灣道接駁處止步。醫院、公園、海濱採用附近公路落客，車廠內部及步道不開放行車。
+- 新增三個中英地區索引、26 個具名目的地及五個的士站。28 常平街、29 金源里、33 吉勝街、38 杏花新城為普通站，39 杏花邨街市為過海站。入口、燈光與候車區按遊戲車身淨空微調。
+- [香港電車東行路線](https://hktramways.com/images/googleMap/HK-tram-route-map-EB.pdf)止於筲箕灣。港島綫杏花邨至柴灣以兩向 OSM 軌道合成約 1.87 公里地面及高架路段，站房遮蔽部分軌道。橋面縱坡、墩位、車輛外觀、八卡列車停站與班距為遊戲模擬。沿線按距離載入，車輛共用現有幾何，沒有新增常駐整區貼圖。公園水面取自 OSM 101220539、1318933664，球場和羅屋前院採用簡化實景配置。
+- 聯動檢查為 tools/check_chai_wan.cjs、tools/check_island_arterials.py、tools/check_metro.cjs、tools/check_ho_man_tin_clearance.cjs --north-point。驗收與性能數據見本地輸出「柴湾-验收.md」。
+
+## 小西灣 · 2026-12-21
+
+- 根據[小西灣地區沿革及屋苑](https://zh.wikipedia.org/wiki/小西灣)、康文署[小西灣運動場](https://www.lcsd.gov.hk/clpss/sc/webApp/Facility/Details.do?ftid=38)與電影推廣服務科[小西灣綜合大樓](https://fpf.ccidahk.gov.hk/tc/location/detail.php?id=1583)配置海濱、看台、球場與社區設施。立面、指示牌、入口、場內座席及照明按遊戲比例簡化。
+- 沿用 work/chaiwan/combined 內 OpenStreetMap contributors（ODbL）海岸、街道、轉向限制及步橋，配合地政總署正射影像、地形、建築物及運輸署道路中心線與的士站資料。以 tools/build_kennedy_town.py 延伸港島圖幅。小西灣道環路現已接通柴灣道。海濱步道、校園及巴士專用通道不開放的士行駛。[電車東行路線](https://hktramways.com/images/googleMap/HK-tram-route-map-EB.pdf)仍以筲箕灣為終點。
+- 小西灣綜合大樓為區名導航落點，共 20 個具名目的地。藍灣半島公共運輸交匯處設 40 號過海站及 41 號市區站。42 號近富景花園，43 號在運動場對面。交匯處的士通道按 OSM 分流，出口接共用的三段支路。底層按轉彎淨空開孔，上蓋按商場外輪廓連合，車道高度與站位按遊戲車身微調。
+- tools/check_siu_sai_wan.cjs 覆蓋區名搜尋、目的地雙向導航、候客、車道權限、富景花園彎位及跨區行車。tools/check_ho_man_tin_clearance.cjs --north-point 包括新地標和海濱步道。詳見本地「小西湾-验收.md」。
+
+## 東區山海及歌連臣角道（2026-12-22）
+
+- [柏架山](https://zh.wikipedia.org/wiki/柏架山)、[小馬山](https://zh.wikipedia.org/wiki/小馬山)、[畢拿山](https://zh.wikipedia.org/wiki/畢拿山)及[大風坳](https://zh.wikipedia.org/wiki/大風坳_%28畢拿山%29)以地政總署地形圖和測量點塑造山脊。柏架山主峰有測量柱，兩個副峰有球形雷達罩。登山接駁取柏架山道自然徑入口或畢拉山道口，遵循[郊野公園一般車輛限制](https://www.discoverhongkong.com/tc/place-to-go/travel.guide-mount-parker.html)。
+- [白沙灣](https://zh.wikipedia.org/wiki/白沙灣_%28港島東區%29)保留填海後的[杏花邨](https://zh.wikipedia.org/wiki/杏花邨)，補上海濱欄杆和休息亭。[西灣山](https://zh.wikipedia.org/wiki/西灣山_%28柴灣%29)和[歌連臣角](https://zh.wikipedia.org/wiki/歌連臣角)加入炮台、探射燈碉堡及黑角頭燈塔等外景。造型、植被、山頂標高及步行接駁取近似值。電車維持筲箕灣總站。
+- OpenStreetMap contributors（ODbL）路網、海岸及步橋，地政總署建築輪廓、地形和正射影像，運輸署道路中心線。歌連臣角道西段按單行方向經石澳道接大潭道，東段至懲教所閘外。普通日路網未模擬[掃墓期間交通管制](https://www.info.gov.hk/gia/general/202609/25/P2026092400571.htm)。黑角頭燈塔不設的士直達。
+
+## Tesla Model Y 私家車
+2026-12-22 參考 [香港實車圖輯](https://ezone.hk/article/20059292/全新tesla-model-y港版到貨-全港首試體驗-八大升級項目舒適度提升)、[右軚內裝](https://paultan.org/cn/2025/01/24/2025-tesla-model-y-rhd-live-gallery-price-from-rm195k/)、[外觀多角度](https://www.cardekho.com/tesla/model-y/pictures/exterior) 及 [CarExpert 試車圖輯](https://www.carexpert.com.au/car-reviews/2025-tesla-model-y-review-2) 重建 2025 年改款五座後驅版。亮黑車身、深色玻璃車頂、分體頭燈、貫穿尾燈及橫置中控屏採用原創簡化幾何與材質。沒有的士頂燈、的士門字、空車牌或計程錶。圖片只作參考。
+依據 Tesla 香港 [車身尺寸](https://www.tesla.com/ownersmanual/modely/zh_hk/GUID-1E76B638-7B12-4D9A-8767-94B7F1E92A0E.html) 與 [車輪規格](https://www.tesla.com/ownersmanual/modely/zh_hk/GUID-FDDB10EF-FFA9-46EB-B8CC-03614AE92B6B.html)，車長 4.790 米、車寬 1.920 米、車高 1.624 米、軸距 2.890 米，選用 255/45 R19。鏡位、座椅與車廂斷面按照片估算。車庫數據來自遊戲物理，駕駛手感、HK$75 日租及 Harbour Go 專屬接單均為遊戲設定。每單零、一、兩件收費行李的機率為 65%、30%、5%，每件另收 HK$6。停在的士站仍可換車或休息。

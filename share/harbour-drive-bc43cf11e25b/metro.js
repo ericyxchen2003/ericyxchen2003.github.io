@@ -6,7 +6,8 @@ window.HKMetro=(()=>{
   const stations=[
     [[501,98,'#52767c','九龍灣','Kowloon Bay',-6.3],[1677,98,'#287367','牛頭角','Ngau Tau Kok',-7.8],
      [2505,98,'#ac392f','觀塘','Kwun Tong',-7.8]],
-    [[350,110,'#487eb0','九龍塘','Kowloon Tong']],[],[]
+    [[350,110,'#487eb0','九龍塘','Kowloon Tong']],[],[],
+    [[300,95,'#be7752','杏花邨','Heng Fa Chuen'],[1770,96,'#315a8d','柴灣','Chai Wan']]
   ];
   const routes=HKMetroData.map((data,index)=>{
     const {step,points}=data,end=points.length-1,length=step*end;
@@ -100,7 +101,7 @@ window.HKMetro=(()=>{
     const A=a.half+2.22,B=b.half+2.22;
     const bank=path.banks.some(([l,r])=>s>=l&&s<r);
     const island=stop&&path.index===0;
-    const W=stop&&path.index===1?6.55:A,V=stop&&path.index===1?6.55:B;
+    const W=stop&&path.index!==0?6.55:A,V=stop&&path.index!==0?6.55:B;
     strip(m,a,b,0,0,W*2,V*2,-.84,-.23,'#676763',concrete,shade);
     strip(m,a,b,0,0,W*2-1,V*2-1,bank?-14:-1.54,-.84,shade,bank?'#76776b':'#a19e96',bank?null:shade);
     if(island){
@@ -210,7 +211,7 @@ window.HKMetro=(()=>{
       }
     }
     if(i===0)portal(m,path,1);
-    if(j===path.points.length-1)portal(m,path,-1);
+    if(j===path.points.length-1&&path.index!==4)portal(m,path,-1);
     return m.finish();
   }
 
@@ -244,7 +245,7 @@ window.HKMetro=(()=>{
 
   // One small opaque atlas per rolling stock type. The doors, reflection
   // bands and interior lights need no transparent panes or individual draws.
-  function livery(east){
+  function livery(east,island){
     return texture(1024,256,c=>{
       const stripe=east?'#358eba':'#c62839';
       function fill(x,y,w,h,col){c.fillStyle=col;c.fillRect(x,y,w,h);}
@@ -279,7 +280,7 @@ window.HKMetro=(()=>{
         fill(x+12,174,46,46,'#425c69');fill(x+66,174,46,46,'#425c69');
         fill(x+19,162,86,15,'#0c1719');
         c.textAlign='center';c.font='bold 12px sans-serif';c.fillStyle='#ffb43a';
-        c.fillText(east?(i>=2?'羅湖':'金鐘'):(i>=2?'黃埔':'調景嶺'),x+62,174);
+        c.fillText(island?(i>=2?'堅尼地城':'柴灣'):east?(i>=2?'羅湖':'金鐘'):(i>=2?'黃埔':'調景嶺'),x+62,174);
         fill(x,230,124,17,stripe);
         for(const k of [7,95])fill(x+k,229,21,7,i%2?'#ff2525':'#fffce0');
       }
@@ -359,7 +360,7 @@ window.HKMetro=(()=>{
   function create(scene,height){
     const group=new T.Group(),steelwork=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide});
     group.name='港鐵 · 地面及架空路段';scene.add(group);
-    const cells=[],signs=[],stocks=[],sections=[];
+    const cells=[],signs=[],stocks=[],sections=[],carBodies=[];
     let seconds=0,lamps=0,serviceStart=-Infinity,serviceEnd=Infinity,lastX=Infinity,lastZ=Infinity,lastRange=0;
     for(const path of routes){
       for(let i=0;i<path.points.length-1;i+=18){
@@ -370,18 +371,20 @@ window.HKMetro=(()=>{
       const cycles=[1,-1].map(dir=>({dir,...timetable(path,dir)}));
       sections.push({path,cycles,near:false,epoch:null});
     }
-    function stock(east){
-      const k=+east;
+    function stock(k){
+      const east=k===1;
       if(!stocks[k]){
-        const tex=livery(east);
+        const tex=livery(east,k===2);
         const mat=new T.MeshLambertMaterial({map:tex,vertexColors:true,side:T.DoubleSide,
           emissive:0xffffff,emissiveMap:tex,emissiveIntensity:.36*lamps});
-        stocks[k]={mat,geometry:[0,1,-1,2,-2].map(c=>carriage(east,c)),pool:[],used:0};
+        // The two eight-car fleets share bodies. Only their destination atlases differ.
+        const geometry=carBodies[+east]??=[0,1,-1,2,-2].map(c=>carriage(east,c));
+        stocks[k]={mat,geometry,pool:[],used:0};
       }
       const set=stocks[k],index=set.used++;
       if(!set.pool[index]){
         const train=new T.Group();
-        train.name=east?'東鐵綫 · 9 卡':'觀塘綫 · 8 卡';
+        train.name=k===2?'港島綫 · 8 卡':east?'東鐵綫 · 9 卡':'觀塘綫 · 8 卡';
         for(const [i,g] of set.geometry.slice(0,3).entries()){
           const part=new T.InstancedMesh(g,set.mat,i?1:east?7:6);
           part.boundingSphere=new T.Sphere();part.instanceMatrix.setUsage(T.DynamicDrawUsage);train.add(part);
@@ -392,10 +395,10 @@ window.HKMetro=(()=>{
     }
     const front=new T.Vector3(),rear=new T.Vector3(),up=new T.Vector3(0,1,0),matrix=new T.Matrix4();
     function consist(path,dir,s){
-      const east=path.index>0,count=east?9:8,pitch=east?23.65:22.46;
-      const train=stock(east);
+      const fleet=path.index===4?2:path.index?1:0,east=fleet===1,count=east?9:8,pitch=east?23.65:22.46;
+      const train=stock(fleet);
       train.visible=true;
-      const set=stocks[+east];
+      const set=stocks[fleet];
       train.children[1].geometry=set.geometry[dir===1?1:3];
       train.children[2].geometry=set.geometry[dir===1?2:4];
       for(const mesh of train.children)mesh.count=0;
@@ -474,6 +477,7 @@ window.HKMetro=(()=>{
             // Gate departures, never remove an in-service train at closing.
             if(seconds-t<serviceStart||seconds-t>=serviceEnd)continue;
             const s=cycle.at(t);
+            if(path.index===4&&s>path.stops[1][0])continue;
             if(s< -95||s>path.length+95)continue;
             const p=path.at(clamp(s,0,path.length));
             if(Math.hypot(p.x-x,p.z-z)>range-20)continue;

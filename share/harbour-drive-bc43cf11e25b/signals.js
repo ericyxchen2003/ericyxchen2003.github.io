@@ -163,6 +163,16 @@
       group.offset=(positionSeed%previousCycle)/previousCycle*group.cycle;
       groups.push(group);
     }
+    // A through road and its left slip can have contiguous stop bars. If the
+    // inner pole falls in the slip lane, relocating it to the kerb would put
+    // two identical lamps side by side. Keep both controls for lane queries.
+    const lampHeads=heads.filter(h=>!groups[h.group].stages[h.stage].some(left=>{
+      if(left===h||!h.roadEn||left.roadEn!==h.roadEn||dot(h,left)<.98)return false;
+      const vx=left.x-h.x,vz=left.z-h.z;
+      const across=vx*h.dz-vz*h.dx;
+      if(across<=0||across>(h.width+left.width)/2||Math.abs(vx*h.dx+vz*h.dz)>1)return false;
+      return Math.abs((h.poleX-left.x)*left.dz-(h.poleZ-left.z)*left.dx)<left.width/2;
+    }));
     // Only heads, groups and their approach corridors are needed during a drive.
     incoming.clear();
     neighbours.clear();
@@ -203,7 +213,7 @@
       if(best){const [phase,secondsLeft]=timing(best.head);best.phase=phase;best.secondsLeft=secondsLeft;}
       return best;
     }
-    return { heads,groups,approach,step(dt){if(Number.isFinite(dt)&&dt>0)clock+=dt;},
+    return { heads,lampHeads,groups,approach,step(dt){if(Number.isFinite(dt)&&dt>0)clock+=dt;},
       phaseFor(h){return timing(h)[0];}, secondsLeft(h){return timing(h)[1];} };
   }
   global.HKSignals={create};

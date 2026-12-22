@@ -544,7 +544,7 @@ window.HKKennedyTownGuide=(()=>{
     ["jl-henderson","軒德蓀道","Henderson Road",2397.7,3082.8,"Henderson Road","轩德荪道 渣甸山"],
     ["jl-cooper","谷柏道","Cooper Road",2183.1,3138.9,"Cooper Road","谷柏道 渣甸山"],
     ["jl-gold","高士美道","Goldsmith Road",2222.9,3073.5,"Goldsmith Road","高士美道 渣甸山"],
-    ["jl-butler","畢拉山道","Mount Butler Road",2750.0,2841.0,"Mount Butler Road","毕拉山道 渣甸山"],
+    ["jl-butler","畢拉山道","Mount Butler Road",2750.0,2841.0,"Mount Butler Road","毕拉山道 小马山 小馬山 畢拿山 毕拿山 渣甸山"],
     ["hv-race","跑馬地馬場","Happy Valley Racecourse",1003.9,2538.1,"Wong Nai Chung Road","跑马地马场 快活谷 賽馬會 看台"],
     ["hv-museum","香港賽馬博物館","Hong Kong Racing Museum",984.2,2414.4,"Wong Nai Chung Road","赛马博物馆 快活看台"],
     ["hv-hq","香港賽馬會總部大樓","Jockey Club Headquarters",1171.5,2248.5,"Sports Road","香港赛马会总部 体育道"],
@@ -588,7 +588,7 @@ window.HKKennedyTownGuide=(()=>{
     ["jl-gardens","渣甸山花苑","Jardine’s Lookout Garden Houses",2547.8,2792.7,"Moorsom Road","渣甸山花苑 睦诚道"],
     ["jl-play","渣甸山居民協會球場","Jardine’s Lookout Recreation Ground",2299.9,3127.0,"Purves Road","渣甸山球场 包华士道"],
     ["jl-park","聖公會幼稚園（畢拉山）","SKH Kindergarten · Mount Butler",2702.4,2802.6,"Clementi Road","圣公会幼稚园 金文泰道"],
-    ["jl-trail","金督馳馬徑（畢拉山道口）","Sir Cecil’s Ride · Mount Butler Road",3258.5,2855.5,"Mount Butler Road","金督驰马径 渣甸山行山徑 毕拉山道"]
+    ["jl-trail","金督馳馬徑（畢拉山道口）","Sir Cecil’s Ride · Mount Butler Road",3258.5,2855.5,"Mount Butler Road","金督驰马径 渣甸山行山徑 毕拉山道 小马山 小馬山 畢拿山 毕拿山"]
   ];
   const neighbourhoods=[
     ["wx-garden","禮頓山公眾休憩花園（山腳）","Leighton Hill Public Garden · Approach",1368.2,2355.3,"Wong Nai Chung Road","礼顿山公众休憩花园 黃泥涌道"],
@@ -624,6 +624,107 @@ window.HKKennedyTownGuide=(()=>{
     ["wx-trail","黃泥涌峽徑入口","Wong Nai Chung Gap Trail",2873.9,4207.3,"Tai Tam Reservoir Road","黄泥涌峡径 郊野公園 大潭水塘道"]
   ];
   const northPoint=[
+    // Use the public roadside approaches, outside cemetery and institution gates.
+    ['er-war','西灣國殤紀念墳場','Sai Wan War Cemetery',6609,4166,'Cape Collinson Road','西湾国殇纪念坟场 西灣戰爭墳場 歌连臣角道','sight'],
+    ['er-hall','哥連臣角火葬場（路口）','Cape Collinson Crematorium Entrance',6229,4353,'Cape Collinson Road','歌連臣角火葬場 哥连臣角火葬场 大潭峽','building'],
+    ['er-buddhist','佛教墳場（歌連臣角道）','Buddhist Cemetery',6504,4320,'Cape Collinson Road','佛教坟场 歌连臣角道','sight'],
+    ['er-permanent','哥連臣角華人永遠墳場','Cape Collinson Chinese Permanent Cemetery',7090,4039,'Cape Collinson Road','华人永远坟场 歌連臣角 柴灣墳場','sight'],
+    ['er-garden','哥連臣角新廈靈灰安置所','Cape Collinson – San Ha Columbarium',7286,3874,'Cape Collinson Road','歌連臣角 新厦灵灰安置所','building'],
+    ['er-rest','晨樂亭（歌連臣角道）','Morning Pavilion · Cape Collinson Road',8424,4346,'Cape Collinson Road','晨乐亭 黑角頭 銀灣山 龍躍徑','park'],
+    ['er-cape','歌連臣角懲教所（閘外）','Cape Collinson Correctional Institution · Roadside',8614,4916,'Cape Collinson Road','歌连臣角惩教所 哥連臣角 歌連臣角炮台','building'],
+    ['ssw-complex', '小西灣綜合大樓', 'Siu Sai Wan Complex', 8159.1, 3612.9, 'Siu Sai Wan Road', '小西湾综合大楼 體育館 游泳池 圖書館', 'sight'],
+    ['ssw-stadium', '小西灣運動場', 'Siu Sai Wan Sports Ground', 7995.8, 3191.0, 'Fu Hong Street', '小西湾运动场 球場 富康街', 'sight'],
+    ['ssw-resort', '藍灣半島', 'Island Resort', 8305.8, 3255.8, 'Island Resort PTI', '蓝湾半岛 公共運輸交匯處', 'transit'],
+    ['ssw-mall', '藍灣廣場', 'Island Resort Mall', 8273.8, 3330.8, 'Siu Sai Wan Road', '蓝湾广场 藍灣商場', 'shop'],
+    ['ssw-water', '小西灣海濱花園', 'Siu Sai Wan Promenade', 8418.3, 3456.6, 'Siu Sai Wan Road', '小西湾海滨花园 龍躍徑', 'sight'],
+    ['ssw-plaza', '小西灣廣場', 'Siu Sai Wan Plaza', 8169.2, 3646.5, 'Siu Sai Wan Road', '小西湾广场 商場', 'shop'],
+    ['ssw-estate', '小西灣邨', 'Siu Sai Wan Estate', 8096.4, 3534.6, 'Siu Sai Wan Road', '小西湾邨 瑞發樓', 'building'],
+    ['ssw-full', '富景花園', 'Fullview Garden', 8459.0, 3566.4, 'Siu Sai Wan Road', '富景花园', 'building'],
+    ['ssw-fullmall', '富景商場', 'Fullview Shopping Centre', 8366.5, 3689.2, 'Siu Sai Wan Road', '富景商场', 'shop'],
+    ['ssw-harmony', '富欣花園', 'Harmony Garden', 8103.6, 3276.5, 'Siu Sai Wan Road', '富欣花园', 'building'],
+    ['ssw-cheery', '富怡花園', 'Cheerful Garden', 8275.1, 3589.7, 'Fu Yee Road', '富怡花园', 'building'],
+    ['ssw-green', '佳翠苑', 'Kai Tsui Court', 8314.9, 3718.9, 'Siu Sai Wan Road', '佳翠苑 顯翠閣', 'building'],
+    ['ssw-hills', '曉翠苑', 'Hiu Tsui Court', 7980.9, 3673.9, 'Hiu Tsui Street', '晓翠苑', 'building'],
+    ['ssw-health', '小西灣康健綜合大樓', 'Siu Sai Wan Health Complex', 8124.1, 3558.2, 'Siu Sai Wan Road', '小西湾康健综合大楼', 'building'],
+    ['ssw-han', '漢華中學', 'Hon Wah College', 8227.2, 3409.3, 'Harmony Road', '汉华中学', 'building'],
+    ['ssw-fuk', '福建中學（小西灣）', 'Fukien Secondary School (Siu Sai Wan)', 8353.6, 3495.7, 'Fu Yee Road', '福建中学 小西湾', 'building'],
+    ['ssw-foundation', '中華基金中學', 'The Chinese Foundation Secondary School', 8184.8, 3452.0, 'Harmony Road', '中华基金中学', 'building'],
+    ['ssw-method', '衛理中學', 'Methodist Church Hong Kong Wesley College', 8449.1, 3559.3, 'Siu Sai Wan Road', '卫理中学', 'building'],
+    ['ssw-ling', '嶺南衡怡紀念中學', 'Lingnan Hang Yee Memorial Secondary School', 8399.4, 3648.0, 'Siu Sai Wan Road', '岭南衡怡纪念中学', 'building'],
+    ['ssw-pui', '培僑小學', 'Pui Kiu Primary School', 8287.0, 3565.6, 'Fu Yee Road', '培侨小学', 'building'],
+    ['cw-station', '柴灣站', 'Chai Wan Station', 6879.7, 3502.4, 'Kut Shing Street', '柴湾站 地铁站 港鐵 吉勝街', 'transit'],
+    ['cw-jade', '新翠商場', 'New Jade Shopping Arcade', 6841.6, 3535.0, 'Kut Shing Street', '新翠商场 新翠花園', 'shop'],
+    ['cw-law', '羅屋民俗館', 'Law Uk Folk Museum', 6775.0, 3519.9, 'Kut Shing Street', '罗屋民俗馆 羅屋 客家', 'sight'],
+    ['cw-youth', '青年廣場', 'Youth Square', 6874.5, 3605.2, 'Chai Wan Road', '青年广场 Y旅舍', 'sight'],
+    ['cw-wan', '環翠商場', 'Wan Tsui Shopping Centre', 7065.9, 3632.5, 'Chai Wan Road', '环翠商场 環翠邨', 'shop'],
+    ['cw-park', '柴灣公園', 'Chai Wan Park', 7090.2, 3481.4, 'Yee Shing Street', '柴湾公园 湖', 'sight'],
+    ['cw-market', '柴灣市政大廈', 'Chai Wan Municipal Services Building', 7200.1, 3644.3, 'San Ha Street', '柴湾市政大厦 柴灣街市 圖書館', 'building'],
+    ['cw-sport', '柴灣體育館', 'Chai Wan Sports Centre', 7180.0, 3462.1, 'Yee Shun Street', '柴湾体育馆 漁灣邨', 'building'],
+    ['cw-pool', '柴灣游泳池', 'Chai Wan Swimming Pool', 7869.8, 3351.2, 'Chai Wan Road', '柴湾游泳池', 'sight'],
+    ['cw-factory', '華廈邨華欣樓', 'Wah Yan House, Wah Ha Estate', 6822.1, 3482.1, 'Cheung Lee Street', '华厦邨 前柴灣工廠大廈', 'building'],
+    ['cw-ferry', '柴灣碼頭', 'Chai Wan Ferry', 7434.7, 3050.0, 'Sheung Ping Street', '柴湾码头 常平街', 'building'],
+    ['cw-industry', '柴灣工業城', 'Chai Wan Industrial City', 7451.7, 3142.0, 'Wing Tai Road', '柴湾工业城 永泰道', 'building'],
+    ['cw-depot', '城巴創富道車廠', 'Citybus Chong Fu Road Depot', 7553.8, 2564.4, 'Chong Fu Road', '城巴创富道车厂', 'building'],
+    ['cw-ive', '香港專業教育學院（柴灣）', 'IVE Chai Wan', 7314.5, 2712.3, 'Shing Tai Road', '柴湾分校 专业教育学院', 'building'],
+    ['cw-green', '康翠臺商場', 'Greenwood Terrace Shopping Arcade', 6718.5, 3283.4, 'Hong Man Street', '康翠台商场', 'shop'],
+    ['cw-hing', '興華廣場', 'Hing Wah Plaza', 6819.9, 3666.1, 'Wan Tsui Lane', '兴华广场 興華邨', 'shop'],
+    ['cw-clinic', '柴灣健康院', 'Chai Wan Health Centre', 6647.1, 3394.3, 'Hong Man Street', '柴湾健康院', 'building'],
+    ['cw-gap', '柴灣坳（柴灣道）', 'Chai Wan Gap (Chai Wan Road)', 6524.7, 2774.0, 'Chai Wan Road', '柴湾坳 柴灣峽 柴灣斜 大潭道 西灣山 西湾山', 'sight'],
+    ['cw-hospital', '東區尤德夫人那打素醫院', 'Pamela Youde Nethersole Eastern Hospital', 6800.4, 3028.2, 'Cheung Man Road', '东区医院 東區醫院 尤德夫人医院', 'building'],
+    ['cw-police', '柴灣警署', 'Chai Wan Police Station', 6761.3, 3031.7, 'Lok Man Road', '柴湾警署', 'building'],
+    ['cw-heng', '杏花邨站', 'Heng Fa Chuen Station', 7227.0, 2108.1, 'Shing Tai Road', '杏花村站 港鐵 地铁', 'transit'],
+    ['cw-east', '杏花新城東翼', 'Paradise Mall East', 7281.4, 2179.3, 'Shing Tai Road', '杏花新城东翼 盛泰道', 'shop'],
+    ['cw-west', '杏花新城西翼', 'Paradise Mall West', 7158.0, 2031.5, 'Shing Tai Road', '杏花新城西翼', 'shop'],
+    ['cw-bazaar', '杏花邨街市', 'Heng Fa Chuen Market', 7099.0, 1951.2, 'Shing Tai Road', '杏花村街市', 'shop'],
+    ['cw-sea', '杏花邨海濱長廊', 'Heng Fa Chuen Promenade', 7240.2, 1880.0, 'Shing Hong Lane', '杏花邨海滨长廊 白沙灣 白沙湾 Pak Sha Wan', 'sight'],
+    ['cw-garden', '杏花園', 'Heng Fa Villa', 7018.9, 1861.4, 'Shing Tai Road', '杏花园', 'building'],
+    ['skw-station', '筲箕灣站', 'Shau Kei Wan Station', 6137.9, 1902.9, 'Mong Lung Street', '筲箕湾站 港鐵 地铁站 望隆街', 'transit'],
+    ['skw-tram', '筲箕灣電車總站', 'Shau Kei Wan Tram Terminus', 6210.2, 2013.4, 'Shau Kei Wan Main Street East', '筲箕湾电车总站 叮叮 SKT', 'transit'],
+    ['skw-east', '筲箕灣東大街', 'Shau Kei Wan Main Street East', 6194.4, 1830.2, 'Shau Kei Wan Main Street East', '筲箕湾东大街 美食街', 'shop'],
+    ['skw-tin', '筲箕灣天后古廟', 'Tin Hau Temple, Shau Kei Wan', 6222.0, 1755.7, 'Shau Kei Wan Main Street East', '筲箕湾天后庙 東大街53號', 'sight'],
+    ['skw-city', '筲箕灣城隍廟', 'Shing Wong Temple, Shau Kei Wan', 6214.0, 2001.7, 'Shau Kei Wan Main Street East', '筲箕湾城隍庙', 'sight'],
+    ['skw-market', '前筲箕灣街市大廈', 'Former Shau Kei Wan Market', 6214.5, 1984.0, 'Shau Kei Wan Main Street East', '筲箕湾街市大厦', 'building'],
+    ['skw-kam', '金華街', 'Kam Wa Street', 6139.2, 2002.5, 'Kam Wa Street', '金华街 筲箕灣', 'shop'],
+    ['skw-centre', '筲箕灣中心', 'Shau Kei Wan Centre', 6108.1, 2130.3, 'Shau Kei Wan Road', '筲箕湾中心', 'building'],
+    ['skw-ming', '明華大廈', 'Ming Wah Dai Ha', 6245.0, 2247.7, 'Chai Wan Road', '明华大厦 柴灣道', 'building'],
+    ['skw-salesian', '慈幼英文學校', 'Salesian English School', 6196.0, 2243.8, 'Chai Wan Road', '慈幼英文学校', 'school'],
+    ['skw-mall', '愛東商場', 'Oi Tung Shopping Centre', 5990.6, 1673.0, 'Oi Yin Street', '爱东商场 愛東邨 爱东邨 愛賢街', 'shop'],
+    ['skw-garden', '愛蝶灣', 'Aldrich Garden', 5999.9, 1600.0, 'Oi Yin Street', '爱蝶湾 愛賢街', 'building'],
+    ['skw-prom', '愛秩序灣海濱花園', 'Aldrich Bay Promenade', 5930.0, 1460.2, 'Oi Kan Road', '爱秩序湾海滨花园 避風塘 爱勤道', 'sight'],
+    ['skw-service', '愛秩序灣綜合服務大樓', 'Aldrich Bay Integrated Services Building', 5882.6, 1782.1, 'Aldrich Bay Road', '爱秩序湾综合服务大楼', 'building'],
+    ['skw-primary', '愛秩序灣官立小學', 'Aldrich Bay Government Primary School', 5986.7, 1468.1, 'Oi Kan Road', '爱秩序湾官立小学', 'school'],
+    ['skw-hall', '愛秩序灣社區會堂', 'Aldrich Bay Community Hall', 5671.3, 1531.3, 'Oi Tak Street', '爱秩序湾社区会堂', 'building'],
+    ['skw-tam', '筲箕灣譚公廟', 'Tam Kung Temple, Shau Kei Wan', 6244.4, 1506.3, 'Tam Kung Temple Road', '筲箕湾谭公庙 谭公庙道 阿公岩', 'sight'],
+    ['skw-fish', '筲箕灣魚類批發市場', 'Shau Kei Wan Wholesale Fish Market', 6485.7, 1429.8, 'Tam Kung Temple Road', '筲箕湾鱼类批发市场 阿公岩魚市場', 'shop'],
+    ['skw-village', '阿公岩村', 'A Kung Ngam Village', 6482.3, 1517.8, 'A Kung Ngam Village Road', '阿公岩村里 阿公岩村道', 'building'],
+    ['skw-road', '阿公岩道', 'A Kung Ngam Road', 6337.9, 1573.0, 'A Kung Ngam Road', '阿公岩 工業區', 'building'],
+    ['skw-school', '筲箕灣崇真學校', 'Shau Kei Wan Tsung Tsin School', 6300.9, 1552.8, 'A Kung Ngam Village Road', '筲箕湾崇真学校', 'school'],
+    ['skw-museum', '香港抗戰及海防博物館', 'Hong Kong Museum of the War of Resistance and Coastal Defence', 6501.6, 1453.5, 'Tam Kung Temple Road', '香港抗战及海防博物馆 香港海防博物館 鯉魚門炮台 鲤鱼门 港岛', 'sight'],
+    ['skw-park', '鯉魚門公園', 'Lei Yue Mun Park', 6380.8, 2502.2, 'Chai Wan Road', '鲤鱼门公园 度假村 軍營 柴湾道 港島', 'sight'],
+    ['skw-fire', '筲箕灣消防局', 'Shau Kei Wan Fire Station', 6361.9, 2487.2, 'Chai Wan Road', '筲箕湾消防局', 'building'],
+    ['swh-station','西灣河站','Sai Wan Ho Station',5376,1564,'Shau Kei Wan Road','西湾河站 港鐵 地铁站 筲箕灣道 B出口','transit'],
+    ['swh-civic','西灣河文娛中心','Sai Wan Ho Civic Centre',5387,1580,'Shau Kei Wan Road','西湾河文娱中心 西灣河市政大廈 西湾河街市 西灣河體育館','sight'],
+    ['swh-tai-on','太安樓','Tai On Building',5396,1508,'Tai On Street','太安楼 太安街 小食街','shop'],
+    ['swh-archive','香港電影資料館','Hong Kong Film Archive',5392,1198,'Lei King Road','香港电影资料馆 鯉景道50號 电影院','sight'],
+    ['swh-court','東區法院大樓','Eastern Law Courts Building',5600,1317,'Tai On Street','東區裁判法院 东区法院 东区裁判法院 太安街'],
+    ['swh-complex','西灣河綜合大樓','Sai Wan Ho Complex',5565,1358,'Tai On Street','西湾河综合大楼 社區會堂 公共圖書館'],
+    ['swh-health','西灣河健康中心','Sai Wan Ho Health Centre',5527,1332,'Lei King Road','西湾河健康中心 鯉景道'],
+    ['swh-kis','韓國國際學校','Korean International School',5432,1237,'Lei King Road','韩国国际学校 鯉景道'],
+    ['swh-pier','西灣河碼頭','Sai Wan Ho Ferry Pier',5568,1081,'Tai Hong Street','西湾河码头 三家村 觀塘 渡輪 太康街','transit'],
+    ['swh-soho','蘇豪東','Soho East',5532,1046,'Tai Hong Street','苏豪东 海旁餐廳 太康街','shop'],
+    ['swh-lei','鯉景灣','Lei King Wan',5473,988,'Tai Hong Street','鲤景湾 太康街'],
+    ['swh-park','鰂魚涌公園海濱','Quarry Bay Park Promenade',5381,972,'Lei King Road','西灣河海濱公園 海滨长廊','park'],
+    ['swh-grand','嘉亨灣','Grand Promenade',5589,1169,'Tai Hong Street','嘉亨湾 西灣河公共運輸交匯處 太康街'],
+    ['swh-les','逸濤灣','Les Saisons',5652,1322,'Oi Kan Road','逸涛湾 愛勤道'],
+    ['swh-marine','水警總區總部','Marine Regional Headquarters',5603,1120,'Tai Hong Street','水警总部 水警港口分區 太康街'],
+    ['swh-plaza','西灣河中心','Sai Wan Ho Plaza',5263,1424,'Shau Kei Wan Road','西湾河中心 筲箕湾道','shop'],
+    ['swh-fire','西灣河消防局','Sai Wan Ho Fire Station',5176,1453,'Tai Foo Street','西湾河消防局 救護站 太富街'],
+    ['swh-cross','聖十字架堂','Holy Cross Church',5226,1643,'Yiu Hing Road','圣十字架堂 天主教 耀興道'],
+    ['swh-old','西灣河街','Sai Wan Ho Street',5468,1722,'Sai Wan Ho Street','西湾河街 海寧街 海宁街'],
+    ['swh-trams','西灣河電車廠','Sai Wan Ho Tram Depot',5676,1749,'Shau Kei Wan Road','西湾河电车厂 香港電車 筲箕灣道','transit'],
+    ['swh-hing','興東商場','Hing Tung Shopping Centre',5160,1784,'Yiu Hing Road','兴东邨 興東邨 耀兴道','shop'],
+    ['swh-yiu','耀東商場','Yiu Tung Shopping Centre',5550,2107,'Yiu Hing Road','耀东邨 耀東邨 耀兴道','shop'],
+
     ['qb-station','鰂魚涌站','Quarry Bay Station',4138,892,"King's Road",'鲗鱼涌站 鲫鱼涌站 鰂魚涌地鐵站 港鐵 英皇道','transit'],
     ['qb-finnie','芬尼街','Finnie Street',4159,853,'Finnie Street','海光街 鰂魚涌站B出口'],
     ['qb-water','海裕街海濱','Hoi Yu Street Waterfront',4252,492,'Hoi Yu Street','海裕街海滨 鰂魚涌海旁','park'],
@@ -631,7 +732,7 @@ window.HKKennedyTownGuide=(()=>{
     ['qb-two','太古坊二座','Two Taikoo Place',4349,1071,'Pan Hoi Street','濱海街 滨海街'],
     ['qb-one','太古坊一座','One Taikoo Place',4434,935,'Westlands Road','華蘭路 华兰路'],
     ['qb-east','港島東中心','One Island East',4434,1097,'Westlands Road','港岛东中心 太古坊'],
-    ['qb-park','柏架山道自然徑入口','Mount Parker Road Trailhead',4195,1605,'Mount Parker Road','林邊 紅屋 Woodside 林边 红屋 柏架山道自然径','park'],
+    ['qb-park','柏架山道自然徑入口','Mount Parker Road Trailhead',4195,1605,'Mount Parker Road','林邊 紅屋 Woodside 林边 红屋 柏架山道自然径 大風坳 大风坳','park'],
     ['qb-market','鰂魚涌市政大廈','Quarry Bay Municipal Services Building',4321,1353,'Quarry Bay Street','鲗鱼涌市政大厦 鰂魚涌街市 圖書館 体育馆'],
     ['qb-monster','益昌大廈','Yick Cheong Building',4371,1254,"King's Road",'怪獸大廈 怪兽大厦 益昌大厦 海景樓 海山樓 福昌樓 益發大廈 Monster Building','sight'],
     ['qb-complex','鰂魚涌社區綜合大樓','Quarry Bay Community Complex',4504,1406,'Greig Road','鲗鱼涌社区综合大楼 基利路'],
@@ -709,7 +810,7 @@ window.HKKennedyTownGuide=(()=>{
         /^cen-(market|court|gas|mission|magistracy|dairy|wheel|maritime|tai-kwun|lkf|pottinger|cenotaph|flagstaff|st-john|cathedral|hollywood|arts)$/.test(id)?'sight':'building']),
       ...sheung.map(r=>['sw-'+r[0],r[7]||({station:'transit',tram:'transit',ferry:'transit',market:'sight','man-mo':'sight',antiques:'shop',bonham:'shop',seafood:'shop',jervois:'shop'}[r[0]])||'building']),
       ...sai.map(r=>['syp-'+r[0],r[7]||({park:'park',steps:'sight',escalator:'sight',herbs:'shop'}[r[0]])||'building'])]),
-    gates:{'鰂魚涌':'qb-station','康山':'korn-plaza','太古城':'tks-city','七姊妹':'ttm-market','北角':'np-station','炮台山':'fh-station','寶馬山':'bh-terminal','奇力島': 'wx-yacht', '鵝頸': 'wx-north', '摩理臣山': 'wx-pool', '禮頓山': 'wx-hall', '加路連山': 'wx-club', '掃桿埔': 'wx-olympic', '黃泥涌峽': 'wx-gap', '金馬倫山': 'wx-cameron', '灣仔峽': 'wx-park',
+    gates:{'柏架山':'qb-park','大風坳':'qb-park','小馬山':'jl-trail','畢拿山':'jl-trail','西灣山':'cw-gap','白沙灣':'cw-sea','歌連臣角':'er-rest','小西灣':'ssw-complex','柴灣':'cw-station','柴灣坳':'cw-gap','杏花邨':'cw-heng','筲箕灣':'skw-station','愛秩序灣':'skw-prom','阿公岩':'skw-village','鯉魚門（港島）':'skw-museum','西灣河':'swh-station','鰂魚涌':'qb-station','康山':'korn-plaza','太古城':'tks-city','七姊妹':'ttm-market','北角':'np-station','炮台山':'fh-station','寶馬山':'bh-terminal','奇力島': 'wx-yacht', '鵝頸': 'wx-north', '摩理臣山': 'wx-pool', '禮頓山': 'wx-hall', '加路連山': 'wx-club', '掃桿埔': 'wx-olympic', '黃泥涌峽': 'wx-gap', '金馬倫山': 'wx-cameron', '灣仔峽': 'wx-park',
       '跑馬地':'hv-tram','渣甸山':'jl-shops','大坑':'th-dragon','大坑半山':'th-terrace','銅鑼灣':'cb-park','天后':'cb-mtr','東角':'ep-sogo','灣仔':'wc-mtr','馬己仙峽':'ml-gap','歌賦山':'hill-gough','中環蘇豪區':'soho-staunton','太平山區':'tps-street','西半山':'ml-museum','中半山':'ml-tregunter','摩星嶺':'hill-davis','沙灣坳':'hill-sandy','龍虎山':'hill-lung-fu','西高山':'hill-high-west',
       '太平山':'hill-garden','爐峰峽':'hill-tower','奇力山':'hill-kellett','金鐘':'adm-station','添馬':'adm-tamar-park','中環':'cen-central-station','堅尼地城':'kdt-station','石塘咀':'stt-market','西營盤':'syp-station','上環':'sw-station'},
     // Shared buildings and estates have no survey polygon of their own.
@@ -718,6 +819,22 @@ window.HKKennedyTownGuide=(()=>{
     region:{key:'region:sai-wan',kind:'district',name:'西環',en:'Western District',alias:'西环 西區 西区 Sai Wan Navy Bay West Point Western',x:-3790,z:1300,extent:[-5460,530,-2220,2010]},
     aliases:Object.fromEntries(points.map(s=>[s[0],s[6]])),
     districts:[
+      ['柏架山','Mount Parker',5140,3325,'柏架山道 雷達站 雷达站'],
+      ['小馬山','Siu Ma Shan',3873,2822,'小马山'],
+      ['畢拿山','Mount Butler',4238,3138,'毕拿山 畢拉山'],
+      ['大風坳','Quarry Gap',4452,3195,'大风坳 Quarry Pass'],
+      ['西灣山','Sai Wan Shan',6740,2614,'西湾山 西灣炮台'],
+      ['白沙灣','Pak Sha Wan',7234,1842,'白沙湾 杏花邨海濱'],
+      ['歌連臣角','Cape Collinson',8756,3814,'歌连臣角 哥連臣角 黑角頭 黑角头 燈塔'],
+      ['小西灣','Siu Sai Wan',8220,3500,'小西湾 小西灣邨 藍灣半島'],
+      ['柴灣','Chai Wan',7050,3400,'柴湾 柴灣站 新翠'],
+      ['柴灣坳','Chai Wan Gap',6512,2767,'柴湾坳 柴灣峽 柴灣斜'],
+      ['杏花邨','Heng Fa Chuen',7160,2120,'杏花村 盛泰道 白沙灣'],
+      ['筲箕灣','Shau Kei Wan',6135,1975,'筲箕湾 東大街 電車總站'],
+      ['愛秩序灣','Aldrich Bay',5898,1546,'爱秩序湾 愛東邨 愛蝶灣'],
+      ['阿公岩','A Kung Ngam',6415,1554,'阿公岩村 譚公廟 魚市場'],
+      ['鯉魚門（港島）','Lei Yue Mun (HK Island)',6680,1830,'鲤鱼门 港岛 鯉魚門公園 海防博物館'],
+      ['西灣河','Sai Wan Ho',5390,1510,'西湾河 太安樓 蘇豪東 嘉亨灣'],
       ['鰂魚涌','Quarry Bay',4160,945,'鲗鱼涌 鲫鱼涌 鰂魚涌街 太古坊'],
       ['康山','Kornhill',4750,1300,'康怡 康山道 康怡花园'],
       ['太古城','Taikoo Shing',4888,1088,'太古城中心 太古灣 太古湾'],
@@ -753,6 +870,19 @@ window.HKKennedyTownGuide=(()=>{
       ['石塘咀','Shek Tong Tsui',-3490,1040,'石塘嘴 Belcher Point 港島 香港島 中西區']],
     districtAt(x,z){
       if(!HKKennedyTown.onIsland(x,z))return null;
+      if((x>5990&&z>4120)||(x>6770&&z>3970)||(x>7030&&z>3780&&z>4040-(x-7100)*.95)||(x>8550&&z>3680))return ['歌連臣角','CAPE COLLINSON'];
+      if(x>7120&&x<7350&&z>1680&&z<1850)return ['白沙灣','PAK SHA WAN'];
+      if(x>6600&&x<6840&&z>2370&&z<2690)return ['西灣山','SAI WAN SHAN'];
+      if(x>3600&&x<5620&&z>2420&&z<3700){
+        if(x<4050)return ['小馬山','SIU MA SHAN'];
+        if(x<4340)return ['畢拿山','MOUNT BUTLER'];
+        if(x<4630&&z>3000&&z<3350)return ['大風坳','QUARRY GAP'];
+        return ['柏架山','MOUNT PARKER'];
+      }
+      if(z>2900&&x>=(z<3400?7990:7950))return ['小西灣','SIU SAI WAN'];
+      if(x>5850&&z>2540&&z<2890&&x<6690)return ['柴灣坳','CHAI WAN GAP'];
+      if(x>=6850&&z>=1630&&z<2430)return ['杏花邨','HENG FA CHUEN'];
+      if(x>5750&&z>=2890||x>=6690&&z>=2430)return ['柴灣','CHAI WAN'];
       // Identify the passes before testing the larger valley and hill.
       if(z>3860&&x>1530||z>3750&&z>4930-x*.48&&x>2020)return ['黃泥涌峽','WONG NAI CHUNG GAP'];
       if(z>3370&&x> -170&&x<885)return ['金馬倫山','MOUNT CAMERON'];
@@ -765,6 +895,11 @@ window.HKKennedyTownGuide=(()=>{
       if(z>2050&&z<2430&&x>=1570&&x<1910)return ['加路連山','CAROLINE HILL'];
       // The lower hillside belongs to Tai Hang. Follow the bend above
       // Chun Fai before descending towards Blue Pool Road and Happy Valley.
+      if(x>=6550||x>=6495&&z<1468||x>=6380&&z>1770)return ['鯉魚門（港島）','LEI YUE MUN'];
+      if(x>=6275&&z<2240||x>=6220&&z<=1510)return ['阿公岩','A KUNG NGAM'];
+      if(x>=5660&&x<6200&&z<Math.min(1810,1670+(x-5680)*.72))return ['愛秩序灣','ALDRICH BAY'];
+      if(x>=5860||x>=5770&&z>=1795)return ['筲箕灣','SHAU KEI WAN'];
+      if(x>=5260||x>=5158&&z>=1265||x>=5030&&z>=1420||x>=4900&&z>=1790)return ['西灣河','SAI WAN HO'];
       if(x>=4058&&z<1970){
         if(x>4540&&z>=1230&&x<4635||x>4660&&z>=1139&&x<4910||x>=4910&&z>=1220||x>=4520&&z>1540)return ['康山','KORNHILL'];
         if(x>=4510&&z<=1270)return ['太古城','TAIKOO SHING'];
@@ -815,7 +950,7 @@ window.HKKennedyTownGuide=(()=>{
 })();
 if(window.HKTaxiRankRows)HKTaxiRankRows.push(...[[15,"西營盤・第一街","第一街","First Street",-2837.6,1053.3,"kdt33871995",[3,58.25,1,2.97]],[10,"石塘咀・干諾道西188號","干諾道西188號","Connaught Road West",-3540,975,"kdt89915795",[1,26.3,1,2.97],'crossHarbour'],[6,"堅尼地城・加多近街","加多近街","Cadogan Street",-4517.5,1568.7,"kdt26723817",[5,62.3,1,6],'crossHarbour'],[11,"堅尼地城・爹核士街","爹核士街","Davis Street",-4477.4,1373.7,"kdt26723834",[2,57.5,1,2.97]],[21,"堅尼地城・北街","北街","North Street",-4209.5,1497.7,"kdt26723866",[2,21.5,1,2.97]]]);
 if(window.HKTaxiRankRows)HKTaxiRankRows.push(...[[18,"上環・港澳碼頭","港澳碼頭","Chung Kong Road",-1879.6,905.1,"kdt26305540",[3,82.3,1,2.97]],[22,"上環・皇后街","皇后街","Queen Street",-2331.6,1005.2,"kdt148228867",[3,54.3,1,4.5]],[24,"上環・林士街","林士街","Rumsey Street",-1709.6,1055.1,"kdt26304559",[1,20.7,1,4.5]]]);
-if(window.HKTaxiRankRows)HKTaxiRankRows.push(...[[4,"中環・六號碼頭","六號碼頭","Man Kwong Street",-994.6,1026,"kdt253372588",[1,26.3,1,4.5]],[5,"中環・天星碼頭","天星碼頭","Man Kwong Street",-867.6,1096.9,"kdt960155310",[1,24.7,1,4.5]],[7,"中環・二號碼頭","二號碼頭","Man Kwong Street",-1355.6,921,"kdt248056219",[2,77.5,1,4.5]],[9,"中環・遮打道","遮打道","Chater Road",-1163.5,1584,"kdt995099065",[1,5.5,1,4.5]],[12,"中環・畢打街","畢打街","Pedder Street",-1294.5,1583,"kdt148461516",[2,6.3,1,7.54]],[13,"中環・愛丁堡廣場","愛丁堡廣場","Edinburgh Place",-961.5,1412,"kdt1511996744",[1,31.9,1,2.97]],[16,"中環・港景街","港景街","Harbour View Street",-1194.6,1301,"kdt26305050",[3,17.5,1,2.97]],[19,"中環・山頂纜車站","山頂纜車站","Tramway Lane",-1092.6,2025.2,"kdt42255303",[8,7.1,-1,4.7]]]);
+if(window.HKTaxiRankRows)HKTaxiRankRows.push(...[[4,"中環・六號碼頭","六號碼頭","Man Kwong Street",-994.6,1026,"kdt253372588",[1,26.3,1,4.5]],[5,"中環・天星碼頭","天星碼頭","Man Kwong Street",-867.6,1096.9,"kdt960155310",[1,24.7,1,4.5]],[7,"中環・二號碼頭","二號碼頭","Man Kwong Street",-1355.6,921,"kdt248056219",[2,77.5,1,4.5]],[9,"中環・遮打道","遮打道","Chater Road",-1163.5,1584,"kdt995099065",[1,6.25,1,4.5]],[12,"中環・畢打街","畢打街","Pedder Street",-1294.5,1583,"kdt148461516",[2,6.3,1,7.54]],[13,"中環・愛丁堡廣場","愛丁堡廣場","Edinburgh Place",-961.5,1412,"kdt1511996744",[1,31.9,1,2.97]],[16,"中環・港景街","港景街","Harbour View Street",-1194.6,1301,"kdt26305050",[3,17.5,1,2.97]],[19,"中環・山頂纜車站","山頂纜車站","Tramway Lane",-1092.6,2025.2,"kdt42255303",[8,7.1,-1,4.7]]]);
 if(window.HKTaxiRankRows)HKTaxiRankRows.push(...[[1,"金鐘・金鐘站一號","金鐘站一號","Admiralty Station Taxi Lane",-549.5,1865,"kdt47117722",[1,30.3,1,0]],[2,"金鐘・金鐘站二號","金鐘站二號","Admiralty Station Taxi Lane",-556.5,1869,"kdt88822733",[5,17.5,1,0]],[20,"金鐘・龍匯道","龍匯道","Lung Wui Road",-272.5,1674.9,"kdt837528372",[2,38.3,1,4.5]]]);
 if(window.HKTaxiRankRows)HKTaxiRankRows.push([26,"山頂・公共交通總站","山頂廣場 山顶广场 山顶公共交通总站","The Peak Public Transport Terminus",-2079.9,2846.7,"kdt156335621",[2,44,1,0]]);
 if(window.HKTaxiRankRows)HKTaxiRankRows.push(...[
@@ -850,6 +985,27 @@ if(window.HKTaxiRankRows)HKTaxiRankRows.push(...[
 if(window.HKTaxiRankRows)HKTaxiRankRows.push(
   [30,"北角・城市花園道","城市花園道","City Garden Road",2483.7,609.3,"kdt427344940",[3,32.5,1,4.53]],
   [35,"北角・北角道","北角道","North Point Road",2733.9,469.8,"kdt27030699",[1,25,1,4.53],"crossHarbour"],
+  [36,"筲箕灣・愛東商場","愛東商場","Oi Yin Street",5983.1,1673.2,"kdt260749525",[3,60.5,1,4.53]],
+  [34,"西灣河・鯉景道","鯉景道","Lei King Road",5358.9,1162.1,"kdt800107439",[6,3,1,4.53]],
+  [37,"西灣河・嘉亨灣","嘉亨灣","Grand Promenade PTI",5619.6,1214.4,"kdt246500816",[1,14,1,0]],
+  [44,"西灣河・太祥街","太祥街","Tai Cheong Street",5234.9,1344,"kdt32615242",[3,14.5,1,3],"crossHarbour"],
+  [47,"西灣河・興東邨","興東邨","Yiu Hing Road",5043.5,1645.1,"kdt233035248",[45,3,1,4.85]],
+  [48,"西灣河・耀東邨","耀東邨","Yiu Hing Road",5563.1,2117.7,"kdt1215583135",[1,29.5,-1,4.85]],
   [45,"太古城・太古城道","太古城道","Taikoo Shing Road",4888.5,1095.1,"kdt549748839",[1,7.5,1,4.53]],
   [46,"北角・和富道","和富道","Wharf Road",2602.9,488.3,"kdt85686235",[1,22,1,4.53]]
+);
+
+if(window.HKTaxiRankRows)HKTaxiRankRows.push(
+  [28,'柴灣・柴灣碼頭','常平街 柴湾码头','Sheung Ping Street, Chai Wan Ferry',7440,3057,'kdt28808644',[1,34.2,1,4.5]],
+  [29,'柴灣・金源里','柴灣道介乎金源里與永泰道','Chai Wan Road, Kam Yuen Lane',7336,3452,'kdt244381265',[3,41.8,1,5.6]],
+  [33,'柴灣・柴灣站','吉勝街近柴灣港鐵站 柴湾站','Kut Shing Street, Chai Wan Station',6873,3517,'kdt28808524',[3,20,1,2.45]],
+  [38,'杏花邨・杏花新城','盛泰道近杏花邨商場','Paradise Mall, Shing Tai Road, Heng Fa Chuen',7275,2184,'kdt243665304',[7,16,1,4.5]],
+  [39,'杏花邨・街市','盛泰道杏花邨街市外','Shing Tai Road, Heng Fa Chuen Market',7094,1955,'kdt646662407',[9,17.2,1,4.5],'crossHarbour']
+);
+
+if(window.HKTaxiRankRows)HKTaxiRankRows.push(
+  [40,'小西灣・藍灣半島過海站','藍灣半島公共運輸交匯處 蓝湾半岛过海','Island Resort PTI, Cross-Harbour',8297,3247,'kdt903036218',[1,54.5,1,0],'crossHarbour'],
+  [41,'小西灣・藍灣半島','藍灣半島公共運輸交匯處 蓝湾半岛','Island Resort PTI',8389,3287,'kdt511859963',[13,30.6,1,0]],
+  [42,'小西灣・富景花園','小西灣道近富景花園 富景花园','Siu Sai Wan Road, Fullview Garden',8463,3572,'kdt152653205',[13,1,1,4.5]],
+  [43,'小西灣・運動場','小西灣道運動場對面 小西湾运动场','Siu Sai Wan Road, Sports Ground',8107,3284,'kdt492620093',[6,45.4,1,4.5]]
 );

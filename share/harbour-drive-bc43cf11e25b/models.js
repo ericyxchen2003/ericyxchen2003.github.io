@@ -224,10 +224,10 @@
 
   const dark='#232f34', rubber='#232729', glass='#314c57', blueGlass='#526d75', aluminium='#b9c4bf';
   // Traffic wheels are baked into the body. Keep faces rotationally symmetric.
-  function wheel(b,side,z,radius) {
-    const x = side * (radius>.45 ? 1.15 : .78);
+  function wheel(b,side,z,radius,track,hub="#bfc1b2") {
+    const x = side * (track ?? (radius>.45 ? 1.15 : .78));
     b.cylinder(x,radius,z,radius,radius,.24,rubber,14,0,0,Math.PI/2);
-    b.cylinder(x+side*.125,radius,z,radius*.64,radius*.64,.025,'#bfc1b2',12,0,0,Math.PI/2);
+    b.cylinder(x+side*.125,radius,z,radius*.64,radius*.64,.025,hub,12,0,0,Math.PI/2);
     b.cylinder(x+side*.142,radius,z,radius*.31,radius*.31,.027,'#606664',10,0,0,Math.PI/2);
   }
   function cabinRing(y,halfWidth,front,rear,cut=.14) {
@@ -409,17 +409,228 @@
     });
     front.position.set(0,2.52,-5.905);front.rotation.y=Math.PI;group.add(front);
   }
+  // Small, baked traffic bodies. No cockpit, mirrors with render targets or
+  // per-frame texture updates from the playable vehicles.
+  function plates(b,front,rear,y,number){
+    for(const z of [front,rear]){
+      b.box(0,y,z,.48,.128,.034,z<0?'#f3f2e8':'#ffc340');
+      signText(b,number,0,y,z+Math.sign(z)*.02,.017,'#151a1d');
+    }
+  }
+  function taxiCap(b,y){
+    b.box(0,y+.015,.12,.57,.04,.21,dark);
+    b.box(0,y+.105,.12,.54,.15,.19,'#fff1d3');
+    for(const s of [-1,1])signText(b,'TAXI',0,y+.105,.12+s*.1,.022,'#c12024',s);
+  }
+  function taxiVan(b,mpv){
+    const red='#ce2432', roof='#e1e4df', trim='#172025';
+    const w=mpv ? .945 : .857, d=mpv?2.455:2.24, top=mpv?1.76:1.71;
+    const belt=mpv?1.065:1.005, base=mpv?-1.64:-1.34, brow=mpv?-.84:-.75;
+    loft(b,[cabinRing(.19,w-.095,-d+.11,d-.10),cabinRing(.32,w,-d,d),
+      cabinRing(.85,w,-d+.015,d),cabinRing(belt,w-.028,base,d-.055)],
+      [trim,red,red],red);
+    loft(b,[cabinRing(belt,w-.028,base,d-.055),cabinRing(top-.095,w-.11,brow,d-.20),
+      cabinRing(top-.035,w-.12,brow+.035,d-.18),cabinRing(top,w-.19,brow+.18,d-.28)],
+      [glass,roof,roof],roof);
+    for(const s of [-1,1]){
+      for(const z of mpv?[-1.49,1.48]:[-1.32,1.28])wheel(b,s,z,mpv ? .35 : .322,w-.083);
+      const post=(z,q,size,c)=>b.quad([s*(w-.024),belt,z],[s*(w-.024),belt,z+size],
+        [s*(w-.106),top-.09,q+size],[s*(w-.106),top-.09,q],c);
+      post(base+.14,brow+.14,.065,mpv?trim:roof);
+      post(.05,.05,.099,trim);post(1.12,1.07,.068,trim);
+      post(d-.45,d-.57,.265,mpv?trim:roof);
+      b.box(s*(w-.024),belt,.36,.03,.045,d-base-.47,trim);
+      b.box(s*w,.38,.08,.023,.054,2.12,mpv?aluminium:trim);
+      for(const z of [-.96,.09,1.03]) b.box(s*w,.588,z,.012,.528,.011,'#86212b');
+      for(const z of [-.07,mpv ? .28 : .9]) b.box(s*w,.85,z,.024,.036,.16,mpv?red:aluminium);
+      const mz=mpv?-1.04:-1.76;
+      b.box(s*(w+.015),1.024,mz,.06,.27,.055,trim);
+      b.box(s*(w+.076),1.128,mz,.20,.118,.145,mpv?trim:red);
+      b.box(s*(w+.076),1.128,mz+.075,.17,.087,.016,blueGlass);
+      if(mpv){
+        b.box(s*.70,.62,-2.455,.245,.226,.044,trim);
+        b.box(s*.70,.65,-2.48,.163,.082,.02,'#f6fafc');
+        b.box(s*.774,1.04,2.399,.13,.187,.041,'#bd202c');
+      }else{
+        b.box(s*.565,.724,-2.24,.35,.186,.041,'#fdf1d4');
+        b.box(s*.743,.73,-2.234,.069,.161,.045,'#ffa32c');
+        b.box(s*.694,1.04,2.132,.148,.717,.145,'#8f1426');
+        b.box(s*.674,.968,2.212,.13,.335,.071,'#ec3547');
+        b.box(s*.674,.957,2.25,.13,.07,.015,'#f8dcca');
+      }
+    }
+    b.box(0,.392,-d,.96,.161,.036,trim);
+    if(mpv){
+      b.box(0,.862,-2.415,1.52,.048,.074,'#e3fcff');
+      b.box(0,1.01,2.406,1.575,.115,.056,trim);
+      b.box(0,1.019,2.439,1.56,.042,.017,'#fc3840');
+      b.box(0,1.68,2.268,1.47,.059,.285,trim);
+    }else{
+      b.box(0,.685,-2.24,.762,.315,.058,trim);
+      for(let i=0;i<4;i++)b.box(0,.58+i*.076,-2.272,.75,.025,.012,aluminium);
+      b.box(0,.855,2.237,1.19,.044,.026,aluminium);
+    }
+    plates(b,-d-.021,d+.012,.491,mpv?'7712':'2180');
+    taxiCap(b,top);
+  }
+
+  function electricCrossover(b,paint){
+    const trim='#10151c', tint='#253946';
+    // Longitudinal sections: z, shoulder width, belt, roof height, roof half-width.
+    const sections=[
+      [-2.39,.68,.71,.75,.63],[-2.26,.842,.78,.834,.72],[-1.71,.947,.92,.977,.747],
+      [-1.30,.946,.963,1.042,.76],[-.79,.942,.983,1.344,.715],[-.36,.94,1,1.538,.684],
+      [.08,.938,1.018,1.616,.68],[.57,.94,1.04,1.618,.682],[1,.947,1.061,1.546,.684],
+      [1.44,.956,1.088,1.409,.714],[1.95,.926,1.116,1.21,.766],[2.32,.818,1.085,1.132,.716],
+      [2.39,.717,1.032,1.059,.682]
+    ];
+    for(const s of [-1,1]){
+      let last;
+      for(const [z,w,y,h,r] of sections){
+        const roof=z>=-1.3&&z<=1.95;
+        const row=[[s*(w-.095),.188,z],[s*(w-.024),.303,z],[s*(w-.042),.45,z],
+          [s*w,y-.128,z],[s*(w-.032),y,z],[s*r,h-.038,z],[s*(r-.063),h-.009,z],[0,h,z]];
+        if(last){
+          const sideGlass=roof&&z> -1.30, panorama=sideGlass&&z<1.95;
+          const bands=[trim,paint,paint,paint,sideGlass?tint:paint,paint,panorama?tint:paint];
+          for(let i=0;i<bands.length;i++)b.quad(last[i],last[i+1],row[i+1],row[i],bands[i]);
+        }
+        if(Math.abs(z)===2.39){
+          // Close the exact section, including the inset rocker and hood.
+          for(let i=0;i<row.length-1;i++)b.tri([0,.188,z],row[i],row[i+1],paint);
+        }
+        last=row;
+      }
+      b.quad([s*.917,1.008,.055],[s*.917,1.014,.158],[s*.691,1.578,.218],[s*.691,1.576,.122],trim);
+      b.quad([s*.93,1.065,1.095],[s*.93,1.071,1.173],[s*.73,1.384,1.40],[s*.727,1.404,1.32],trim);
+      b.box(s*.96,1.04,-.847,.249,.113,.19,trim);
+      b.box(s*.975,1.064,-.85,.216,.078,.187,paint);
+      for(const z of [-.095,.968])b.box(s*.936,z>0?.95:.886,z,.024,.027,.167,trim);
+      for(const z of [-1.49,1.397]){
+        wheel(b,s,z,.357,.861,'#454d54');
+        for(let i=0;i<12;i++){
+          const arch=a=>[s*.963,.357+.4*Math.sin(a),z+.4*Math.cos(a)];
+          const inner=a=>[s*.966,.357+.356*Math.sin(a),z+.356*Math.cos(a)];
+          const a=i*Math.PI/12,c=(i+1)*Math.PI/12;
+          b.quad(arch(a),arch(c),inner(c),inner(a),trim);
+        }
+      }
+      b.box(s*.633,.531,-2.368,.205,.099,.066,trim);
+      b.box(s*.628,.544,-2.406,.153,.044,.019,'#eef8ff');
+      b.box(s*.634,.916,2.38,.181,.189,.04,'#991629');
+    }
+    b.box(0,.289,-2.385,1.106,.123,.03,trim);
+    b.box(0,.699,-2.39,1.395,.036,.034,'#deefff');
+    b.box(0,.947,2.392,1.375,.133,.035,trim);
+    b.box(0,.981,2.413,1.379,.036,.017,'#f43443');
+    b.box(0,1.109,2.316,1.504,.044,.123,trim);
+    b.box(0,.251,2.389,1.288,.121,.023,trim);
+    plates(b,-2.406,2.406,.47,'1087');
+  }
+
+  function lightBus(b,green){
+    const ivory='#f4e8c7', band=green?'#087050':'#bb2428', frame='#172229';
+    loft(b,[cabinRing(.265,.946,-3.402,3.417),cabinRing(.424,1.028,-3.49,3.49),
+      cabinRing(1.238,1.028,-3.48,3.49),cabinRing(2.2,.988,-3.25,3.44),
+      cabinRing(2.265,.985,-3.195,3.421),cabinRing(2.537,.984,-3.126,3.39),
+      cabinRing(2.652,.867,-2.978,3.285,.22)],
+      ['#686d68',ivory,frame,ivory,band,band],band);
+    for(const s of [-1,1]){
+      for(const z of [-1.984,1.95])wheel(b,s,z,.386,.932);
+      b.box(s*1.029,.546,0,.019,.07,6.63,'#999b94');
+      b.box(s*1.03,1.118,0,.019,.036,6.61,aluminium);
+      b.box(s*1.029,1.04,0,.017,.063,6.61,band);
+      for(const z of [-2.98,-.23,2.89])b.box(1.038*s,.721,z,.019,.064,.134,'#f29329');
+      for(const [z,width] of [[-2.49,1.29],[-1.292,.88],[-.279,1.043],[.831,1.044],[1.94,1.038],[2.89,.747]]){
+        if(s<0&&z===-1.292)continue;
+        b.box(s*1.012,1.729,z,.019,.82,width,glass,0,s*.042);
+        b.box(s*1.018,1.73,z,.02,.038,width,frame);
+        b.box(s*1.025,1.541,z+.089,.022,.39,.028,frame);
+      }
+      // Long-arm mirrors and the wraparound corners of the windscreen.
+      b.box(s*1.056,2.1,-3.13,.398,.051,.058,frame);
+      b.box(s*1.226,1.883,-3.13,.107,.441,.157,frame);
+      b.box(s*1.226,1.9,-3.035,.089,.295,.041,blueGlass);
+      b.box(s*.691,.789,-3.484,.412,.237,.05,'#858e89');
+      b.box(s*.685,.803,-3.517,.307,.157,.03,'#fff6d9');
+      b.box(s*.873,.796,-3.48,.067,.165,.066,'#e88d23');
+      b.box(s*.739,.453,-3.49,.23,.074,.033,dark);
+      b.box(s*.839,.855,3.487,.164,.569,.048,'#8d1424');
+      for(const [y,c] of [[.71,'#f6ece5'],[.87,'#ea3e36'],[1.028,'#ff9e21']])
+        b.box(s*.839,y,3.52,.125,.104,.027,c);
+      b.box(s*.419,1.734,3.479,.793,.799,.02,glass,0,0,-.052);
+      b.quad([s*.208,1.316,-3.496],[s*.237,1.316,-3.496],
+        [s*.709,1.543,-3.442],[s*.641,1.543,-3.442],frame);
+    }
+    b.box(0,1.726,-3.377,1.727,.91,.029,blueGlass,0,0,.232);
+    b.box(0,2.665,1.928,1.225,.056,1.47,band);
+    for(let i=0;i<8;i++)b.box(0,2.696,1.47+.13*i,.907,.015,.046,frame);
+    b.box(0,.859,-3.486,.97,.458,.072,frame);
+    for(let i=0;i<5;i++) b.box(0,.688+.082*i,-3.529,.968,.032,.021,aluminium);
+    b.box(0,.886,-3.548,.131,.092,.025,'#e3e1db');
+    b.box(0,.412,-3.489,1.813,.036,.032,aluminium);
+    for(let i=0;i<4;i++)b.box(0,.824+i*.052,3.496,1.124,.026,.024,'#808886');
+    b.box(0,2.16,3.46,.39,.066,.022,'#cd3336');
+    // Kerb-side folding door, two inset lights and low step.
+    b.box(-1.032,1.224,-1.292,.038,1.871,.948,frame);
+    for(const z of [-1.519,-1.065]){
+      b.box(-1.055,1.548,z,.022,1.066,.394,glass);
+      b.box(-1.055,.704,z,.022,.512,.394,ivory);
+    }
+    b.box(-1.066,.28,-1.292,.119,.044,.949,aluminium);
+    plates(b,-3.51,3.501,.544,green?'1821':'7081');
+  }
+
+  function fleetLettering(mesh,model,operator){
+    if(typeof document==='undefined')return;
+    const bus=model==='minibus', c=document.createElement('canvas');
+    c.width=bus?1024:128;c.height=128;
+    const ctx=c.getContext('2d');
+    ctx.textAlign='center';ctx.fillStyle='#fffbee';
+    if(bus){
+      ctx.font='bold 46px "PingFang HK",sans-serif';
+      ctx.fillText('公共小型巴士 十九座位   PUBLIC LIGHT BUS 19 SEATS',512,48,1002);
+      ctx.fillStyle='#101418';ctx.fillRect(0,64,384,64);
+      ctx.fillStyle='#ffc04b';ctx.font='bold 49px "PingFang HK",sans-serif';
+      ctx.fillText(operator==='green'?'專線小巴':'公共小巴',192,114);
+    }else{
+      ctx.font='bold 55px "PingFang HK",sans-serif';ctx.fillText('的 士',64,57,122);
+      ctx.font='bold 50px sans-serif';ctx.fillText('TAXI',64,112,116);
+    }
+    const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+    const pos=[],uv=[];
+    function plane(x,y,z,w,h,angle,u,v){
+      for(const [a,b] of [[0,0],[1,0],[1,1],[1,1],[0,1],[0,0]]){
+        pos.push(x+(a-.5)*w*Math.cos(angle),y+(b-.5)*h,z-(a-.5)*w*Math.sin(angle));
+        uv.push(a*u,v+b*(bus ? .5 : 1));
+      }
+    }
+    for(const s of [-1,1]){
+      if(bus)plane(s*.989,2.398,.145,5.94,.262,s*Math.PI/2,1,.5);
+      else plane(s*(model==='mifa7'?.953:.867),.728,.537,.296,.229,s*Math.PI/2,1,0);
+    }
+    if(bus)plane(0,2.379,-3.211,1.392,.241,Math.PI,384/1024,0);
+    const geo=new T.BufferGeometry();
+    geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+    geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+    mesh.add(new T.Mesh(geo,new T.MeshBasicMaterial({map,alphaTest:.35})));
+  }
+
   const vehicleTemplates=new Map();
-  function createVehicle(kind='taxi',paint,operator) {
-    if(!['bus','taxi','sedan'].includes(kind))kind='sedan';
+  function createVehicle(kind='taxi',paint,operator,model=kind) {
+    if(!['bus','taxi','sedan','minibus'].includes(kind))kind='sedan';
     const city=kind==='bus'&&operator==='citybus';
-    const key=kind+String(paint||'')+(city?'citybus':'');
+    const key=[kind,model,paint,operator].join('/');
     if(!vehicleTemplates.has(key)){
       const b=new Parts();
       if(kind==='bus')doubleDecker(b,paint,city);
+      else if(kind==='minibus')lightBus(b,operator==='green');
+      else if(model==='hybrid'||model==='mifa7')taxiVan(b,model==='mifa7');
+      else if(model==='modely')electricCrossover(b,paint||'#21242a');
       else saloon(b,kind==='taxi',paint||'#70899b');
       const mesh=b.finish(kind);mesh.material=vehicleMaterial;
       if(city)citybusLettering(mesh);
+      if(kind==='taxi'||kind==='minibus')fleetLettering(mesh,model,operator);
       vehicleTemplates.set(key,mesh);
     }
     const group=new T.Group();
@@ -1266,5 +1477,5 @@
     spare.length=0;
     return all;
   }
-  window.HKModels={createVehicle,createPlayerTaxi:id=>(id==='mifa7'?HKMifa7:id==='hybrid'?HKComfortHybrid:HKCrownComfort).create(Parts),addLandmarks,isReplacedBuilding,setNightLighting,dimmable,roomMask,nightMaterial};
+  window.HKModels={createVehicle,createPlayerTaxi:id=>(id==='modely'?HKModelY:id==='mifa7'?HKMifa7:id==='hybrid'?HKComfortHybrid:HKCrownComfort).create(Parts),addLandmarks,isReplacedBuilding,setNightLighting,dimmable,roomMask,nightMaterial};
 }());
