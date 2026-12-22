@@ -5,6 +5,8 @@ window.HKWallet = (() => {
   const vehicles = [
     {id:'comfort', name:'Crown Comfort', body:'經典四門房車 · 鬆油後滑行較遠', dailyRent:5000, luggageChance:0},
     {id:'hybrid', name:'Comfort Hybrid', body:'高頂混能的士 · 起步輕快，鬆油回收減速', dailyRent:6500, luggageChance:.25},
+    {id:'modely', make:'Tesla', name:'Model Y', platformOnly:true, body:'亮黑色 · 後驅純電私家車 · Harbour Go 專用', dailyRent:7500,
+      luggageChance:.30, twoBagChance:.05},
     {id:'mifa7', make:'MAXUS 上汽大通', name:'MIFA 7', body:'純電六座的士 · 起步有力，鬆油回收較強', dailyRent:8000,
       luggageChance:.25, twoBagChance:1/16, compareOfferChance:.8}
   ];

@@ -247,17 +247,29 @@ window.HKCrownComfort=(()=>{
     wheel.cylinder(.101,0,0,.213,.221,.014,'#bcc0bc',36,0,0,axis);
     const sidewall=new T.TorusGeometry(.248,.0025,6,36);wheel.mesh(sidewall,'#3b3e40',.092,0,0,1,1,1,0,Math.PI/2);
     wheel.mesh(new T.TorusGeometry(.209,.005,8,36),polished,.113,0,0,1,1,1,0,Math.PI/2);
-    wheel.cylinder(.112,0,0,.080,.093,.019,'#9ca6a7',20,0,0,axis);
-    const slots=wheelSpec.aero?5:multiSpoke?17:7;
-    for(let j=0;j<slots;j++){const a=j*Math.PI*2/slots,cs=Math.cos(a),sn=Math.sin(a);
-      const pt=(r,t)=>[.110,cs*r-sn*t,sn*r+cs*t];
-      if(wheelSpec.aero){
-        wheel.quad(pt(.075,-.012),pt(.18,-.078),pt(.202,-.049),pt(.093,.006),'#333b3f');
-        wheel.quad(pt(.080,.008),pt(.206,-.035),pt(.199,.050),pt(.107,.045),'#454c50');
-      }else if(multiSpoke)wheel.quad(pt(.083,-.008),pt(.197,-.019),pt(.198,.021),pt(.105,.008),'#42474a');
-      else wheel.quad(pt(.12,-.023),pt(.176,-.033),pt(.184,.027),pt(.129,.031),'#485155');
+    if(!wheelSpec.crossflow){
+      wheel.cylinder(.112,0,0,.080,.093,.019,'#9ca6a7',20,0,0,axis);
+      const slots=wheelSpec.aero?5:multiSpoke?17:7;
+      for(let j=0;j<slots;j++){const a=j*Math.PI*2/slots,cs=Math.cos(a),sn=Math.sin(a);
+        const pt=(r,t)=>[.110,cs*r-sn*t,sn*r+cs*t];
+        if(wheelSpec.aero){
+          wheel.quad(pt(.075,-.012),pt(.18,-.078),pt(.202,-.049),pt(.093,.006),'#333b3f');
+          wheel.quad(pt(.080,.008),pt(.206,-.035),pt(.199,.050),pt(.107,.045),'#454c50');
+        }else if(multiSpoke)wheel.quad(pt(.083,-.008),pt(.197,-.019),pt(.198,.021),pt(.105,.008),'#42474a');
+        else wheel.quad(pt(.12,-.023),pt(.176,-.033),pt(.184,.027),pt(.129,.031),'#485155');
+      }
+      for(let j=0;j<5;j++){const a=j*Math.PI*2/5;wheel.cylinder(.121,.066*Math.cos(a),.066*Math.sin(a),.012,.012,.010,'#61686b',8,0,0,axis);}
+    }else{
+      // Closed Crossflow covers replace the exposed hub and lug bolts.
+      wheel.cylinder(.126,0,0,.206,.207,.008,'#1a2026',40,0,0,axis);
+      for(let j=0;j<10;j++){
+        const a=j*Math.PI/5;
+        const tip=(r,d,x=.132)=>[x,r*Math.cos(a+d),r*Math.sin(a+d)];
+        wheel.quad(tip(.049,-.29),tip(.206,-.09),tip(.206,.34),tip(.049,.29),'#3a444d');
+        wheel.quad(tip(.051,.225,.133),tip(.206,.24,.133),tip(.206,.33,.133),tip(.051,.29,.133),'#84909a');
+      }
+      wheel.cylinder(.134,0,0,.047,.049,.006,'#151b20',20,0,0,axis);
     }
-    for(let j=0;j<5;j++){const a=j*Math.PI*2/5;wheel.cylinder(.121,.066*Math.cos(a),.066*Math.sin(a),.012,.012,.010,'#61686b',8,0,0,axis);}
     const wheelMesh=wheel.finish('輪圈');const wheels=[];
     for(const z of axlePositions)for(const s of [-1,1]){
       const pivot=new T.Group();const scale=wheelSpec.scale??1;
@@ -275,7 +287,7 @@ window.HKCrownComfort=(()=>{
     const passenger=rider.finish('後座乘客');passenger.visible=false;car.add(passenger);
     function update(state,dt,braking){
       passenger.visible=state.taxi?.phase==='hired';
-      brakes.visible=braking;
+      brakes.visible=braking||(!!wheelSpec.regenLights&&state.speed>2&&state.driveDemand<0);
       for(const w of wheels){if(w.front)w.pivot.rotation.y=-state.steer;w.spin.rotation.x=(w.spin.rotation.x-state.speed*dt/(tire*(wheelSpec.scale??1)))%(2*Math.PI);}
     }
     return {car,update,axles:{front:-axlePositions[0],rear:axlePositions[1],halfTrack:wheelSpec.halfTrack??.726}};

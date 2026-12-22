@@ -2463,6 +2463,13 @@ window.HKKennedyTownModels=(()=>{
   function courts(cell,props,signs,height,group){
     if(cell.quarryTennis)HKNorthPoint.quarryPark(props,signs);
     if(cell.healthyPlayground)HKNorthPoint.playground(props,signs,height);
+    if(cell.siuWalk)HKNorthPoint.siuWalk(cell.siuWalk,props);
+    if(cell.eastRidgeSites)HKNorthPoint.ridgeDetails(cell.eastRidgeSites,props,signs,height,group);
+    if(cell.siuStadium)HKNorthPoint.siuStadium(group,props,signs);
+    if(cell.chaiLake)HKNorthPoint.chaiPark(group,props,false);
+    if(cell.chaiCourts)HKNorthPoint.chaiPark(group,props,true);
+    if(cell.redoubt)HKNorthPoint.redoubt(group);
+    if(cell.armour||cell.bayBeacons)HKNorthPoint.shelterDetails(cell,props);
     if(cell.boardwalk)HKNorthPoint.boardwalk(cell.boardwalk,props);
     if(cell.midFive)HKMidFive.scenery(cell,signs,height,group);
     if(cell.ridgeSites)HKWestRidges.scenery(cell,props,signs,height,group);
@@ -2578,7 +2585,12 @@ window.HKKennedyTownModels=(()=>{
       const a=platform.p[0],b=platform.p.at(-1),dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz);
       if(len<3)continue;
       const x=(a[0]+b[0])/2,z=(a[1]+b[1])/2,y=height(x,z),angle=Math.atan2(-dz,dx);
-      props.add('box',x,y+.11,z,len,.22,.85,'#b9b3a4',angle);
+      // On a grade, a level island would float above traffic at the lower end.
+      const sections=x>5100&&Math.abs(height(...a)-height(...b))>.36?Math.ceil(len/1.6):1;
+      for(let i=0;i<sections;i++){
+        const u=(i+.5)/sections-.5,px=x+dx*u,pz=z+dz*u;
+        props.add('box',px,height(px,pz)+.11,pz,len/sections,.22,.85,'#b9b3a4',angle);
+      }
       const wide=platform.terminus;
       const rx=x+dx*.26,rz=z+dz*.26,ry=height(rx,rz);
       props.add('pole',rx,ry+1.6,rz,.09,3.2,.09,'#496653');
@@ -2588,7 +2600,17 @@ window.HKKennedyTownModels=(()=>{
         props.add('box',x,y+1.65,z,2.52,.69,1.07,'#95aa9e',angle);
         props.add('box',x,y+2.42,z,3.05,.17,1.4,'#eee3cb',angle);
         const at=(u,h,d)=>[x+dx/len*u-dz/len*d,h,z+dz/len*u+dx/len*d];
-        if(platform.terminus==='HVT'||platform.terminus==='NPT'){
+        if(platform.terminus==='SKT'){
+          const pad=height(6200,2017);
+          // Seats and a low, planted centre inside the balloon loop.
+          props.add('box',6200,pad+.21,2017,8,.48,4.8,'#a5947b');
+          props.add('box',6200,pad+.55,2017,7.55,.42,4.36,'#427053');
+          for(const side of [-1,1]){
+            props.add('box',6200,pad+.56,2017+side*2.66,5.6,.14,.57,'#906244');
+            for(const offset of [-2,2])props.add('box',6200+offset,pad+.28,2017+side*2.66,.23,.52,.43,'#776b60');
+          }
+        }
+        if(platform.terminus==='HVT'||platform.terminus==='NPT'||platform.terminus==='SKT'){
           const wide=Math.min(8.6,len-.48);
           if(wide>3.6){
             props.add('box',x,y+2.61,z,wide,.16,1.38,'#356454',angle);
@@ -2598,9 +2620,9 @@ window.HKKennedyTownModels=(()=>{
               props.litPanel(at,sign*wide*.34,y+2.55,.71,wide*.21,.072,'#fff1bd');
             }
           }
-          badge({at:(u,v,d)=>at(-u,v,-d)},signs,y+2.1,.55,2.38,.43,platform.terminus==='NPT'?['北角總站','NORTH POINT','#355c46']:['跑馬地總站','HAPPY VALLEY','#355c46']);
+          badge({at:(u,v,d)=>at(-u,v,-d)},signs,y+2.1,.55,2.38,.43,platform.terminus==='SKT'?['筲箕灣總站','SHAU KEI WAN','#355c46']:platform.terminus==='NPT'?['北角總站','NORTH POINT','#355c46']:['跑馬地總站','HAPPY VALLEY','#355c46']);
         }
-        badge({at},signs,y+2.1,.55,2.38,.43,platform.terminus==='NPT'?['北角總站','NORTH POINT','#355c46']:platform.terminus==='HVT'?['跑馬地總站','HAPPY VALLEY','#355c46']:platform.terminus==='CBT'?['銅鑼灣總站','CAUSEWAY BAY','#355c46']:platform.terminus==='WMT'?['上環（西港城）','WESTERN MARKET','#355c46']:['石塘咀電車總站','SHEK TONG TSUI','#355c46']);
+        badge({at},signs,y+2.1,.55,2.38,.43,platform.terminus==='SKT'?['筲箕灣總站','SHAU KEI WAN','#355c46']:platform.terminus==='NPT'?['北角總站','NORTH POINT','#355c46']:platform.terminus==='HVT'?['跑馬地總站','HAPPY VALLEY','#355c46']:platform.terminus==='CBT'?['銅鑼灣總站','CAUSEWAY BAY','#355c46']:platform.terminus==='WMT'?['上環（西港城）','WESTERN MARKET','#355c46']:['石塘咀電車總站','SHEK TONG TSUI','#355c46']);
       }
     }
     for(const p of cell.kennedyCourts||[]){

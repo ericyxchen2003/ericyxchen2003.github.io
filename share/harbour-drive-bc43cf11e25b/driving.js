@@ -10,6 +10,7 @@
   const handling = {
     comfort: {pull:[2.60,2.85,2.35,1.87,1.42,1.05], lift:.17, drag:.00036, brake:7.5},
     hybrid:  {pull:[3.35,3.25,2.48,1.72,1.30,.94], lift:.48, drag:.00042, brake:7.8},
+    modely:  {pull:[5.35,5.46,5.32,4.90,4.12,3.28], lift:1.34, drag:.00032, brake:8.05, wheelbase:2.89},
     mifa7:   {pull:[3.90,3.82,3.40,2.70,1.92,1.18], lift:.90, drag:.00044, brake:7.4}
   };
   function tractiveAcceleration(v, profile) {
@@ -62,10 +63,12 @@
   const bodies = {
     comfort: body(2.39, .86, 1.72),
     hybrid: body(2.25, .86, 1.89),
+    modely: body(2.40, .96, 1.63),
     mifa7: body(2.47, .95, 1.92),
     sedan: body(2.32, .89, 1.75),
     // The lane planner follows the supported central span on tight bends.
     // Body overhang is still tested against solids and other vehicles.
+    minibus: {...body(3.50, 1.04, 2.70), support:body(2.25,.90,2).corners},
     bus: {...body(5.92, 1.29, 4.45), support:body(2.27,.88,2).corners}
   };
   const footprint = id => bodies[id] || bodies.comfort;
@@ -360,12 +363,12 @@
       }
       for(const m of HKMongKokPlaces.mouths)structures.push({...m,h:1});
     }
-    for(const [x,z,survey,angle,width,id,fitLayer] of map.terrain?.relief?.piers||[]){
+    for(const [x,z,survey,angle,width,id,fitLayer,footing] of map.terrain?.relief?.piers||[]){
       if(!groundHeight)continue;
       // Use the same final deck profile as the visible pier, including ramps
       // regraded after survey. Otherwise a hidden cap can project into the lane.
       const deck=fitLayer&&groundHeight.surface?groundHeight.surface(x,z,fitLayer,id):survey;
-      const base=groundHeight(x,z)-.18,cap=deck-.78;
+      const base=footing??(groundHeight(x,z)-.18),cap=deck-.78;
       if(cap-base-.48<1.1)continue;
       const rect=(w,d)=>[[-w,-d],[w,-d],[w,d],[-w,d]].map(([u,v])=>[x+u*Math.cos(angle)+v*Math.sin(angle),z-u*Math.sin(angle)+v*Math.cos(angle)]);
       structures.push({p:rect(.58,.75),basePD:base,top:cap-.48},{p:rect(.69,width/2),base:3,basePD:cap-.48,top:cap+.12});
@@ -653,13 +656,20 @@
     const travelSeconds = (metres, segment) => metres / segment.speedLimit;
     const roadMetres = metres => metres;
     function findPath(from, to, costOf = travelSeconds) {
+      return searchRoads(from,to,costOf,false).next().value;
+    }
+    function* quoteDistance(from,to){
+      return (yield* searchRoads(from,to,roadMetres,true))?.cost ?? null;
+    }
+    function* searchRoads(from,to,costOf,quoteOnly) {
+      let batch=0;
       const s = from.segment, t = to.segment;
       const costAt = new Map(), parent = new Map(), queue = new Queue();
       const stride = edges.length + nodes.length;
       let best = Infinity, last = -1, tail = null, direct = false;
       function offer(key, cost, prev) {
         if (cost >= (costAt.get(key) ?? Infinity)) return;
-        costAt.set(key, cost); parent.set(key, prev); queue.push(key, cost);
+        costAt.set(key, cost); if(!quoteOnly)parent.set(key, prev); queue.push(key, cost);
       }
       function start(edge, metres) {
         if (edge) offer(rules.advance(0, edge.token, 1) * stride + edge.id, costOf(metres, s), -1);
@@ -672,6 +682,7 @@
         best = costOf(Math.abs(to.along - from.along), s); direct = true;
       }
       while (queue.list.length) {
+        if(quoteOnly && ++batch===1200){batch=0;yield;}
         const [key, cost] = queue.pop();
         if (cost >= best) break;
         if (cost !== costAt.get(key)) continue;
@@ -695,6 +706,7 @@
         }
       }
       if (!Number.isFinite(best)) return null;
+      if(quoteOnly)return {cost:best};
       const points = [[from.x, from.z]], layers = [], forkTurns = {};
       function append(point, segment) {
         const p = points.at(-1);
@@ -919,7 +931,7 @@
         else if (reverseDelay>0) reverseDelay-=dt;
       }
       if (v === 0) { state.speed = 0; deckBlockedTime=0; return; }
-      const yawRate = v / 2.68 * Math.tan(state.steer);
+      const yawRate = v / (profile.wheelbase ?? 2.68) * Math.tan(state.steer);
       const newYaw = state.yaw + clamp(yawRate, -1.72, 1.72) * dt;
       const middle = (state.yaw + newYaw) / 2;
       const x = state.x + Math.sin(middle) * v * dt, z = state.z - Math.cos(middle) * v * dt;
@@ -956,7 +968,7 @@
       return state;
     }
     reset();
-    return { state, places, step, reset, atBoundaryReturn, returnFromBoundary, addPost, addStructure, cameraRange, get body() { return playerBody(); }, nearestRoad, currentRoadAnchor, mapPoint, shortestRoadDistance, previewRoute, navigate, routeAhead, trafficOverlap, rules,
+    return { state, places, step, reset, atBoundaryReturn, returnFromBoundary, addPost, addStructure, cameraRange, get body() { return playerBody(); }, nearestRoad, currentRoadAnchor, mapPoint, shortestRoadDistance, quoteDistance, previewRoute, navigate, routeAhead, trafficOverlap, rules,
       // Ambient traffic still follows the carriageway through bends and junctions.
       canOccupy(x, z, yaw, layer = 0, onCarriageway = true, vehicle = playerBody()) {
         return !obstructed(x, z, yaw, layer, levelsAt(x,z,layer), onCarriageway || layer !== 0, true, vehicle);

@@ -118,7 +118,7 @@ window.HKTaxiStands=(()=>{
     kerb.visible=false;scene.add(kerb);
     let last=null;
     return state=>{
-      const point=state?.phase==='hired'?state.target:null;
+      const point=state?.phase==='hired'||state?.phase==='pickup'?state.target:null;
       if(last===point)return;last=point;kerb.visible=!!point;if(!point)return;
       kerb.position.set(point.x,0,point.z);kerb.rotation.y=-point.yaw;
       for(const m of kerb.children){

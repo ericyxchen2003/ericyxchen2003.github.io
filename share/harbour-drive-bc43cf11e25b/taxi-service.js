@@ -38,7 +38,34 @@ window.HKTaxiService=(()=>{
     const ticks=excess>0?Math.ceil(units-1e-9):Math.floor(units+1e-9);
     return 2900+210*Math.min(35,ticks)+140*Math.max(0,ticks-35);
   }
-  function create(map,sim,random=Math.random){
+  // Harbour Go prices are quoted in game minutes. Keep all transfers in cents.
+  const bands=[[120,1.4],[360,1.15],[450,1.1],[570,1.45],[720,1],[840,1.15],
+    [1020,1],[1170,1.5],[1320,1.15],[1440,1.3]];
+  function timeRate(minutes){
+    return bands.find(([end])=>minutes%1440<end)[1];
+  }
+  function quote(metres,minutes,area,random=Math.random){
+    const am=minutes>=450&&minutes<570,pm=minutes>=1020&&minutes<1170;
+    let local=1;
+    const range=(lo,hi)=>lo+random()*(hi-lo);
+    // Model an evening dispersal window at the stadium, without an online event feed.
+    if(/啟德體育園|啟德主場館/.test(area)&&minutes>=1260&&minutes<1380)local=range(1.5,2);
+    else if(/蘭桂坊|蘇豪|SoHo/i.test(area)&&(minutes>=1320||minutes<120))local=range(1.3,1.7);
+    else if(/中環|金鐘/.test(area)&&pm)local=range(1.15,1.35);
+    else if(/銅鑼灣|旺角/.test(area)&&minutes>=1020&&minutes<1320)local=range(1.1,1.3);
+    else if(/觀塘|九龍灣/.test(area)&&(am||pm))local=range(1.15,1.35);
+    else if(/秀茂坪|慈雲山/.test(area)&&am)local=range(1.15,1.3);
+    else if(/山頂|爐峰峽/.test(area)&&minutes>=1080&&minutes<1320)local=range(1.2,1.5);
+    const rate=Math.max(.85,Math.min(2.5,Math.round(timeRate(minutes)*local*range(.96,1.04)*100)/100));
+    const fare=Math.round(fareCents(metres,0)*rate),commission=Math.round(fare*.15);
+    return {rate,fare,commission,net:fare-commission};
+  }
+  function drawLuggage(vehicle,random){
+    const chance=vehicle?.luggageChance??0,two=vehicle?.twoBagChance??0;
+    const roll=chance+two>0?random():1;
+    return roll<chance?1:roll<chance+two?2:0;
+  }
+  function create(map,sim,random=Math.random,districtAt=()=>''){
     const car=sim.state,stands=[],buildings=[],seen=new Set();
     for(const [id,title,alias,en,,,roadId,layout,kind] of HKTaxiRankRows){
       const road=map.roads.find(r=>r.id===roadId);
@@ -57,7 +84,7 @@ window.HKTaxiService=(()=>{
         layer:s.layer,parking:{x,z,yaw,layer:s.layer}});
     }
     // A curated forecourt supersedes the generic nearest ground-floor frontage.
-    const curated=id=>/^(fsn-|ytg-|ltm-|smp-|kwt-|ntk-|jv-|hill-|ml-|soho-|tps-|wc-|ep-|cb-|wx-|th-|hv-|jl-)/.test(id)||id.startsWith('adm-')||id.startsWith('cen-')||id.startsWith('sw-')||id.startsWith('syp-')||id.startsWith('kdt-')||id.startsWith('we-')||id.startsWith('ncw-')||id.startsWith('tws-')||id.startsWith('dh-')||id.startsWith('spk-')||id.startsWith('wts-')||id.startsWith('lf-')||id.startsWith('kh-')||id.startsWith('kw-')||id.startsWith('kai-')||id.startsWith('hmt-')||id.startsWith('tkw-')||id.startsWith('hhr-')||id.startsWith('kc-')||id.startsWith('kt-');
+    const curated=id=>/^(er-|ssw-|cw-|fsn-|ytg-|ltm-|smp-|kwt-|ntk-|jv-|hill-|ml-|soho-|tps-|wc-|ep-|cb-|wx-|th-|hv-|jl-)/.test(id)||id.startsWith('adm-')||id.startsWith('cen-')||id.startsWith('sw-')||id.startsWith('syp-')||id.startsWith('kdt-')||id.startsWith('we-')||id.startsWith('ncw-')||id.startsWith('tws-')||id.startsWith('dh-')||id.startsWith('spk-')||id.startsWith('wts-')||id.startsWith('lf-')||id.startsWith('kh-')||id.startsWith('kw-')||id.startsWith('kai-')||id.startsWith('hmt-')||id.startsWith('tkw-')||id.startsWith('hhr-')||id.startsWith('kc-')||id.startsWith('kt-');
     for(const p of sim.places||[])if(curated(p.id)){
       seen.add(p.name);
       if(p.id==='syp-magistracy')seen.add('西區裁判法院');
@@ -106,7 +133,7 @@ window.HKTaxiService=(()=>{
       const best=options.sort((a,b)=>a.score-b.score)[0]||null;
       frontages.set(b,best);return best;
     }
-    const vacant={phase:'vacant',origin:null,target:null,returnStand:null,wait:0,expectedWaitSeconds:0,fare:0,minimumFare:0,referenceFare:0,fine:0,metres:0,slow:0,fast:0,luggage:0,
+    const vacant={phase:'vacant',order:null,origin:null,target:null,returnStand:null,wait:0,expectedWaitSeconds:0,fare:0,minimumFare:0,referenceFare:0,fine:0,metres:0,slow:0,fast:0,luggage:0,
       oppositeShore:false,tunnelFee:0,tunnelName:null};
     // A shift may include rest, transfers or vehicle changes while exploring.
     // Keep the driving mode independent of the current passenger transaction.
@@ -116,7 +143,7 @@ window.HKTaxiService=(()=>{
       get luggageFee(){return this.luggage*luggageRate;},
       get returnFeeWaived(){return !!this.origin?.crossHarbour||!this.oppositeShore;},
       get returnFee(){return this.tunnelFee&&!this.returnFeeWaived?returnSurcharge:0;},
-      get totalFare(){return this.fare+this.luggageFee+this.tunnelFee+this.returnFee;}
+      get totalFare(){return this.phase==='pickup'?0:this.fare-(this.order?.commission||0)+this.luggageFee+this.tunnelFee+this.returnFee;}
     };
     let arrivalFactor=0,lastOdo=0,lastTarget=null,retry=0,receiptAge=0;
     const tollPoints=harbourTollPoints(map);
@@ -231,12 +258,138 @@ window.HKTaxiService=(()=>{
       }
       return {nearest,price,crossHarbour};
     }
+    // At most one search is in flight. Yield long cross-city searches between frames.
+    const platform={online:false,browsing:false,drivingInvites:true,rideInvites:true,orders:[],invite:null,queued:null,
+      setOnline,setDrivingInvites,setRideInvites,browse,accept,decline};
+    let cooldown=0,search=null,sequence=0,retrySearch=0;
+    function resetOffers(){
+      platform.orders.length=0;platform.invite=null;search=null;retrySearch=0;
+      cooldown=platform.online?10+random()*16:0;
+    }
+    function setOnline(on){
+      // A metered passenger can be on board when the driver goes online.
+      if(exploring||platform.queued||(state.phase!=='vacant'&&!(state.phase==='hired'&&!state.order)))return false;
+      if(platform.online!==on){platform.online=on;resetOffers();}
+      return true;
+    }
+    function setDrivingInvites(enabled){
+      platform.drivingInvites=enabled;
+      if(!enabled&&state.phase==='vacant')silence();
+    }
+    function setRideInvites(enabled){
+      platform.rideInvites=enabled;
+      if(!enabled&&state.phase==='hired')silence();
+    }
+    function silence(){
+      decline();
+      if(!platform.browsing)search=null;
+    }
+    function browse(open){
+      if(open&&(exploring||Math.abs(car.speed)>stopped))return false;
+      platform.browsing=open;
+      if(!platform.invite)search=null;
+      return true;
+    }
+    function invitationDelay(){
+      return state.phase==='hired'?45+random()*30:10+random()*16;
+    }
+    function decline(){
+      if(!platform.invite)return;
+      platform.orders=platform.orders.filter(o=>o!==platform.invite);
+      platform.invite=null;cooldown=invitationDelay();
+    }
+    function accept(id){
+      const order=platform.orders.find(o=>o.id===id);
+      if(!platform.online||!order||platform.queued||exploring||
+         (state.phase!=='vacant'&&state.phase!=='hired')||
+         (platform.invite!==order&&!platform.browsing))return false;
+      if(state.phase==='hired'){
+        platform.queued=order;
+        resetOffers();
+        return true;
+      }
+      if(!beginPickup(order)){
+        if(order===platform.invite)decline();
+        else platform.orders.splice(platform.orders.indexOf(order),1);
+        return false;
+      }
+      resetOffers();return true;
+    }
+    function beginPickup(order,startAnchor){
+      if(!sim.navigate(order.from,startAnchor))return false;
+      state.order=order;state.phase='pickup';state.target=state.origin=order.from;
+      state.oppositeShore=order.cross;retry=3;
+      return true;
+    }
+    function passengerStop(b){
+      const name=b.publicStop?.name||b.n||b.en;
+      if(/變壓站|變電站|配電|電掣房|電力房|機房|泵房|垃圾|廁所|公廁|水缸|通風井|電纜|電房|污水|火葬|\b(?:substation|toilets?|refuse|switch room|electric(?:ity|al)? supply|pump house)\b/i.test(name))return null;
+      return frontage(b);
+    }
+    function* request(){
+      // Quote the approach from the drop-off, even for a cross-harbour ride.
+      const origin=state.phase==='hired'?state.target:car;
+      const anchor=origin===car?sim.currentRoadAnchor():origin.anchor;
+      if(!anchor)return;
+      const home=Number(onIsland(origin.x,origin.z)),pool=pools[home],near=[];
+      for(const b of pool){
+        const dx=b.p[0][0]-origin.x,dz=b.p[0][1]-origin.z;
+        if(dx*dx+dz*dz<1800**2)near.push(b);
+      }
+      for(let i=0;near.length&&i<16;i++){
+        const b=near.splice(Math.floor(random()*near.length),1)[0],from=passengerStop(b);
+        if(!from||Math.hypot(from.x-origin.x,from.z-origin.z)<75||
+           platform.orders.some(o=>o.from.name===from.name))continue;
+        const approach=yield* sim.quoteDistance(anchor,from.anchor);
+        if(approach===null||approach>3600)continue;
+        const destinations=pools[random()<.15?1-home:home];
+        for(let j=0;j<10&&destinations.length;j++){
+          const dest=destinations[Math.floor(random()*destinations.length)];
+          if(dest===lastTarget||dest===b)continue;
+          const to=passengerStop(dest);
+          if(!to||to.name===from.name||Math.hypot(from.x-to.x,from.z-to.z)<500)continue;
+          const metres=yield* sim.quoteDistance(from.anchor,to.anchor);
+          if(metres===null)continue;
+          const district=districtAt(from);
+          return {id:++sequence,from,to,approach,metres,district,building:dest,
+            cross:onIsland(from.x,from.z)!==onIsland(to.x,to.z),luggage:drawLuggage(car.vehicle,random)};
+        }
+      }
+    }
+    function solicit(seconds,minutes){
+      if(!platform.online||platform.queued)return;
+      const {orders,browsing}=platform;
+      for(let i=orders.length-1;i>=0;i--){
+        const o=orders[i];
+        if((o.left-=seconds)<=0){
+          if(o===platform.invite){platform.invite=null;cooldown=invitationDelay();}
+          orders.splice(i,1);
+        }else if(!browsing&&o!==platform.invite)orders.splice(i,1);
+      }
+      if(!browsing){
+        const enabled=state.phase==='hired'?platform.rideInvites:platform.drivingInvites;
+        if(!enabled||platform.invite||(cooldown-=seconds)>0)return;
+      }else if(orders.length>=3)return;
+      if((retrySearch-=seconds)>0)return;
+      if(!search)search=request();
+      const result=search.next();
+      if(!result.done)return;
+      search=null;
+      const o=result.value;
+      if(!o){retrySearch=3;return;}
+      Object.assign(o,quote(o.metres,minutes,o.district+' '+o.from.name,random));
+      o.left=browsing?60:15;
+      orders.push(o);
+      if(!browsing){platform.invite=o;return 'invite';}
+    }
     function clear(){
+      platform.queued=null;resetOffers();
       Object.assign(state,vacant);
     }
     function setExploring(enabled){
-      if(enabled&&state.phase==='hired')return false;
+      if(enabled&&(platform.queued||state.phase==='hired'||state.phase==='pickup'))return false;
       if(enabled&&state.phase==='waiting')clear();
+      if(enabled){platform.online=false;platform.browsing=false;resetOffers();}
       exploring=!!enabled;
       return true;
     }
@@ -249,7 +402,7 @@ window.HKTaxiService=(()=>{
       return rank?.id!=='rank-79'||minutes<360||minutes>=720;
     }
     function startWaiting(gameMinutes){
-      if(exploring||state.phase!=='vacant')return false;
+      if(car.vehicle?.platformOnly||exploring||platform.online||state.phase!=='vacant')return false;
       const rank=parkedStand();
       if(!rank||!openForHire(rank,gameMinutes))return false;
       state.origin=rank;
@@ -266,8 +419,25 @@ window.HKTaxiService=(()=>{
     function step(seconds,gameMinutes=12*60){
       tollThisStep=detectToll();
       if(state.phase==='receipt'){
+        // The previous tick emitted 'complete' with the original fare and fees.
+        if(platform.queued){
+          const next=platform.queued,anchor=state.target.anchor;
+          clear();
+          return beginPickup(next,anchor)?'nextPickup':'pickupFailed';
+        }
         receiptAge+=seconds;if(receiptAge<8)return;
         clear();
+      }
+      if(state.phase==='vacant')return solicit(seconds,gameMinutes);
+      if(state.phase==='pickup'){
+        if(nearDrop()&&Math.abs(car.speed)<=stopped&&sim.navigate(state.order.to,state.origin.anchor)){
+          state.phase='hired';state.target=state.order.to;state.luggage=state.order.luggage;
+          state.fare=state.order.fare;lastTarget=state.order.building;lastOdo=car.odometer;retry=3;
+          return 'pickup';
+        }
+        retry-=seconds;
+        if(retry<=0&&(!sim.route||sim.route.arrived)){sim.navigate(state.target);retry=3;}
+        return;
       }
       if(state.phase==='hired'){
         if(tollThisStep){
@@ -277,17 +447,20 @@ window.HKTaxiService=(()=>{
         }
         const delta=Math.max(0,car.odometer-lastOdo);lastOdo=car.odometer;
         state.metres+=delta;
-        if(Math.abs(car.speed)*3.6<12)state.slow+=seconds;
-        else state.fast+=delta;
-        state.fare=fareCents(state.fast,state.slow);
+        if(!state.order){
+          if(Math.abs(car.speed)*3.6<12)state.slow+=seconds;
+          else state.fast+=delta;
+          state.fare=fareCents(state.fast,state.slow);
+        }
         if(nearDrop()&&Math.abs(car.speed)<=stopped){
           state.returnStand=nearestStand(state.target.anchor)?.stand;
-          if(state.fare>state.referenceFare)state.fine=fineCents();
+          if(!state.order&&state.fare>state.referenceFare)state.fine=fineCents();
+          if(platform.online)resetOffers();
           state.phase='receipt';receiptAge=0;sim.cancelRoute();return 'complete';
         }
         retry-=seconds;
         if(retry<=0&&(!sim.route||(sim.route.arrived&&!nearDrop()))){sim.navigate(state.target);retry=3;}
-        return;
+        return solicit(seconds,gameMinutes);
       }
       if(exploring||state.phase!=='waiting')return;
       const rank=state.origin;
@@ -298,16 +471,13 @@ window.HKTaxiService=(()=>{
       state.wait+=seconds;
       if(state.wait+1e-9>=due){
         if(!dispatch(rank)){clear();return;}
-        const chance=car.vehicle?.luggageChance??0;
-        const two=car.vehicle?.twoBagChance??0;
-        const roll=chance+two>0?random():1;
-        state.luggage=roll<chance?1:roll<chance+two?2:0;
+        state.luggage=drawLuggage(car.vehicle,random);
         state.phase='hired';state.fare=2900;lastOdo=car.odometer;retry=3;
         return 'pickup';
       }
     }
-    return {state,stands,tollPoints,get tollThisStep(){return tollThisStep;},get tollName(){return paidPoint?.name;},
+    return {state,platform,stands,tollPoints,get tollThisStep(){return tollThisStep;},get tollName(){return paidPoint?.name;},
       step,setExploring,fineCents,openForHire,startWaiting,parkedStand,withinBay,nearDrop,nearestStand,standTransfers,clear};
   }
-  return {create,crossingName,fareCents,drawFineCents,luggageRate,harbourToll,returnSurcharge,maxWaitSeconds:daytime.max,meanWaitSeconds:daytime.mean};
+  return {create,drawLuggage,quote,timeRate,crossingName,fareCents,drawFineCents,luggageRate,harbourToll,returnSurcharge,maxWaitSeconds:daytime.max,meanWaitSeconds:daytime.mean};
 })();

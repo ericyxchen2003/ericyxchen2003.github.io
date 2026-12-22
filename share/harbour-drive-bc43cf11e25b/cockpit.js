@@ -172,7 +172,7 @@ window.HKCockpit = (() => {
     mesh(new T.TubeGeometry(new T.CatmullRomCurve3(cord),55,.0023,5,false),rubber,0,0,0);
     groupSince(start,classic);
     // Pivoting vacancy flag on the passenger side of the dashboard.
-    box(-.373,.929,-.865,.181,.015,.079,rubber);
+    const flagBase=box(-.373,.929,-.865,.181,.015,.079,rubber);
     const hinge=new T.Group();hinge.position.set(-.373,.935,-.863);cabin.add(hinge);
     const flagBody=box(0,.034,0,.169,.067,.018,edge,hinge);
     flagBody.rotation.x=-.10;
@@ -272,9 +272,60 @@ window.HKCockpit = (() => {
     bar([.459,.805,-.473],[.487,.811,-.478],.012,soft);
 
     groupSince(start,classic);
+    // The cradle shares the dashboard transform. Only the screen changes,
+    // once per game minute or on a dispatch state change.
+    const cradle=new T.Group(),phone=new T.Group();
+    cradle.name='Harbour Go';cabin.add(cradle);cradle.add(phone);
+    box(0,0,-.078,.024,.023,.146,rubber,cradle);
+    phone.rotation.order='YXZ';phone.rotation.x=-.27;
+    box(0,0,-.012,.091,.029,.017,rubber,phone);
+    const shell=new T.Shape();
+    shell.moveTo(-.031,-.082);shell.lineTo(.031,-.082);
+    shell.quadraticCurveTo(.041,-.082,.041,-.072);shell.lineTo(.041,.072);
+    shell.quadraticCurveTo(.041,.082,.031,.082);shell.lineTo(-.031,.082);
+    shell.quadraticCurveTo(-.041,.082,-.041,.072);shell.lineTo(-.041,-.072);
+    shell.quadraticCurveTo(-.041,-.082,-.031,-.082);
+    mesh(new T.ExtrudeGeometry(shell,{depth:.011,bevelEnabled:false,curveSegments:4}),
+      finish('#21272a',.38,.3),0,0,-.006,phone);
+    const screen=texturePanel(0,0,.0056,.076,.152,()=>{},128,256);
+    phone.add(screen.face);
+    let previousTime,previousStatus,previousMark;
+    function setPhoneDisplay(time,status,mark,online){
+      if(previousTime===time&&previousStatus===status&&previousMark===mark)return;
+      previousTime=time;previousStatus=status;previousMark=mark;
+      const g=screen.context,invite=mark!=null&&mark!=='Go',text=online?'#e0f6ed':'#b3c2be';
+      function rounded(x,y,w,h,r,color){
+        g.fillStyle=color;g.beginPath();g.roundRect(x,y,w,h,r);g.fill();
+      }
+      g.fillStyle='#0b0e10';g.fillRect(0,0,128,256);
+      const bg=g.createLinearGradient(0,0,96,226);
+      bg.addColorStop(0,invite?'#196454':'#243539');
+      bg.addColorStop(1,invite?'#103e39':'#0b1215');
+      rounded(0,0,128,256,13,bg);
+      rounded(43,10,42,8,4,'#040609');
+      g.textAlign='center';
+      letter(g,time,64,mark==null?135:59,mark==null?34:25,text,true);
+      if(invite)letter(g,mark,64,139,34,'#ffcf66',true);
+      else if(mark!=null){
+        rounded(29,91,70,70,19,online?'#79e0ba':'#529d85');
+        g.font='italic bold 36px Arial';g.fillStyle='#10302b';g.fillText('Go',64,138);
+      }
+      letter(g,status,64,211,24,text,true);
+      rounded(39,243,50,4,2,'#87918e');
+      screen.tex.needsUpdate=true;
+    }
     const hybridCabinHeight=1.095;
     let hybridCabin,hybridNose,mifaCabin,mifaHood,hybridActive=false,electric=false;
+    let yCabin,yHood,yActive=false;
     function setVehicle(id){
+      yActive=id==='modely';
+      if(yActive&&!yCabin){
+        yCabin=HKModelYCabin.create({mesh,box,bar,finish,texturePanel,letter});
+        yHood=HKModelY.createBonnet(true);
+        cabin.add(yCabin.root,yHood);
+      }
+      if(yCabin)yCabin.root.visible=yHood.visible=yActive;
+      meterMount.visible=hinge.visible=flagBase.visible=!yActive;
       hybridActive=id==='hybrid';electric=id==='mifa7';
       if(electric&&!mifaCabin){
         mifaCabin=HKMifa7Cabin.create({mesh,box,bar,finish,texturePanel,letter});
@@ -291,17 +342,27 @@ window.HKCockpit = (() => {
           bindMirror(m,pod.face);
         }
       }
-      classic.visible=!hybridActive&&!electric;
+      classic.visible=!hybridActive&&!electric&&!yActive;
       if(mifaCabin)mifaCabin.root.visible=mifaHood.visible=electric;
       if(hybridCabin)hybridCabin.root.visible=hybridNose.visible=hybridActive;
       cabin.scale.y=electric?1.13:hybridActive?hybridCabinHeight:1;
+      // Keep the handset the same physical size across the dash heights.
+      cradle.scale.y=1/cabin.scale.y;
+      // The MIFA's display runs across the centre vents. Mount on the
+      // short fascia between the cluster and the right door, facing in.
+      if(yActive)cradle.position.set(.644,.91,-.50);
+      else if(electric)cradle.position.set(.646,.895,-.510);
+      else if(hybridActive)cradle.position.set(.129,.877,-.435);
+      else cradle.position.set(.080,.885,-.488);
+      phone.rotation.y=(electric||yActive)?-.29:hybridActive?.24:.32;
       hood.visible=classic.visible;
       meterMount.position.set(electric?-.26:hybridActive?.056:0,electric?.053:hybridActive?-.066:0,electric?-.043:hybridActive?.042:0);
       for(const m of sideMirrors){
         m.mount.visible=!hybridActive;
-        m.stalk.visible=!hybridActive&&!electric;
-        m.mount.position.set(m.side*(electric?1.033:.903),electric?1.075:1.006,electric?-.90:-.850);
-        m.mount.scale.setScalar(electric?1.25:1);
+        m.stalk.visible=!hybridActive&&!electric&&!yActive;
+        if(yActive)m.mount.position.set(m.side*.981,1.067,-.825);
+        else m.mount.position.set(m.side*(electric?1.033:.903),electric?1.075:1.006,electric?-.90:-.850);
+        m.mount.scale.setScalar(electric?1.25:yActive?1.12:1);
         m.face=hybridActive?m.hybridFace:m.classicFace;m.age=1000;
       }
     }
@@ -361,18 +422,20 @@ window.HKCockpit = (() => {
       headYaw=snap?0:T.MathUtils.lerp(headYaw,desired,1-Math.exp(-dt*12));
       eye.copy(seat);
       if(hybridActive){eye.z+=.115;eye.y-=.017;}
+      if(yActive){eye.x+=.039;eye.z+=.06;eye.y+=.02;}
       if(electric){eye.x+=.033;eye.z+=.125;}
       // In portrait, bring the driver's eyes forward so the roof lining and
       // dashboard do not consume the extra vertical space.
       eye.z-=.205*clamp((1-cam.aspect)/.6,0,1);
       eye.applyMatrix4(cabin.matrixWorld);cam.position.copy(eye);
-      forward.set(-Math.sin(headYaw),electric?-.162:hybridActive?-.155:-.092,-Math.cos(headYaw)).applyQuaternion(cabin.quaternion);
+      forward.set(-Math.sin(headYaw),yActive?-.15:electric?-.162:hybridActive?-.155:-.092,-Math.cos(headYaw)).applyQuaternion(cabin.quaternion);
       cam.lookAt(forward.add(eye));cam.updateMatrixWorld();
-      meterDisplay(state.taxi?.fare||0);
+      if(!yActive)meterDisplay(state.taxi?.fare||0);
       const folded=state.taxi?.phase==='hired'?-1.48:0;
       hinge.rotation.x=snap?folded:T.MathUtils.lerp(hinge.rotation.x,folded,1-Math.exp(-dt*9));
       steering.rotation.z=-state.steer*5.2;
-      if(electric)mifaCabin.update(state);
+      if(yActive)yCabin.update(state);
+      else if(electric)mifaCabin.update(state);
       else if(hybridActive)hybridCabin.update(state);
       else{tripDisplay(state);speedDial(Math.abs(state.speed)*3.6);revDial(.82+(Math.abs(state.speed)*.17)%2.5);}
       const mode=HKScenery.graphics.mirrors;
@@ -425,7 +488,7 @@ window.HKCockpit = (() => {
       }
       return false;
     }
-    return {cabin,update,setVehicle,resizeMirrors};
+    return {cabin,update,setVehicle,resizeMirrors,setPhoneDisplay};
   }
   return {create};
 })();

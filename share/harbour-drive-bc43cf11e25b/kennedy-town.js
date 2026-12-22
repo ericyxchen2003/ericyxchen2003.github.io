@@ -1,6 +1,37 @@
 // Merge the western island shoreline and its cross-harbour road connection.
 (() => {
   const data=HKKennedyTown,north=HKNorth,map=HKMAP;
+  // Shau Kei Wan Typhoon Shelter. Paired sea / basin edges in metres,
+  // simplified from OSM 196853717, 196853724 and 4974770. Keep these off
+  // the terrain and routing masks: the three heads have separate fairways.
+  const arms=[
+    [[5823,1204,5830,1214],[5833,1193,5843,1202],[5891,1135,5902,1143],[5904,1125,5910,1132]],
+    [[5896,1214,5904,1224],[5902,1208,5913,1218],[5943,1169,5954,1181],[5971,1152,5979,1165],
+     [6000,1139,6005,1154],[6018,1134,6021,1150],[6050,1131,6050,1147],[6087,1132,6087,1148],[6094,1136,6094,1144]],
+    [[5967,1049,5964,1061],[5977,1045,5972,1067],[6013,1061,6002,1084],[6027,1064,6026,1087],
+     [6075,1063,6074,1087],[6098,1063,6096,1089],[6129,1069,6122,1094],[6156,1079,6148,1100],
+     [6235,1115,6226,1132],[6301,1145,6293,1163],[6380,1177,6370,1198],[6456,1207,6445,1233],
+     [6510,1235,6498,1259],[6557,1278,6537,1290],[6565,1288,6550,1307]]
+  ];
+  data.skwShelter=arms.map(rows=>{
+    const sections=rows.map(([x,z,a,b])=>{
+      const t=2.4/Math.hypot(a-x,b-z);
+      const at=f=>[x+(a-x)*f,z+(b-z)*f];
+      return [at(0),at(.5-t),at(.5+t),at(1)];
+    });
+    const outline=(i,j)=>sections.map(s=>s[i]).concat(sections.map(s=>s[j]).reverse());
+    return {sections,p:outline(0,3),crest:outline(1,2)};
+  });
+  // The station podium already encloses this duplicate, coplanar tower record.
+  // The procedural grandstands replace the survey's solid stadium shell.
+  data.buildings=data.buildings.filter(b=>b.id!==14255124&&b.n!=='小西灣運動場');
+  // The upper depot shell starts above its wider loading podium.
+  const garage=data.buildings.find(b=>b.id===14297066);
+  if(garage){
+    garage.base=16.6;
+    garage.basePD=20.6;
+    garage.h=garage.top-garage.basePD;
+  }
   // Chamfer the inside corner of Peel Street / Mosque Street. Keep the
   // drawn footprint and the swept collision boundary identical on this bend.
   const kinHing=data.buildings.find(b=>b.id===14065267);
@@ -22,11 +53,73 @@
     north.roads.find(r=>r.id===id).w=w;
     north.decks.find(d=>d.id===id).w=w;
   }
+  // A crossing is one directed sequence, even where OSM changes lane count
+  // or two terrain sheets meet. Share grades with the tyre/route sampler.
+  {
+    const tubes=north.roads.filter(r=>r.bore&&[-5,-7,-13].includes(r.l));
+    const start=new Map(),end=new Set(),decks=new Map(north.decks.map(d=>[d.id,d]));
+    const key=p=>p[0]+','+p[1];
+    for(const r of tubes){
+      start.set(key(r.profile[0]),r);
+      end.add(key(r.profile.at(-1)));
+    }
+    for(const first of tubes){
+      if(end.has(key(first.profile[0])))continue;
+      const samples=[],chain=[];
+      let distance=0,origin;
+      for(let r=first;r;r=start.get(key(r.profile.at(-1)))){
+        chain.push(r);
+        if(r.covered){
+          origin??=distance;
+          r.boreStation=distance-origin;
+          r.tunnelPavement=true;
+        }
+        for(const point of r.profile){
+          const last=samples.at(-1);
+          if(last&&key(point)===key(last.p)){
+            last.peer=point;
+            continue;
+          }
+          if(last)distance+=Math.hypot(point[0]-last.p[0],point[1]-last.p[1]);
+          samples.push({p:point,s:distance,y:point[2]});
+        }
+      }
+      // The old terrain fit repeatedly dipped under short above-ground
+      // structures then rose back up. Ease the four ramps from each bank,
+      // keeping the road ends and the EHC survey fixed.
+      if(first.l!==-13){
+        for(const rows of [samples,samples.slice().reverse()]){
+          let prev=rows[0];
+          for(const row of rows.slice(1)){
+            const ds=Math.abs(row.s-prev.s);
+            row.y=Math.min(row.y,prev.y+.069*ds);
+            const fromBank=rows===samples?row.s:distance-row.s;
+            if(fromBank>32&&fromBank<distance/2)row.y=Math.min(row.y,prev.y);
+            prev=row;
+          }
+        }
+        for(let pass=0;pass<5;pass++){
+          const levels=samples.map(q=>q.y);
+          for(let j=1;j<samples.length-1;j++){
+            const a=samples[j-1],b=samples[j],c=samples[j+1];
+            if(Math.min(b.s,distance-b.s)<25)continue;
+            const line=levels[j-1]+(levels[j+1]-levels[j-1])*(b.s-a.s)/(c.s-a.s);
+            b.y+=.45*(line-b.y);
+          }
+        }
+        for(const {p,y,peer} of samples){
+          p[2]=y;
+          if(peer)peer[2]=y;
+        }
+      }
+      for(const r of chain)decks.get(r.id).p=r.profile;
+    }
+  }
   // Join the concrete sections across sheet boundaries and changes in lane
   // count. Only the outside walls continue through an underground fork.
   const ends=new Map();
   for(const r of north.roads){
-    if(!r.bore || (![-5,-12,-13,-14].includes(r.l)))continue;
+    if(!r.bore || (![-5,-7,-12,-13,-14].includes(r.l)))continue;
     const p=r.profile;
     for(const i of [0,p.length-1]){
       const [x,z]=p[i],step=i?-1:1,[u,v]=p[i+step],length=Math.hypot(u-x,v-z);
@@ -121,6 +214,11 @@
     for(const p of north.piers){
       if(p[0]===4658.3&&p[1]===749.2){p[0]=4674;p[1]=755.1;}
     }
+    // At Aldrich Bay the first few metres of the slip roads share the
+    // main deck. A common plane prevents a step across the running lane.
+    join([244379442,254030715,86463835],5743.8,1703.3,18.29,-.004,-.003,28,50);
+    join([244380920,254036416,152494934],5736.4,1683.4,18.16,-.006,-.003,25,44);
+    join([254036416,152494926,26989255],5779.8,1720.7,17.8,-.006,-.003,36,61);
     // Keep the four North Point slip roads flush until their parapets
     // have diverged from the main line, then descend to the lower deck.
     join([1247688826,1247688827,925402155,925402157,925402156],3307.7,211.8,32.495,.032,-.005,24,46);
@@ -141,6 +239,11 @@
     // The elevated return on Kai Yuen Street climbs above the outside
     // edge of the lower bend before crossing its swept vehicle path.
     profile(148214059,[[0,34.2068],[.32,36.73],[1,38.518]]);
+    // The level-four roundabout and the short stub to the car park
+    // share one podium over the depot. Only the approach climbs.
+    profile(289717995,[[0,14.978],[.82,20.53],[1,20.96]]);
+    for(const id of [97816067,659517325])profile(id,[[0,20.96],[1,20.96]]);
+    for(const pier of data.piers)if(pier[5]==='kdt97816067'||pier[5]==='kdt659517325')pier[2]=20.96;
     deck(148214059).finalTies=[[3471.2,725.7,34.2068,-.14,-.055,false,2,9]];
     // The two 3 m ramp meshes flare to meet a 6.1 m carriageway. Keep
     // the flared edges on the surveyed deck instead of ground + 4.4.
@@ -399,7 +502,14 @@
   };
   data.terrain.fitSummits=function(values){
     const {x,z,nx,step}=this;
-    for(const [cx,cz,rise,r] of [[3463,715,-1.6,11],[-3474,2639,15,68],[-3597,1791,3,32],[-2529,2211,5,42],[-2205,3800,5,45],[-4652,2109,2,18]]){
+    // Smooth only the tight western half of the Fung Ha turning circle.
+    // Preserve the bridge abutment at the north-east exit.
+    for(let i=6265;i<=6285;i+=step)for(let j=3980;j<=4000;j+=step){
+      const r=Math.hypot(i-6275,j-3990),u=Math.min(1,Math.max(0,(8-r)/5));
+      const k=Math.round((j-z)/step)*nx+Math.round((i-x)/step);
+      values[k]=Math.round(values[k]*(1-u)+(6530-3*(i-6275)+7*(j-3990))*u);
+    }
+    for(const [cx,cz,rise,r] of [[5140,3325,8.4,48],[3873,2822,13.8,58],[4238,3138,7.8,45],[6740,2614,2.5,23],[3463,715,-1.6,11],[-3474,2639,15,68],[-3597,1791,3,32],[-2529,2211,5,42],[-2205,3800,5,45],[-4652,2109,2,18]]){
       const m=Math.round((cx-x)/step),n=Math.round((cz-z)/step),w=Math.ceil(r/step);
       for(let a=m-w;a<=m+w;a++)for(let b=n-w;b<=n+w;b++){
         const t=Math.hypot(x+a*step-cx,z+b*step-cz)/r;
@@ -417,6 +527,65 @@
         const i=a+b*nx;
         const t=Math.min(1,Math.max(0,(Math.hypot(x+a*step-cx,z+b*step-cz)-r)/11));
         values[i]=Math.round(y*100+(values[i]-y*100)*t*t*(3-2*t));
+      }
+    }
+  };
+  // Ease the short depression at the foot of the Eastern Corridor. Keep
+  // both ramp landings fixed and blend out before the parallel slip road.
+  data.terrain.fitSaiWanHo=function(values){
+    const {x,z,nx,step}=this;
+    // Preserve the low Shing Wong forecourt without pulling the raised
+    // bend on Wang Wa Street down into the courtyard.
+    const blend=(i,value,t)=>{
+      const u=Math.min(1,Math.max(0,t));
+      values[i]=Math.round(values[i]+(value-values[i])*u*u*(3-2*u));
+    };
+    // The viaduct also left a ridge in the waterfront height samples.
+    // Grade the Hoi Yu Street apron from the low sheds toward the road,
+    // blending out before the eastern approach. Deck surveys stay intact.
+    for(let px=3980;px<=4220;px+=step)for(let pz=360;pz<=505;pz+=step){
+      const i=(px-x)/step+nx*((pz-z)/step);
+      const inland=pz-417-.30*(px-4090);
+      const weight=Math.min((px-3980)/45,(4220-px)/80,(pz-360)/28,(505-pz)/32);
+      const grade=390+Math.max(0,inland-8)*2.7+Math.max(0,px-4100)*1.3;
+      blend(i,Math.min(values[i],grade),weight);
+    }
+    for(let a=(6210-x)/step;a<=(6280-x)/step;a++)for(let b=(1975-z)/step;b<=(2060-z)/step;b++){
+      const dx=x+a*step-6248,dz=z+b*step-2006,i=a+b*nx;
+      blend(i,510,(26-Math.hypot(dx,dz))/14);
+      // Ease the eastbound climb into the hairpin at the foot of Ming Wah.
+      const offset=dz-19-dx*.18;
+      const u=Math.min(1,(dx+36)/24,(29-dx)/10,(offset+12)/7,(40-offset)/23);
+      blend(i,520+Math.min(534,Math.max(0,dx+32)*10.8+Math.max(0,offset)*6),u);
+    }
+    // Blend both wheel paths at Fung Ha Road into the Fei Tsui junction.
+    // Limit to the paved cut. The bank immediately to the NW rises by 9 m.
+    for(let dx=-15;dx<=15;dx+=5)for(let dz=-10;dz<=15;dz+=5){
+      const i=(6435+dx-x)/step+nx*((3770+dz-z)/step);
+      blend(i,5700-5*dx-10*dz,(16-Math.hypot(dx,dz))/8);
+    }
+    // Relax the two short DTM ripples below the split approaches.
+    // Keep original deck landing samples fixed and feather the outer rows.
+    for(const [cx,cz,radius] of [[6094,2164,70],[6640,1570,47]]){
+      const m=Math.round((cx-x)/step),n=Math.round((cz-z)/step),span=Math.ceil(radius/step);
+      const row=span*2+1,patch=new Int16Array(row*row);
+      for(let pass=0;pass<12;pass++){
+        for(let j=-span;j<=span;j++)patch.set(values.subarray(m-span+(n+j)*nx,m+span+1+(n+j)*nx),(j+span)*row);
+        for(let a=1;a<row-1;a++)for(let b=1;b<row-1;b++){
+          const ix=m+a-span,iz=n+b-span,px=x+ix*step,pz=z+iz*step,k=a+b*row;
+          const u=(radius-Math.hypot(px-cx,pz-cz))/22;
+          if(u<=0)continue;
+          if(px>=6625&&px<6646&&pz<=1565)continue;
+          if(px>=6085&&px<=6090&&pz>=2175&&pz<=2180)continue;
+          blend(ix+iz*nx,(patch[k-1]+patch[k+1]+patch[k-row]+patch[k+row]+4*patch[k])/8,u);
+        }
+      }
+    }
+    for(let a=(5270-x)/step;a<=(5310-x)/step;a++){
+      const i=a+nx*((1195-z)/step),u=Math.min(1,(20-Math.abs(x+step*a-5290))/11);
+      for(let k=1;k<6;k++){
+        const j=i+k*nx,plane=values[i]+(values[i+6*nx]-values[i])*k/6;
+        values[j]=Math.round(values[j]+(plane-values[j])*u*u*(3-2*u));
       }
     }
   };
@@ -462,23 +631,17 @@
       }
     }
   };
+  // The height field continues across the harbour, but the land mask
+  // cuts it away. Give marine piers an explicit footing below the -0.65 m
+  // water plane, shared by the rendered shaft and its collision volume.
+  for(const pier of data.piers){
+    if(!HKSanPoKong.contains(data.land[0].p,pier[0],pier[1]))pier[7]=-1.25;
+  }
   map.terrain.kennedyTown=data.terrain;
   const previousBottom=north.bounds[3],previousOutside=map.outsideExtension;
-  north.bounds=[...north.bounds.slice(0,3),Math.max(previousBottom,data.bounds[3])];
+  north.bounds=[...north.bounds.slice(0,2),Math.max(north.bounds[2],data.bounds[2]),Math.max(previousBottom,data.bounds[3])];
   const [left,top,right,bottom]=data.bounds;
-  data.onIsland=(x,z)=>x>=left&&x<=right&&z>=(x>2190?top:x>1900?420:x>40?1000:420)&&z<=bottom;
-  // The eastbound motorway ends beyond the last exit. This player-only
-  // return point is never an edge in the routing or traffic graph.
-  map.boundaryReturns=[{
-    approaches:new Set([924379609,924379607,240143174,924379615,924379614,86463841,925402248,925402250]),
-    layer:0, x:5240, z:880, road:'kdt925402244', radius:150
-  },{
-    approaches:new Set([641466721]),
-    layer:2, x:5270, z:1188, road:'kdt290633066', radius:55
-  },{
-    approaches:new Set([250755954,250756888]),
-    layer:0, x:5190, z:1318, road:'kdt84469782', radius:54
-  }];
+  data.onIsland=(x,z)=>x>=left&&x<=right&&z>=(x>=6300?1000:x>2190?top:x>1900?420:x>40?1000:420)&&z<=bottom;
   const yards=data.restrictedYards.map(ring=>{
     const xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1]);
     return {ring,w:Math.min(...xs),e:Math.max(...xs),n:Math.min(...zs),s:Math.max(...zs)};

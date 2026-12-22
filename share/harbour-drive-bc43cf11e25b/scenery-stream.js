@@ -130,7 +130,9 @@ window.HKScenery=(()=>{
     node.remove();
     return entry;
   }
+  const publishedImages={"garage-comfort.webp": "garage-comfort.webp?v=b1532a74fbf4868d", "garage-hybrid.webp": "garage-hybrid.webp?v=7f3de89bba92891e", "garage-mifa7.webp": "garage-mifa7.webp?v=44ba358eb3fd4c77", "garage-modely.webp": "garage-modely.webp?v=db7a7fc778d1415d", "menu-central-comfort.webp": "menu-central-comfort.webp?v=59396bebb02750fb", "menu-central-hybrid.webp": "menu-central-hybrid.webp?v=3527b3c1dd6541e9", "menu-central-mifa7.webp": "menu-central-mifa7.webp?v=3430315066f87cf8", "menu-central-modely.webp": "menu-central-modely.webp?v=744c308fe929b27a", "menu-clock-comfort.webp": "menu-clock-comfort.webp?v=623da78a6cc536b3", "menu-clock-hybrid.webp": "menu-clock-hybrid.webp?v=1cb5f6b375b14e42", "menu-clock-mifa7.webp": "menu-clock-mifa7.webp?v=d12a16ee4fc568a5", "menu-clock-modely.webp": "menu-clock-modely.webp?v=21a8b861e4504dab", "menu-kwuntong-comfort.webp": "menu-kwuntong-comfort.webp?v=d906ae9c37e08f33", "menu-kwuntong-hybrid.webp": "menu-kwuntong-hybrid.webp?v=4e6f59af1726a1d8", "menu-kwuntong-mifa7.webp": "menu-kwuntong-mifa7.webp?v=8b51c92f6d02297b", "menu-kwuntong-modely.webp": "menu-kwuntong-modely.webp?v=87eea8f20ff2e58c", "menu-mongkok-comfort.webp": "menu-mongkok-comfort.webp?v=87284c94f6d318ae", "menu-mongkok-hybrid.webp": "menu-mongkok-hybrid.webp?v=f2c0b80d3b5dd859", "menu-mongkok-mifa7.webp": "menu-mongkok-mifa7.webp?v=f7e58df4954525ed", "menu-mongkok-modely.webp": "menu-mongkok-modely.webp?v=c0416c55aedddf16", "menu-peninsula-comfort.webp": "menu-peninsula-comfort.webp?v=5e69696b7c3c1f48", "menu-peninsula-hybrid.webp": "menu-peninsula-hybrid.webp?v=f0a49e32cd6780b6", "menu-peninsula-mifa7.webp": "menu-peninsula-mifa7.webp?v=ef706c50d07744d3", "menu-peninsula-modely.webp": "menu-peninsula-modely.webp?v=4108b7581b01ccf1"};
   const url=(file,mime='image/webp',fallback='scenery/'+file)=>{
+    fallback=publishedImages[fallback]||fallback;
     const asset=packed(file,mime);
     if(asset)return asset.url??=URL.createObjectURL(asset.blob);
     const node=document.getElementById('asset-'+file);
@@ -172,7 +174,7 @@ window.HKScenery=(()=>{
   }
   async function loadOverviews(pages){
     checkOrientation();
-    const atlas=new Image();atlas.src=url('region-overviews.webp','image/webp','scenery/region-overviews.webp?v=856e999237a86565');
+    const atlas=new Image();atlas.src=url('region-overviews.webp','image/webp','scenery/region-overviews.webp?v=ff81661572e6fb19');
     try{await atlas.decode();}
     catch{
       // Older multi-file installs may have only individual sheets. Avoid
